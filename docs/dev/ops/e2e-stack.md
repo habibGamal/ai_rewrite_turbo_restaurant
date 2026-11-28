@@ -7,7 +7,7 @@
 | Service | Image | Host URL | Notes |
 | --- | --- | --- | --- |
 | `db` | `mariadb:11.4` | `127.0.0.1:33306` (root / `e2e`) | Databases `pos_e2e`, `site_e2e`, and the tenant DB `tenante2e` |
-| `pos` | `turbo-e2e-php:1` (PHP 8.4 Alpine) | `http://localhost:8001` | `admin@example.com` / `password`, web orders module on, day and shift open |
+| `pos` | `turbo-e2e-php:2` (PHP 8.4 Alpine) | `http://localhost:8001` | `admin@example.com` / `password`, web orders module on, day and shift open |
 | `site` | same image | `http://e2e.localhost:8000` | Tenant `e2e` (E2eSeeder fixtures), customer `admin@example.com`, store admin `store-admin@example.com` (both `password`) |
 | `site-queue` | same image | | Sends website orders to the POS |
 | `mailpit` | `axllent/mailpit` | `http://localhost:8025` | Catches every email from both apps |
@@ -20,7 +20,7 @@ Inside Docker the website reaches the POS at `http://pos:8000` (branch link and 
 
 | Mode | Command | Downloads | Uses |
 | --- | --- | --- | --- |
-| Normal (default) | `e2e/stack.sh install` once, then `up` | about 1 to 1.3 GB the first time | `vendor/` and `node_modules` in container volumes; builds both front ends |
+| Normal (default) | `e2e/stack.sh install` once, then `up` | about 1 to 1.3 GB the first time (about 10 minutes on a fast line) | `vendor/` and `node_modules` in container volumes; builds both front ends |
 | Reuse host | `e2e/stack.sh up --reuse-host` | about 150 MB of images | The `vendor/` and `public/build` already in each repo on the host |
 
 Both modes keep `bootstrap/cache` and `storage` in container volumes, so nothing in the host repos is changed except `public/build` when the normal install builds assets. The mode is remembered in `e2e/.e2e/mode`.
@@ -31,10 +31,15 @@ Both modes keep `bootstrap/cache` and `storage` in container volumes, so nothing
 # Repos side by side: <dir>/ai_rewrite_turbo_restaurant and <dir>/turbo_tenant (else set SITE_DIR in e2e/.env.e2e)
 e2e/stack.sh up --reuse-host      # or: e2e/stack.sh install && e2e/stack.sh up
 e2e/stack.sh seed                 # fresh DBs, tenant, plugins, POS <-> website link
-e2e/stack.sh test                 # needs Node 24 (inside WSL on Windows) and agy for agent steps
+e2e/stack.sh test                 # needs Node 24 and agy for agent steps
 E2E_AGENT=none e2e/stack.sh test tests/stack.e2e.ts   # exact checks only, no model
+e2e/stack.sh restart              # after changing PHP code (opcache never re-reads files)
 e2e/stack.sh down                 # keep data; `down --wipe` drops all volumes
 ```
+
+On Windows, run `stack.sh` from Git Bash or WSL. Git Bash uses the Windows Node and the Windows `agy.exe` directly, so nothing has to be installed inside WSL.
+
+The app code is bind-mounted from the host. On Docker Desktop each file read crosses into the host, so the PHP image turns opcache on for `artisan serve` and never re-checks files: the first request after a start takes 10 to 20 seconds, later ones about a second. `up` also deletes a `public/hot` file left by a Vite dev server that is no longer running, because it would make every page load blank.
 
 `seed` runs `migrate:fresh` on both apps, then `e2e/seed/pos.php` (API key, website URL, integration token, test products `E2E-ESPRESSO` / `E2E-LATTE`, a stocked item so the day can open, day + shift) and `e2e/seed/site.php` (tenant domains, branch link + `pos_api_key`, products repo, product mappings 15 → `E2E-ESPRESSO` and 16 → `E2E-LATTE`, Paymob test keys).
 
@@ -57,7 +62,8 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 ```
 
 - `--process-per-session` is needed because e2e gives the agent its step tools through an HTTP MCP server.
-- `E2E_AGY_MODEL` must be a model id agy offers; a wrong value fails with the list of offered ids. Extra agy flags (for example an effort level) go in `E2E_AGY_ARGS`.
+- `E2E_AGY_MODEL` must be a model id that `agy acp` offers; a wrong value fails with the list. Over ACP the ids have no effort suffix (`gemini-4-hydrogen`, `gemini-3.8-flash`, `claude-sonnet-4-6`, …), unlike `agy models` (`gemini-4-hydrogen-high`), and `agy acp` has no `--effort` flag, so the effort level cannot be chosen. Other extra agy flags go in `E2E_AGY_ARGS`.
+- `@e2e-dev/acp` 0.1.4 does not recognise agy's tool calls, so `npm install` runs `e2e/scripts/patch-acp-agy.mjs` (postinstall, and again on every `stack.sh test`). It teaches the executor two things: agy names a step-tool call `mcp_e2e_step_<tool>`, and agy saves screenshots and long results of step tools as files in its own session folder (`~/.gemini/antigravity-cli/brain/<session>/.system_generated/steps/<n>/media_<m>.png` or `output.txt`) and reads them back. Only reads of exactly those files are allowed; any other agy tool still fails the step. Remove the script once `@e2e-dev/acp` handles agy.
 - Sign in once with `agy acp --login` (or an interactive `agy` session). agy must be installed where the tests run, so agent tests run from the host or WSL, not in the `runner` container.
 - e2e gives the agent only its step tools. If agy calls its own file, shell or web tools, the step fails.
 - Passed `agent.act` steps are cached in `e2e/.e2e/cache` and replay without calling agy.

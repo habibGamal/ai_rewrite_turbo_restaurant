@@ -5,7 +5,8 @@
   "description": "End-to-end tests across the POS and the website",
   "scripts": {
     "test": "e2e run",
-    "test:headed": "e2e run --headed"
+    "test:headed": "e2e run --headed",
+    "postinstall": "node scripts/patch-acp-agy.mjs"
   },
   "devDependencies": {
     "@e2e-dev/acp": "0.1.4",

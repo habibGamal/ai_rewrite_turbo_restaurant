@@ -4,7 +4,7 @@
 name: turbo-e2e
 
 x-php: &php
-  image: turbo-e2e-php:1
+  image: turbo-e2e-php:2
   build:
     context: ./docker/php
   restart: unless-stopped
@@ -87,7 +87,7 @@ services:
     <<: *php
     working_dir: /app/larament
     environment: *pos-env
-    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
     ports: ["${POS_PORT:-8001}:8000"]
     volumes:
       - ${POS_DIR:-..}:/app
@@ -99,7 +99,7 @@ services:
     <<: *php
     working_dir: /app
     environment: *site-env
-    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
     ports: ["${SITE_PORT:-8000}:8000"]
     networks:
       default:

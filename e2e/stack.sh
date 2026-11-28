@@ -6,12 +6,16 @@
 #   e2e/stack.sh seed               # fresh databases, links POS <-> website, Paymob test keys
 #   e2e/stack.sh test [e2e args]    # runs the e2e tests from this machine (Node 24 / WSL)
 #   e2e/stack.sh test --docker      # runs them in the slim runner container instead
+#   e2e/stack.sh restart            # after changing PHP code (opcache does not re-read files)
 #   e2e/stack.sh tunnel-url | logs [service] | down [--wipe] | status
 #
 # --reuse-host mounts the vendor/ (and built assets) you already have on the host, so
 # nothing is downloaded except the small PHP/MariaDB/Mailpit images. The choice is
 # remembered in e2e/.e2e/mode until you pass the other flag.
 set -euo pipefail
+# Git Bash on Windows rewrites arguments that look like Unix paths (/e2e-seed/pos.php becomes
+# C:/Program Files/Git/e2e-seed/pos.php) before docker sees them. Turn that off.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 
 E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$E2E_DIR"
@@ -45,7 +49,7 @@ set_mode_from_args() {
 compose() {
   local files=(-f compose.yml)
   [ "$(mode)" = full ] && files+=(-f compose.full.yml)
-  docker compose --env-file "$ENV_FILE" "${files[@]}" "$@"
+  docker compose --env-file .env.e2e "${files[@]}" "$@"
 }
 
 has_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" = "$f" ] && return 0; done; return 1; }
@@ -75,6 +79,8 @@ cmd_up() {
     [ -f "${POS_DIR:-..}/larament/vendor/autoload.php" ] || die "POS vendor/ missing on the host. Run composer install there, or use: stack.sh install"
     [ -f "${SITE_DIR:-../../turbo_tenant}/vendor/autoload.php" ] || die "Website vendor/ missing on the host (SITE_DIR=${SITE_DIR:-../../turbo_tenant})"
   fi
+  drop_stale_hot_file "${POS_DIR:-..}/larament/public/hot"
+  drop_stale_hot_file "${SITE_DIR:-../../turbo_tenant}/public/hot"
   local services=(db mailpit pos site site-queue)
   local profiles=()
   if has_flag --tunnel "$@"; then
@@ -93,9 +99,24 @@ cmd_up() {
   fi
 }
 
+# A public/hot file left behind by a Vite dev server that is no longer running makes every
+# page ask that dead server for its JS and CSS, so the apps render blank. Vite writes the file
+# again when the dev server starts, so removing a stale one is safe.
+drop_stale_hot_file() {
+  local hot="$1" url
+  [ -f "$hot" ] || return 0
+  url="$(tr -d '\r\n' < "$hot")"
+  if curl -fsS -o /dev/null --noproxy '*' --max-time 2 "$url/@vite/client" 2>/dev/null; then
+    log "Vite dev server at $url is running; pages load assets from it ($hot)"
+  else
+    rm -f "$hot"
+    log "Removed stale $hot (no Vite dev server at $url)"
+  fi
+}
+
 wait_http() {
   local url="$1" name="$2"
-  for _ in $(seq 1 90); do
+  for _ in $(seq 1 180); do
     curl -fsS -o /dev/null --noproxy '*' "$url" 2>/dev/null && return 0
     sleep 2
   done
@@ -169,7 +190,10 @@ cmd_test() {
     return
   fi
   command -v node >/dev/null || die "Node 24 is needed (inside WSL on Windows), or use: stack.sh test --docker"
-  [ -d node_modules ] || { log "Installing e2e packages (~20 MB, once)"; npm install --no-audit --no-fund; }
+  [ -d node_modules ] || { log "Installing e2e packages (~95 MB, once)"; npm install --no-audit --no-fund; }
+  node scripts/patch-acp-agy.mjs >/dev/null
+  drop_stale_hot_file "${POS_DIR:-..}/larament/public/hot"
+  drop_stale_hot_file "${SITE_DIR:-../../turbo_tenant}/public/hot"
   [ -f .e2e/urls.env ] && { set -a; . .e2e/urls.env; set +a; }
   npx e2e run "$@"
 }
@@ -181,6 +205,7 @@ case "${1:-help}" in
   test) shift; cmd_test "$@" ;;
   tunnel-url) tunnel_url || die "No tunnel URL yet. Is the stack up with --tunnel?" ;;
   logs) shift; compose --profile tunnel logs -f --tail=100 "$@" ;;
+  restart) compose restart pos site site-queue; wait_http "http://localhost:${POS_PORT}/up" POS; wait_http "http://localhost:${SITE_PORT}/up" Website ;;
   status) compose --profile tunnel ps; echo "mode: $(mode)" ;;
   down)
     shift

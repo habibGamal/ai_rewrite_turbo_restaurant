@@ -3,6 +3,7 @@
 FROM node:24-bookworm-slim
 WORKDIR /e2e
 COPY package.json package-lock.json* ./
+COPY scripts/ ./scripts/
 RUN npm install --no-audit --no-fund \
     && npx playwright-core install --with-deps --only-shell chromium \
     && rm -rf /root/.npm

@@ -13,7 +13,7 @@ services:
 
   # One-shot jobs used by `stack.sh install`.
   install-php:
-    image: turbo-e2e-php:1
+    image: turbo-e2e-php:2
     profiles: [install]
     entrypoint: ["bash", "-lc"]
     volumes:
