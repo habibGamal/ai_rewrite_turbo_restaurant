@@ -16,9 +16,13 @@ import { fileURLToPath } from 'node:url';
 const file = fileURLToPath(new URL('../node_modules/@e2e-dev/acp/dist/session.js', import.meta.url));
 if (!existsSync(file)) process.exit(0);
 
-const marker = '// e2e-agy-patch';
+const marker = '// e2e-agy-patch v2';
 let source = readFileSync(file, 'utf8');
 if (source.includes(marker)) process.exit(0);
+if (source.includes('// e2e-agy-patch')) {
+  console.error('[e2e] patch-acp-agy: an older patch is applied. Run: rm -rf node_modules/@e2e-dev/acp && npm install');
+  process.exit(1);
+}
 
 const anchor = "    if (meta.is_mcp_tool_call === true || requestMeta?.['is_mcp_tool_approval'] === true)";
 if (!source.includes(anchor)) {
@@ -31,17 +35,24 @@ if (!source.includes(anchor)) {
 // and a long text result as .../steps/<n>/output.txt, then opens that file with its read_file
 // tool, without asking. That only re-reads what e2e itself sent, so a read_file of exactly
 // such a path is allowed too; any other read (the repo, the app's files) still stops the step.
+// The path is resolved first (so `..` cannot climb out) and must sit under the real agy
+// folder in this user's home directory, not just contain a similar-looking tail.
 const patch = `    ${marker}: agy names an MCP call mcp_<server>_<tool> in the call's own \`name\` field.
     const agyPrefix = \`mcp_\${MCP_SERVER_NAME}_\`;
     if (typeof toolCall.name === 'string' && toolCall.name.startsWith(agyPrefix))
         return ours.has(toolCall.name.slice(agyPrefix.length));
     if (toolCall.name === 'read_file' && toolCall.kind === 'read') {
-        const agyPath = toolCall.rawInput?.Path ?? toolCall.rawInput?.path;
-        return typeof agyPath === 'string'
-            && /[\\\\/]\\.gemini[\\\\/]antigravity-cli[\\\\/]brain[\\\\/][0-9a-f-]+[\\\\/]\\.system_generated[\\\\/]steps[\\\\/]\\d+[\\\\/](media_\\d+\\.(png|jpe?g|webp)|output\\.txt)$/i.test(agyPath)
-            && Object.keys(toolCall.rawInput).length === 1;
+        const rawInput = toolCall.rawInput ?? {};
+        const agyPath = rawInput.Path ?? rawInput.path;
+        if (typeof agyPath !== 'string' || Object.keys(rawInput).length !== 1 || agyPath.split(/[\\\\/]/).includes('..'))
+            return false;
+        const brain = __agyPath.resolve(__agyHome(), '.gemini', 'antigravity-cli', 'brain');
+        const rel = __agyPath.relative(brain, __agyPath.resolve(agyPath));
+        return !rel.startsWith('..') && !__agyPath.isAbsolute(rel)
+            && /^[0-9a-f-]+[\\\\/]\\.system_generated[\\\\/]steps[\\\\/]\\d+[\\\\/](media_\\d+\\.(png|jpe?g|webp)|output\\.txt)$/i.test(rel);
     }
 `;
 source = source.replace(anchor, patch + anchor);
+source = "import { homedir as __agyHome } from 'node:os';\nimport * as __agyPath from 'node:path';\n" + source;
 writeFileSync(file, source);
 console.log('[e2e] patched @e2e-dev/acp to recognise agy step-tool calls');
