@@ -94,6 +94,7 @@ services:
       - pos_bootstrap_cache:/app/larament/bootstrap/cache
       - pos_storage:/app/larament/storage
       - ./seed:/e2e-seed:ro
+      - ./ctl:/e2e-ctl:ro
 
   site:
     <<: *php
@@ -110,6 +111,7 @@ services:
       - site_bootstrap_cache:/app/bootstrap/cache
       - site_storage:/app/storage
       - ./seed:/e2e-seed:ro
+      - ./ctl:/e2e-ctl:ro
 
   site-queue:
     <<: *php
@@ -120,6 +122,7 @@ services:
       - ${SITE_DIR:-../../turbo_tenant}:/app
       - site_bootstrap_cache:/app/bootstrap/cache
       - site_storage:/app/storage
+      - ./ctl:/e2e-ctl:ro
 
   # Public HTTPS URL for the website (Paymob redirects and webhooks). Started with --tunnel.
   # Without CLOUDFLARE_TUNNEL_TOKEN it opens a free quick tunnel (*.trycloudflare.com).
@@ -131,6 +134,16 @@ services:
       ${E2E_TUNNEL_COMMAND:-tunnel --no-autoupdate --url http://site:8000}
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [site]
+
+  # Alternative public HTTPS URL using a fixed ngrok domain. Started with --ngrok.
+  ngrok:
+    image: ngrok/ngrok:3.39.13-alpine
+    profiles: [ngrok]
+    restart: unless-stopped
+    command: ["http", "--url=${NGROK_DOMAIN:-}", "site:8000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     depends_on: [site]
 
   # Optional runner for machines without Node (and CI). Agent steps need agy on the

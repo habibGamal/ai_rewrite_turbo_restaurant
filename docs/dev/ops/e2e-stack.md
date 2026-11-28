@@ -12,6 +12,7 @@
 | `site-queue` | same image | | Sends website orders to the POS |
 | `mailpit` | `axllent/mailpit` | `http://localhost:8025` | Catches every email from both apps |
 | `tunnel` (opt-in) | `cloudflare/cloudflared` | printed by `stack.sh tunnel-url` | Public HTTPS URL for Paymob redirects and webhooks |
+| `ngrok` (opt-in) | `ngrok/ngrok:3.39.13-alpine` | `https://$NGROK_DOMAIN` | Fixed-domain alternative to Cloudflare (`stack.sh up --ngrok`) |
 | `runner` (opt-in) | Node 24 slim + Chromium headless shell | | For machines without Node/WSL and for CI |
 
 Inside Docker the website reaches the POS at `http://pos:8000` (branch link and products repo), and the POS reaches the website at `http://e2e-shop.test:8000` (a network alias that is also a tenant domain), so status callbacks work without the tunnel.
@@ -41,17 +42,57 @@ On Windows, run `stack.sh` from Git Bash or WSL. Git Bash uses the Windows Node 
 
 The app code is bind-mounted from the host. On Docker Desktop each file read crosses into the host, so the PHP image turns opcache on for `artisan serve` and never re-checks files: the first request after a start takes 10 to 20 seconds, later ones about a second. `up` also deletes a `public/hot` file left by a Vite dev server that is no longer running, because it would make every page load blank.
 
-`seed` runs `migrate:fresh` on both apps, then `e2e/seed/pos.php` (API key, website URL, integration token, test products `E2E-ESPRESSO` / `E2E-LATTE`, a stocked item so the day can open, day + shift) and `e2e/seed/site.php` (tenant domains, branch link + `pos_api_key`, products repo, product mappings 15 → `E2E-ESPRESSO` and 16 → `E2E-LATTE`, Paymob test keys).
+`seed` runs `migrate:fresh` on both apps, then `e2e/seed/pos.php` and `e2e/seed/site.php`. It writes the merged fixture IDs and POS refs to `e2e/.e2e/seed.json`.
+
+### Seed fixtures
+
+| Type | Website fixture | POS ref | Notes |
+| --- | --- | --- | --- |
+| Products | `E2E Espresso` (15), `E2E Latte` (16) | `E2E-ESPRESSO`, `E2E-LATTE` | Base products in `E2E Espresso` category |
+| Weighted product | `E2E Simple Coffee` (5) | `E2E-SIMPLE-COFFEE` | Weight options (`125 g` to `1 kg`), `Mid` and `سادة` variants |
+| Variant product | `E2E Juice` (`Small`, `Large`) | `E2E-JUICE` (`Small` fallback), `E2E-JUICE-L` (`Large`) | `Small` has no variant mapping and uses the product mapping |
+| Extras | `Extra milk` (15 EGP), `Gensing 1 g` (10 EGP) | `E2E-EXTRA-MILK`, unmapped | `Gensing 1 g` stays unmapped so it goes into POS line notes |
+| Combo package | `E2E Combo` (200 EGP) | Exploded component refs | One `choose_one` group (`E2E Drink Choice`) with Espresso and Latte |
+| Coupons | `E2E-PCT10`, `E2E-FIX20`, `E2E-CAT`, `E2E-OLD` | — | 10% all, 20 EGP all, 15% `E2E Espresso` category, expired |
+| Branches & areas | `E2E Main Branch` (`E2E Downtown`, 20 EGP), `E2E Second Branch` (`E2E Nasr City`, 30 EGP) | Same POS (`http://pos:8000`) | Customer `admin@example.com` has a saved address in each area |
+| POS stock | `E2E-CUP` (consumable, qty 1000) | `E2E-CUP` | Keeps at least one stocked item so the POS day can open |
+
+## Control hooks (`e2e/stack.sh ctl`)
+
+`e2e/stack.sh ctl <action> [args...]` runs test-only hooks (`e2e/ctl/pos.php`, `e2e/ctl/site.php`). Every action refuses to run unless the POS DB is `pos_e2e` and the website central DB is `site_e2e` with tenant `e2e`. Each call prints one line of JSON on stdout and exits non-zero with `{"error":"..."}` on failure.
+
+| Action | Side | What it does |
+| --- | --- | --- |
+| `pos-down` / `pos-up` | POS | Stops or starts the `pos` container; `pos-up` waits for `/up` |
+| `shift-close` / `shift-open` | POS | Ends or starts the POS shift using `ShiftService` |
+| `day-close` / `day-open` | POS | Closes or opens the POS day using `InventoryDailyAggregationService` |
+| `product-deactivate <ref>` / `product-activate <ref>` | POS | Toggles `is_active` by `product_ref` |
+| `last-web-order` | POS | Returns the newest POS web order (header, customer, lines) |
+| `web-order <order_number_or_key>` | POS | Returns a specific POS web order by `order_number` or `web_order_key` |
+| `web-order-count <order_number_or_key>` | POS | Returns how many POS web orders match that number or key |
+| `status <pos_order_id> <status>` | POS | Moves a POS web order (`processing`, `out_for_delivery`, `completed`, `cancelled`) and notifies the website |
+| `order <order_number>` | Website | Returns order totals, `order_pos_deliveries` row, attempts, and `idempotency_key` |
+| `last-order` | Website | Same output for the newest website order |
+| `retry-due [order_number]` | Website | Sets `available_at` to now on delayed `SendOrderToPosJob` rows for tenant `e2e` and waits up to 60 s for queue processing |
+| `webhook-replay <order_number> [--bad-hmac]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
+| `branch-columns` | Website | Lists columns of the tenant `branches` table |
+| `token` | Website | Prints the website integration token for `/api/order-status` |
 
 ## Paymob test payments and the tunnel
 
 1. Put the Paymob **test** credentials in `e2e/.env.e2e` (`E2E_PAYMOB_SECRET_KEY`, `E2E_PAYMOB_PUBLIC_KEY`, `E2E_PAYMOB_INTEGRATION_IDS`, `E2E_PAYMOB_HMAC_SECRET`, plus the test card fields). The file is git-ignored.
-2. `e2e/stack.sh up --tunnel` then `e2e/stack.sh seed`. Seeding adds the tunnel host as a tenant domain and switches online payment on in test mode.
-3. Open the storefront through the tunnel URL (`SITE_PUBLIC_URL` in `e2e/.e2e/urls.env`). The website builds Paymob's `redirection_url` and `notification_url` from the request host (`OrderPaymentDispatcher`), and `X-Forwarded-Proto: https` from Cloudflare makes them HTTPS, so Paymob's webhook reaches `/api/webhooks/paymob`.
+2. `e2e/stack.sh up --tunnel` (or `--ngrok`) then `e2e/stack.sh seed`. Seeding adds the tunnel host as a tenant domain and switches online payment on in test mode.
+3. Open the storefront through the tunnel URL (`SITE_PUBLIC_URL` in `e2e/.e2e/urls.env`). The website builds Paymob's `redirection_url` and `notification_url` from the request host (`OrderPaymentDispatcher`), and `X-Forwarded-Proto: https` from the tunnel makes them HTTPS, so Paymob's webhook reaches `/api/webhooks/paymob`.
 
 Without `CLOUDFLARE_TUNNEL_TOKEN` the stack opens a free quick tunnel with a new `*.trycloudflare.com` address on every start; rerun `seed` after restarting it. For a fixed address, create a tunnel in Cloudflare Zero Trust that routes your hostname to `http://site:8000`, and set `CLOUDFLARE_TUNNEL_TOKEN`, `E2E_TUNNEL_HOSTNAME` and `E2E_TUNNEL_COMMAND="tunnel --no-autoupdate run"`.
 
-Pages opened through the tunnel travel over the internet; everything else stays on the machine.
+### Using ngrok instead of Cloudflare
+
+1. Set `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (your reserved ngrok domain) in `e2e/.env.e2e`.
+2. Start the stack with `e2e/stack.sh up --ngrok` (it refuses to start if either variable is empty).
+3. Run `e2e/stack.sh seed`. This adds `NGROK_DOMAIN` to the `e2e` tenant domains and writes `SITE_PUBLIC_URL=https://$NGROK_DOMAIN` to `e2e/.e2e/urls.env`.
+
+Pages opened through a tunnel travel over the internet; everything else stays on the machine.
 
 ## Agent steps on agy
 

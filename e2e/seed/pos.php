@@ -23,8 +23,9 @@ use App\Services\InventoryDailyAggregationService;
 use App\Services\SettingsService;
 use App\Services\ShiftService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
-if (config('database.connections.mysql.database') !== 'pos_e2e') {
+if (config('database.connections.mysql.database') !== 'pos_e2e' || DB::connection()->getDatabaseName() !== 'pos_e2e') {
     fwrite(STDERR, "Refusing to seed: database is not pos_e2e\n");
     exit(2);
 }
@@ -41,21 +42,27 @@ if (! $features->moduleEnabled(Module::WEB_ORDERS)) {
 
 $category = Category::firstOrCreate(['name' => 'منتجات الاختبار']);
 
-// The refs the website maps its products to (see seed/site.php).
+// The refs the website maps its products, variants, and extras to (see seed/site.php).
 $products = [
-    'E2E-ESPRESSO' => ['name' => 'إسبريسو اختبار', 'price' => 166],
-    'E2E-LATTE' => ['name' => 'لاتيه اختبار', 'price' => 135],
+    'E2E-ESPRESSO' => ['name' => 'إسبريسو اختبار', 'price' => 166, 'unit' => 'packet'],
+    'E2E-LATTE' => ['name' => 'لاتيه اختبار', 'price' => 135, 'unit' => 'packet'],
+    'E2E-SIMPLE-COFFEE' => ['name' => 'قهوة اختبار بالوزن', 'price' => 600, 'unit' => 'kg'],
+    'E2E-EXTRA-MILK' => ['name' => 'حليب إضافي اختبار', 'price' => 15, 'unit' => 'packet'],
+    'E2E-JUICE' => ['name' => 'عصير اختبار', 'price' => 40, 'unit' => 'packet'],
+    'E2E-JUICE-L' => ['name' => 'عصير اختبار كبير', 'price' => 60, 'unit' => 'packet'],
 ];
+$productIds = [];
 foreach ($products as $ref => $data) {
-    Product::updateOrCreate(['product_ref' => $ref], [
+    $product = Product::updateOrCreate(['product_ref' => $ref], [
         'name' => $data['name'],
         'category_id' => $category->id,
         'price' => $data['price'],
         'cost' => 0,
         'type' => 'manufactured',
-        'unit' => 'packet',
+        'unit' => $data['unit'],
         'is_active' => true,
     ]);
+    $productIds[$ref] = (int) $product->id;
 }
 
 // Opening the day needs at least one stocked item, so keep one consumable in stock.
@@ -79,4 +86,9 @@ if ($shifts->getCurrentShift() === null) {
     $shifts->startShift(0, $admin);
 }
 
-echo json_encode(['products' => array_keys($products), 'admin' => $admin->email], JSON_UNESCAPED_UNICODE).PHP_EOL;
+echo json_encode([
+    'products' => array_keys($products),
+    'product_ids' => $productIds,
+    'cup_id' => (int) $cup->id,
+    'admin' => $admin->email,
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES).PHP_EOL;
