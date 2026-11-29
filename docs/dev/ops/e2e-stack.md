@@ -51,10 +51,11 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | Products | `E2E Espresso` (15), `E2E Latte` (16) | `E2E-ESPRESSO`, `E2E-LATTE` | Base products in `E2E Espresso` category |
 | Weighted product | `E2E Simple Coffee` (5) | `E2E-SIMPLE-COFFEE` | Weight options (`125 g` to `1 kg`), `Mid` and `سادة` variants |
 | Variant product | `E2E Juice` (`Small`, `Large`) | `E2E-JUICE` (`Small` fallback), `E2E-JUICE-L` (`Large`) | `Small` uses product mapping; `E2E Extras` attached (`extra_option_id`) |
+| Cheap product | `E2E Water` (`مياه اختبار`, 10 EGP) | `E2E-WATER` | Used to verify fixed-coupon floor-at-zero behaviour (`P2`) |
 | Extras | `Extra milk` (15 EGP), `Gensing 1 g` (10 EGP) | `E2E-EXTRA-MILK`, unmapped | `Gensing 1 g` stays unmapped so it goes into POS line notes |
 | Combo package | `E2E Combo` (200 EGP) | Exploded component refs | One `choose_one` group (`E2E Drink Choice`) with Espresso and Latte |
-| Coupons | `E2E-PCT10`, `E2E-FIX20`, `E2E-CAT`, `E2E-OLD` | — | 10% all, 20 EGP all, 15% `E2E Espresso` category, expired |
-| Branches & areas | `E2E Main Branch` (`E2E Downtown`, 20 EGP), `E2E Second Branch` (`E2E Nasr City`, 30 EGP) | Same POS (`http://pos:8000`) | Customer `admin@example.com` has a saved address in each area |
+| Coupons | `E2E-PCT10`, `E2E-FIX20`, `E2E-CAT`, `E2E-OLD`, `E2E-USED`, `E2E-MIN500` | — | 10% all, 20 EGP all, 15% `E2E Espresso` category, expired, used-up (`1/1`), min 500 EGP |
+| Branches & areas | `E2E Main Branch` (`E2E Downtown`, 20 EGP), `E2E Second Branch` (`E2E Nasr City`, 30 EGP) | Same POS (`http://pos:8000`) | Customer `admin@example.com` has a saved address in each area; `guest-checkout` plugin active |
 | POS stock | `E2E-CUP` (consumable, qty 1000) | `E2E-CUP` | Keeps at least one stocked item so the POS day can open |
 
 ## Control hooks (`e2e/stack.sh ctl`)
@@ -68,12 +69,17 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | `shift-close` / `shift-open` | POS | Ends or starts the POS shift using `ShiftService` |
 | `day-close` / `day-open` | POS | Closes or opens the POS day using `InventoryDailyAggregationService` |
 | `product-deactivate <ref>` / `product-activate <ref>` | POS | Toggles `is_active` by `product_ref` |
+| `product-price <ref> <price>` | POS | Sets POS product `price` by `product_ref` |
+| `pos-discount <pos_order_id> <amount> [percent\|value]` | POS | Applies an order discount on POS via `WebApiService::applyDiscount` |
 | `last-web-order` | POS | Returns the newest POS web order (header, customer, lines) |
 | `web-order <order_number_or_key>` | POS | Returns a specific POS web order by `order_number` or `web_order_key` |
 | `web-order-count <order_number_or_key>` | POS | Returns how many POS web orders match that number or key |
 | `status <pos_order_id> <status>` | POS | Moves a POS web order (`processing`, `out_for_delivery`, `completed`, `cancelled`) and notifies the website |
-| `order <order_number>` | Website | Returns order totals, `order_pos_deliveries` row, attempts, and `idempotency_key` |
+| `order <order_number>` | Website | Returns order totals, branch/customer snapshot, `order_pos_deliveries` row, attempts, and `idempotency_key` |
 | `last-order` | Website | Same output for the newest website order |
+| `guest-order <order_number> [phone]` | Website | Returns a guest website order and `guest_user` record (verifies guest status and optional phone) |
+| `site-setting <key> [value]` | Website | Gets or sets a whitelisted tenant setting (`work_times` accepts JSON, `all-closed`, or `clear`; plus `accept_orders_after_work_times`, `cod_fee`, `simplified_address_enabled`) |
+| `catalog-diff` | Website | Runs `PosCatalogDiff::findProductsWithPriceChanges()` and returns differing items |
 | `retry-due [order_number]` | Website | Sets `available_at` to now on delayed `SendOrderToPosJob` rows for tenant `e2e` and waits up to 60 s for queue processing |
 | `pos-payload <order_number>` | Website | Prints the exact POS URL, headers, and payload built by `OrderPOSPayloadBuilder` |
 | `resend <order_number>` | Website | Calls admin manual resend (`OrderDeliveryDispatcher::request`) and waits for queue completion |
@@ -121,6 +127,9 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | --- | --- | --- |
 | `tests/stack.e2e.ts` | POS accepts the shared API key and rejects a wrong one; storefront shows the e2e menu | no |
 | `tests/regression.e2e.ts` | Regression checks R1–R12 across POS and website via API + `stack.sh ctl` | no |
+| `tests/orders.e2e.ts` | Phase 2 order types, guest/new-address checkout, branch routing, store hours, concurrency (O1–O8) | no |
+| `tests/items.e2e.ts` | Phase 2 item mappings, variants, weights, extras, notes, combos, bilingual names (I1–I10) | no |
+| `tests/pricing.e2e.ts` | Phase 2 coupons, COD/delivery fees, cashier discount, POS price drift (P1–P7) | no |
 | `tests/web-order-to-pos.e2e.ts` | Customer orders on the website, cashier accepts on the POS, website shows the order in preparation | yes (agy) |
 
 ### Regression suite (`tests/regression.e2e.ts`)
@@ -140,6 +149,56 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `R10` | Tenant `branches` table includes `pos_api_key` and website orders send to POS | `ctl branch-columns` |
 | `R11` | Paid order lost its webhook (skipped: Phase 4 Paymob flow through ngrok required; no recovery command exists) | Phase 4 / ngrok |
 | `R12` | POS down walks 5 quick tries + 5 long retry rounds (`1h, 2h, 4h, 8h, 9h`) to `EXHAUSTED_REASON`, and recovers cleanly when POS returns | `ctl pos-down`/`up`, `ctl retry-due` |
+
+### Orders suite (`tests/orders.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `O1` | Signed-in delivery with saved address sends `web_delivery`, Arabic address (`عمارة` / `الدور` / `شقة`), delivery fee in POS `service`, and matching total | Pass |
+| `O2` | Signed-in takeaway sends `web_takeaway` with 0 delivery/service fee and no delivery address | Pass |
+| `O3` | Guest delivery creates guest order, verifies `/api/guest-checkout/track`, sends guest name/phone/address and delivery fee to POS | Pass |
+| `O4` | Guest takeaway sends `web_takeaway` with 0 fee and guest phone on POS customer | Pass |
+| `O5` | First order with a new address saves address via `/api/locations-delivery/addresses` and forwards formatted Arabic address to POS | Pass |
+| `O6` | Area served by `E2E Second Branch` (`E2E Nasr City`, 30 EGP) routes website order and delivery attempt to second branch and POS | Pass |
+| `O7` | Closed `work_times` blocks placement (`422`) when `accept_orders_after_work_times=false` and accepts orders when `true` (`ctl site-setting`) | Pass |
+| `O8` | Two concurrent `/api/orders/place` submits never duplicate a POS order for the same website order (`web-order-count === 1` per website order) | Pass |
+| `O8b` | Double submit of one cart should create at most one website order (`PlaceOrderService.php:36-55` reads cart outside `OrderRepository.php:73` transaction/cart lock, so both race and create 2 orders) | Expected fail |
+
+### Items suite (`tests/items.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `I1` | Simple mapped product (`espresso` × 3) creates one `E2E-ESPRESSO` POS line with qty 3, POS price 166, total 498 | Pass |
+| `I2` | Variant with own mapping (`E2E Juice` Large) sends `E2E-JUICE-L` and note `النوع: كبير` | Pass |
+| `I3` | Variant without own mapping (`E2E Juice` Small) falls back to `E2E-JUICE` and note `النوع: صغير` | Pass |
+| `I4` | Weighted coffee (`0.125`, `0.250`, `1.000` kg) sends exact kg quantities to POS while Meta `OrderPurchaseContents` counts each as `1` | Pass |
+| `I5` | Mapped extra (`Extra milk` × 2 on `E2E Juice` Large × 2) creates `E2E-EXTRA-MILK` line with qty 4 and note `إضافة على: عصير اختبار` | Pass |
+| `I6` | Unmapped extra (`Gensing 1 g`) stays in main line `اضافات` notes while POS total still matches website total | Pass |
+| `I7` | Arabic customer order `note` reaches POS `order_notes` and website/POS totals match | Pass |
+| `I7b` | Cart API `notes` on regular `'product'` line (`StoreCartItemRequest.php:28` accepts `notes`, but `CartEngineApiController.php:55-63` / `CartService::addItem` `CartService.php:73-94` never pass it; API gap, storefront does not send regular item notes today) | Expected fail |
+| `I8` | Combo package (`E2E Combo`, 200 EGP) explodes selected component (`E2E-ESPRESSO`, POS line 166 + `web_pos_diff` 34 = total match) | Recorded open |
+| `I9` | Mixed cart keeps variant, weight, mapped/unmapped extras, combo, and order `note` together | Pass |
+| `I10` | Bilingual product (`E2E Juice` / `عصير اختبار`) sends `name_ar` first in POS payload notes while POS displays its own product name (`عصير اختبار كبير`) | Pass |
+
+### Pricing suite (`tests/pricing.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `P1` | Percentage coupon (`E2E-PCT10`, 10% off 332 EGP = 33.20) matches POS discount and total | Pass |
+| `P2` | Fixed coupon (`E2E-FIX20`, 20 EGP) matches POS discount and floors below-20 cart (`E2E Water`, 10 EGP) at `0` | Pass |
+| `P3` | Category coupon (`E2E-CAT`, 15% off `E2E Espresso` only) discounts Espresso (24.90) without discounting Juice Small | Pass |
+| `P4` | Expired (`E2E-OLD`), used-up (`E2E-USED`), and below-minimum (`E2E-MIN500`) coupons return `422` without creating orders | Pass |
+| `P4b` | Expired coupon (`E2E-OLD`) displays localized Arabic error (`انتهت صلاحية هذا الكوبون.`) in `[data-testid="coupon-error-message"]` at `/checkout` | Pass |
+| `P4c` | Used-up (`E2E-USED`) and below-minimum (`E2E-MIN500`) coupons display raw English in `/checkout` (`MaxUsageCouponRule.php:15` vs `validationErrors.ts:23` key mismatch; `MinOrderTotalCouponRule.php:20` has no map entry in `validationErrors.ts:21-24`) | Expected fail |
+| `P5` | `E2E-PCT10` + 20 EGP delivery + 12 EGP `cod_fee` yields website total 181.40 and POS `service = 32` with matching total | Pass |
+| `P6` | Cashier applies 30 EGP discount via `ctl pos-discount` (`186` → `156`); website order stays `186` with `discount = 0` today | Recorded open |
+| `P7` | Changing `E2E-ESPRESSO` to 199 on POS appears in `ctl catalog-diff`, POS keeps line price `199`, website total `186` wins, and `web_pos_diff = -33` | Pass |
+
+### Phase 2 exposed bugs (expected-fail)
+
+- **`O8b`** (`PlaceOrderService.php:36-55`, `OrderRepository.php:73-114`): Double submit of one cart creates two separate website orders because `getLines()` runs outside the database transaction/lock before `clearCart()`.
+- **`I7b`** (`CartEngineApiController.php:55-63`, `CartService.php:73-94`): Regular `'product'` cart lines drop `notes` on `POST /api/cart/items` even though `StoreCartItemRequest.php:28` validates `notes` and `OrderRepository.php:157` / `POSProductResolver.php:263` support it (API-only gap today).
+- **`P4c`** (`MaxUsageCouponRule.php:15`, `MinOrderTotalCouponRule.php:20`, `validationErrors.ts:21-24`): Storefront checkout leaves used-up and minimum-order coupon errors in English because `MaxUsageCouponRule` wording differs from `ARABIC_ERROR_MAP` and the minimum-order message has no entry.
 
 The website repo keeps its own Playwright suite in `tests/e2e`; it targets the same `http://e2e.localhost:8000` tenant, so `npm run test:e2e` there works against this stack after `seed`.
 

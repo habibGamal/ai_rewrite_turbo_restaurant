@@ -11,18 +11,21 @@ require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+use App\Enums\SettingKey;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Plugins\MetaMarketing\src\Capi\OrderPurchaseContents;
 use App\Plugins\OrderManagement\src\Enums\OrderPosStatus;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Services\IntegrationTokenService;
+use App\Plugins\OrderManagement\src\Settings\OrderSettingKey;
 use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
 use App\Plugins\PosIntegration\src\Jobs\SendOrderToPosJob;
 use App\Plugins\PosIntegration\src\Models\OrderPosDelivery;
 use App\Plugins\PosIntegration\src\Models\OrderPosDeliveryAttempt;
 use App\Plugins\PosIntegration\src\Services\OrderDeliveryDispatcher;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
+use App\Plugins\PosIntegration\src\Services\PosCatalogDiff;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\OrderPOSPayloadBuilderInterface;
 use App\Plugins\StoreSettings\src\Services\SettingService;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +88,7 @@ function ctlFormatDelivery(?OrderPosDelivery $delivery): ?array
 
 function ctlFormatOrder(Order $order): array
 {
+    $order->loadMissing('branch');
     $delivery = OrderPosDelivery::query()
         ->where('order_id', $order->id)
         ->first();
@@ -99,6 +103,14 @@ function ctlFormatOrder(Order $order): array
         'pos_status' => ctlEnumValue($order->pos_status),
         'pos_failure_reason' => $order->pos_failure_reason,
         'branch_id' => (int) $order->branch_id,
+        'branch_name' => $order->branch?->name,
+        'branch_link' => $order->branch?->link,
+        'address_id' => $order->address_id !== null ? (int) $order->address_id : null,
+        'guest_user_id' => $order->guest_user_id !== null ? (int) $order->guest_user_id : null,
+        'customer_name' => $order->customer_name,
+        'customer_phone' => $order->customer_phone,
+        'delivery_address' => $order->delivery_address,
+        'note' => $order->note,
         'coupon_code' => $order->coupon_code,
         'sub_total' => (float) $order->sub_total,
         'tax' => (float) $order->tax,
@@ -325,6 +337,98 @@ $tenant->run(function () use ($argv): void {
                 }
 
                 return ctlFormatOrder($order);
+            })(),
+
+            'guest-order' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $phone = $args[1] ?? null;
+                $order = Order::with('guestUser.area')
+                    ->where('order_number', $orderNumber)
+                    ->firstOrFail();
+                if (! $order->isGuestOrder()) {
+                    throw new RuntimeException("Order {$orderNumber} is not a guest order");
+                }
+                if ($phone !== null && $phone !== '' && $order->customer_phone !== $phone && $order->guestUser?->phone !== $phone) {
+                    throw new RuntimeException("Guest phone mismatch for order {$orderNumber}");
+                }
+
+                return ctlFormatOrder($order) + [
+                    'is_guest' => true,
+                    'guest_user' => $order->guestUser ? [
+                        'id' => (int) $order->guestUser->id,
+                        'name' => $order->guestUser->name,
+                        'phone' => $order->guestUser->phone,
+                        'phone_country_code' => $order->guestUser->phone_country_code,
+                        'area_id' => $order->guestUser->area_id !== null ? (int) $order->guestUser->area_id : null,
+                    ] : null,
+                ];
+            })(),
+
+            'site-setting' => (function () use ($args): array {
+                $key = ctlRequireArg($args, 0, 'setting_key');
+                $settings = app(SettingService::class);
+                $allowed = [
+                    SettingKey::WORK_TIMES->value => SettingKey::WORK_TIMES,
+                    SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value => SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES,
+                    PaymentSettingKey::COD_FEE->value => PaymentSettingKey::COD_FEE,
+                    OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED->value => OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED,
+                ];
+                if (! isset($allowed[$key])) {
+                    throw new InvalidArgumentException("Unsupported setting key: {$key}");
+                }
+                $def = $allowed[$key];
+                if (array_key_exists(1, $args)) {
+                    $raw = $args[1];
+                    $parsed = match ($key) {
+                        SettingKey::WORK_TIMES->value => (function () use ($raw): array {
+                            if ($raw === 'clear' || $raw === 'empty') {
+                                return [];
+                            }
+                            if ($raw === 'all-closed') {
+                                return array_map(fn (string $day): array => [
+                                    'day' => $day,
+                                    'from' => '00:00',
+                                    'to' => '00:01',
+                                    'closed' => true,
+                                ], ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+                            }
+                            $decoded = json_decode($raw, true);
+                            if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+                                throw new InvalidArgumentException('work_times value must be a JSON array, "all-closed", or "clear"');
+                            }
+
+                            return $decoded;
+                        })(),
+                        SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value,
+                        OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED->value => (function () use ($raw, $key): bool {
+                            $bool = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                            if ($bool === null) {
+                                throw new InvalidArgumentException("{$key} must be a boolean");
+                            }
+
+                            return $bool;
+                        })(),
+                        PaymentSettingKey::COD_FEE->value => (function () use ($raw): float {
+                            if (! is_numeric($raw) || (float) $raw < 0) {
+                                throw new InvalidArgumentException('cod_fee must be a non-negative number');
+                            }
+
+                            return (float) $raw;
+                        })(),
+                    };
+                    $settings->set($def, $parsed);
+                }
+
+                return ['key' => $key, 'value' => $settings->get($def)];
+            })(),
+
+            'catalog-diff' => (function (): array {
+                $changes = app(PosCatalogDiff::class)->findProductsWithPriceChanges();
+
+                return [
+                    'count' => $changes->count(),
+                    'items' => $changes->values()->all(),
+                ];
             })(),
 
             'retry-due' => (function () use ($args): array {

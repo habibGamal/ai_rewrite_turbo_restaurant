@@ -14,6 +14,7 @@ require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+use App\Enums\SettingKey;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Plugins\CatalogProducts\src\Models\Category;
@@ -26,6 +27,7 @@ use App\Plugins\LocationsDelivery\src\Models\Address;
 use App\Plugins\LocationsDelivery\src\Models\Area;
 use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\LocationsDelivery\src\Models\Governorate;
+use App\Plugins\OrderManagement\src\Settings\OrderSettingKey;
 use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
 use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Settings\PosSettingKey;
@@ -88,6 +90,17 @@ $tenant->run(function () use (&$summary, $tenant): void {
 
     $settings->set(PosSettingKey::PRODUCTS_REPO_LINK->value, $posUrl);
     $settings->set(PosSettingKey::PRODUCTS_REPO_API_KEY->value, $apiKey);
+
+    // Deterministic baseline store/order/payment settings for Phase 2 scenarios (O3, O4, O7, P5).
+    $settings->set(SettingKey::WORK_TIMES->value, []);
+    $settings->set(SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value, true);
+    $settings->set(PaymentSettingKey::COD_FEE->value, 0);
+    $settings->set(OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED->value, false);
+    DB::connection('mysql')
+        ->table('tenant_plugins')
+        ->where('tenant_id', 'e2e')
+        ->where('plugin_id', 'guest-checkout')
+        ->update(['status' => 'active']);
 
     // Base product mappings for E2eSeeder products 5 (weighted), 15, 16.
     $simpleCoffee = Product::with(['variants', 'weightOption.values'])->findOrFail(5);
@@ -152,6 +165,24 @@ $tenant->run(function () use (&$summary, $tenant): void {
         ['pos_item_id' => 'E2E-JUICE-L'],
     );
     ProductPosMapping::where('product_id', $juice->id)->where('variant_id', $smallVariant->id)->delete();
+
+    // Cheap product (< 20 EGP) for fixed-coupon floor-at-zero checks (P2).
+    $water = Product::updateOrCreate(['name' => 'E2E Water'], [
+        'name_ar' => 'مياه اختبار',
+        'description' => 'Cheap E2E water bottle',
+        'image' => '/images/placeholder-food.svg',
+        'base_price' => 10,
+        'category_id' => $juicesCategory->id,
+        'is_active' => true,
+        'sell_by_weight' => false,
+    ]);
+    if ($section) {
+        $section->products()->syncWithoutDetaching([$water->id => ['sort_order' => 5]]);
+    }
+    ProductPosMapping::updateOrCreate(
+        ['product_id' => $water->id, 'variant_id' => null, 'extra_option_item_id' => null, 'branch_id' => null],
+        ['pos_item_id' => 'E2E-WATER'],
+    );
 
     // Combo/package with one choose_one group and two mapped choices.
     $package = Package::updateOrCreate(['name' => 'E2E Combo'], [
@@ -237,10 +268,37 @@ $tenant->run(function () use (&$summary, $tenant): void {
             'is_active' => true,
             'conditions' => ['applicable_to' => ['type' => 'all']],
         ],
+        'E2E-USED' => [
+            'name' => 'E2E Used-Up Coupon',
+            'description' => 'Max usage already reached',
+            'type' => 'fixed',
+            'value' => 10,
+            'expiry_date' => now()->addYear(),
+            'is_active' => true,
+            'max_usage' => 1,
+            'usage_count' => 1,
+            'conditions' => ['applicable_to' => ['type' => 'all']],
+        ],
+        'E2E-MIN500' => [
+            'name' => 'E2E Min 500 Coupon',
+            'description' => 'Requires minimum order subtotal 500 EGP',
+            'type' => 'fixed',
+            'value' => 50,
+            'expiry_date' => now()->addYear(),
+            'is_active' => true,
+            'conditions' => [
+                'applicable_to' => ['type' => 'all'],
+                'min_order_total' => 500,
+            ],
+        ],
     ];
     $coupons = [];
     foreach ($couponsData as $code => $attrs) {
+        $usageCount = $attrs['usage_count'] ?? 0;
+        $maxUsage = $attrs['max_usage'] ?? null;
+        unset($attrs['usage_count'], $attrs['max_usage']);
         $coupon = Coupon::updateOrCreate(['code' => $code], $attrs);
+        $coupon->forceFill(['max_usage' => $maxUsage, 'usage_count' => $usageCount])->save();
         $coupons[$code] = [
             'id' => (int) $coupon->id,
             'code' => $coupon->code,
@@ -302,7 +360,16 @@ $tenant->run(function () use (&$summary, $tenant): void {
                     'large' => ['id' => (int) $largeVariant->id, 'name' => $largeVariant->name, 'pos_ref' => 'E2E-JUICE-L'],
                 ],
             ],
+            'water' => [
+                'id' => (int) $water->id,
+                'name' => $water->name,
+                'name_ar' => $water->name_ar,
+                'price' => (float) $water->base_price,
+                'pos_ref' => 'E2E-WATER',
+                'category_id' => (int) $juicesCategory->id,
+            ],
         ],
+        'guest_checkout' => true,
         'extras' => [
             'extra_milk' => ['id' => (int) $extraMilk->id, 'name' => $extraMilk->name, 'pos_ref' => 'E2E-EXTRA-MILK'],
             'gensing' => ['id' => (int) $gensing->id, 'name' => $gensing->name, 'pos_ref' => null],

@@ -197,6 +197,44 @@ try {
             return ['product_ref' => $product->product_ref, 'is_active' => (bool) $product->is_active];
         })(),
 
+        'product-price' => (function () use ($args): array {
+            $ref = ctlRequireArg($args, 0, 'product_ref');
+            $rawPrice = ctlRequireArg($args, 1, 'price');
+            if (! is_numeric($rawPrice) || (float) $rawPrice < 0) {
+                throw new InvalidArgumentException('price must be a non-negative number');
+            }
+            $product = Product::where('product_ref', $ref)->firstOrFail();
+            $product->update(['price' => (float) $rawPrice]);
+            $product->refresh();
+
+            return ['product_ref' => $product->product_ref, 'price' => (float) $product->price];
+        })(),
+
+        'pos-discount' => (function () use ($args): array {
+            $orderId = (int) ctlRequireArg($args, 0, 'pos_order_id');
+            $rawDiscount = ctlRequireArg($args, 1, 'discount');
+            $discountType = $args[2] ?? 'value';
+            if ($orderId <= 0) {
+                throw new InvalidArgumentException('pos_order_id must be a positive integer');
+            }
+            if (! is_numeric($rawDiscount) || (float) $rawDiscount < 0) {
+                throw new InvalidArgumentException('discount must be a non-negative number');
+            }
+            if (! in_array($discountType, ['percent', 'value'], true)) {
+                throw new InvalidArgumentException('discount_type must be percent or value');
+            }
+
+            ctlAdmin();
+            $order = Order::findOrFail($orderId);
+            if (! in_array((string) $order->type, ctlWebTypes(), true)) {
+                throw new RuntimeException("Order {$orderId} is not a web order");
+            }
+
+            $updated = app(WebApiService::class)->applyDiscount($order->id, (float) $rawDiscount, $discountType);
+
+            return ctlFormatOrder($updated);
+        })(),
+
         'last-web-order' => (function (): array {
             $order = Order::query()
                 ->whereIn('type', ctlWebTypes())

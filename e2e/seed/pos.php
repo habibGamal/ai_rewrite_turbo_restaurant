@@ -50,6 +50,7 @@ $products = [
     'E2E-EXTRA-MILK' => ['name' => 'حليب إضافي اختبار', 'price' => 15, 'unit' => 'packet'],
     'E2E-JUICE' => ['name' => 'عصير اختبار', 'price' => 40, 'unit' => 'packet'],
     'E2E-JUICE-L' => ['name' => 'عصير اختبار كبير', 'price' => 60, 'unit' => 'packet'],
+    'E2E-WATER' => ['name' => 'مياه اختبار', 'price' => 10, 'unit' => 'packet'],
 ];
 $productIds = [];
 foreach ($products as $ref => $data) {

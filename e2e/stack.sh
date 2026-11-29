@@ -17,6 +17,8 @@
 #   day-close | day-open                        # close or open the POS day via InventoryDailyAggregationService
 #   product-deactivate <ref>                    # set is_active=false by POS product_ref
 #   product-activate <ref>                      # set is_active=true by POS product_ref
+#   product-price <ref> <price>                 # update POS product price by product_ref
+#   pos-discount <pos_order_id> <amt> [type]    # apply POS discount on web order (type: value|percent)
 #   last-web-order                              # newest POS web order JSON (header, customer, lines)
 #   web-order <order_number_or_key>             # specific POS web order JSON by order_number or web_order_key
 #   web-order-count <order_number_or_key>       # count of POS web orders matching order_number or web_order_key
@@ -25,6 +27,9 @@
 # ctl actions (Website):
 #   order <order_number>                        # website order JSON (totals, delivery row, attempts, idempotency_key)
 #   last-order                                  # newest website order JSON
+#   guest-order <order_number> [phone]          # website guest order JSON + guest_user details
+#   site-setting <key> [value]                  # get/set tenant setting (work_times|accept_orders_after_work_times|cod_fee|simplified_address_enabled)
+#   catalog-diff                                # PosCatalogDiff::findProductsWithPriceChanges JSON
 #   retry-due [order_number]                    # make delayed SendOrderToPosJob(s) due now and wait for queue pickup
 #   pos-payload <order_number>                  # exact URL, headers, and POS payload built by OrderPOSPayloadBuilder
 #   resend <order_number>                       # run admin manual resend (OrderDeliveryDispatcher::request) and wait
@@ -331,10 +336,10 @@ cmd_ctl() {
       wait_pos_up || return 1
       printf '{"broadcast_connection":"log"}\n'
       ;;
-    shift-close|shift-open|day-close|day-open|product-deactivate|product-activate|last-web-order|web-order|web-order-count|status)
+    shift-close|shift-open|day-close|day-open|product-deactivate|product-activate|product-price|pos-discount|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
-    order|last-order|retry-due|pos-payload|resend|meta-contents|webhook-replay|branch-columns|token)
+    order|last-order|guest-order|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|branch-columns|token)
       run_ctl_php site /e2e-ctl/site.php "$action" "$@"
       ;;
     *)
