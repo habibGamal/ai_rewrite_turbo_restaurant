@@ -32,7 +32,13 @@ x-pos-env: &pos-env
   CACHE_STORE: file
   SESSION_DRIVER: file
   QUEUE_CONNECTION: sync
-  BROADCAST_CONNECTION: log
+  BROADCAST_CONNECTION: ${E2E_POS_BROADCAST_CONNECTION:-log}
+  REVERB_APP_ID: ${E2E_POS_REVERB_APP_ID:-e2e-app}
+  REVERB_APP_KEY: ${E2E_POS_REVERB_APP_KEY:-e2e-key}
+  REVERB_APP_SECRET: ${E2E_POS_REVERB_APP_SECRET:-e2e-secret}
+  REVERB_HOST: ${E2E_POS_REVERB_HOST:-127.0.0.1}
+  REVERB_PORT: ${E2E_POS_REVERB_PORT:-19999}
+  REVERB_SCHEME: ${E2E_POS_REVERB_SCHEME:-http}
   MAIL_MAILER: smtp
   MAIL_HOST: mailpit
   MAIL_PORT: "1025"
@@ -43,7 +49,7 @@ x-site-env: &site-env
   <<: *db-env
   APP_NAME: "Turbo Website E2E"
   APP_ENV: local
-  APP_DEBUG: "true"
+  APP_DEBUG: "${E2E_SITE_DEBUG:-false}"
   APP_KEY: base64:2Qz0YnkvQiQvBT7rZAK23E+HMqYLjNq8EcOc69H9XD4=
   APP_URL: http://e2e.localhost:${SITE_PORT:-8000}
   DB_DATABASE: site_e2e
@@ -68,7 +74,7 @@ services:
     environment:
       MARIADB_ROOT_PASSWORD: e2e
       TZ: Africa/Cairo
-    ports: ["${DB_PORT:-33306}:3306"]
+    ports: ["127.0.0.1:${DB_PORT:-33306}:3306"]
     volumes:
       - db_data:/var/lib/mysql
       - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -81,26 +87,27 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     restart: unless-stopped
-    ports: ["${MAILPIT_PORT:-8025}:8025"]
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
 
   pos:
     <<: *php
     working_dir: /app/larament
     environment: *pos-env
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
-    ports: ["${POS_PORT:-8001}:8000"]
+    ports: ["127.0.0.1:${POS_PORT:-8001}:8000"]
     volumes:
       - ${POS_DIR:-..}:/app
       - pos_bootstrap_cache:/app/larament/bootstrap/cache
       - pos_storage:/app/larament/storage
       - ./seed:/e2e-seed:ro
+      - ./ctl:/e2e-ctl:ro
 
   site:
     <<: *php
     working_dir: /app
     environment: *site-env
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
-    ports: ["${SITE_PORT:-8000}:8000"]
+    ports: ["127.0.0.1:${SITE_PORT:-8000}:8000"]
     networks:
       default:
         # The POS calls the website by this name; it is also a tenant domain.
@@ -110,6 +117,7 @@ services:
       - site_bootstrap_cache:/app/bootstrap/cache
       - site_storage:/app/storage
       - ./seed:/e2e-seed:ro
+      - ./ctl:/e2e-ctl:ro
 
   site-queue:
     <<: *php
@@ -120,6 +128,7 @@ services:
       - ${SITE_DIR:-../../turbo_tenant}:/app
       - site_bootstrap_cache:/app/bootstrap/cache
       - site_storage:/app/storage
+      - ./ctl:/e2e-ctl:ro
 
   # Public HTTPS URL for the website (Paymob redirects and webhooks). Started with --tunnel.
   # Without CLOUDFLARE_TUNNEL_TOKEN it opens a free quick tunnel (*.trycloudflare.com).
@@ -131,6 +140,16 @@ services:
       ${E2E_TUNNEL_COMMAND:-tunnel --no-autoupdate --url http://site:8000}
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [site]
+
+  # Alternative public HTTPS URL using a fixed ngrok domain. Started with --ngrok.
+  ngrok:
+    image: ngrok/ngrok:3.39.13-alpine
+    profiles: [ngrok]
+    restart: unless-stopped
+    command: ["http", "--url=${NGROK_DOMAIN:-}", "site:8000"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     depends_on: [site]
 
   # Optional runner for machines without Node (and CI). Agent steps need agy on the
