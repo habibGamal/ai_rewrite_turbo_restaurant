@@ -115,6 +115,10 @@ cmd_up() {
   drop_stale_hot_file "${SITE_DIR:-../../turbo_tenant}/public/hot"
   local services=(db mailpit pos site site-queue)
   local profiles=()
+  # A tunnel puts the website on the public internet: no debug pages (they show env values).
+  if has_flag --tunnel "$@" || has_flag --ngrok "$@"; then
+    export E2E_SITE_DEBUG=false
+  fi
   if has_flag --tunnel "$@"; then
     profiles+=(--profile tunnel)
     services+=(tunnel)
@@ -236,10 +240,17 @@ cmd_seed() {
     echo json_encode(["pos" => $pos, "site" => $site], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL;
   ' "$pos_seed_json" "$site_seed_json" > .e2e/seed.json
 
-  # The website promotes the seeded customer when asked; tests that need /admin use this account.
-  site_artisan tinker --execute="tenancy()->initialize('e2e'); App\\Models\\User::firstOrCreate(['email'=>'store-admin@example.com'],['name'=>'E2E Store Admin','password'=>'password','email_verified_at'=>now(),'is_admin'=>true]);" >/dev/null
-
   local public_url="${ngrok_url:-$tunnel}"
+
+  # Store admin for tests that need /admin. With a public tunnel the store is on the internet,
+  # so the admin gets a random password, saved only in e2e/.e2e/store-admin.env.
+  local admin_password="password"
+  if [ -n "$public_url" ]; then
+    admin_password="$(od -An -N18 -tx1 /dev/urandom | tr -d ' \n')"
+  fi
+  printf 'STORE_ADMIN_EMAIL=store-admin@example.com\nSTORE_ADMIN_PASSWORD=%s\n' "$admin_password" > .e2e/store-admin.env
+  site_artisan tinker --execute="tenancy()->initialize('e2e'); App\\Models\\User::updateOrCreate(['email'=>'store-admin@example.com'],['name'=>'E2E Store Admin','password'=>'${admin_password}','email_verified_at'=>now(),'is_admin'=>true]);" >/dev/null
+
   {
     echo "SITE_URL=http://e2e.localhost:${SITE_PORT}"
     echo "POS_URL=http://localhost:${POS_PORT}"

@@ -49,7 +49,7 @@ x-site-env: &site-env
   <<: *db-env
   APP_NAME: "Turbo Website E2E"
   APP_ENV: local
-  APP_DEBUG: "true"
+  APP_DEBUG: "${E2E_SITE_DEBUG:-true}"
   APP_KEY: base64:2Qz0YnkvQiQvBT7rZAK23E+HMqYLjNq8EcOc69H9XD4=
   APP_URL: http://e2e.localhost:${SITE_PORT:-8000}
   DB_DATABASE: site_e2e
@@ -74,7 +74,7 @@ services:
     environment:
       MARIADB_ROOT_PASSWORD: e2e
       TZ: Africa/Cairo
-    ports: ["${DB_PORT:-33306}:3306"]
+    ports: ["127.0.0.1:${DB_PORT:-33306}:3306"]
     volumes:
       - db_data:/var/lib/mysql
       - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -87,14 +87,14 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     restart: unless-stopped
-    ports: ["${MAILPIT_PORT:-8025}:8025"]
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
 
   pos:
     <<: *php
     working_dir: /app/larament
     environment: *pos-env
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
-    ports: ["${POS_PORT:-8001}:8000"]
+    ports: ["127.0.0.1:${POS_PORT:-8001}:8000"]
     volumes:
       - ${POS_DIR:-..}:/app
       - pos_bootstrap_cache:/app/larament/bootstrap/cache
@@ -107,7 +107,7 @@ services:
     working_dir: /app
     environment: *site-env
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
-    ports: ["${SITE_PORT:-8000}:8000"]
+    ports: ["127.0.0.1:${SITE_PORT:-8000}:8000"]
     networks:
       default:
         # The POS calls the website by this name; it is also a tenant domain.

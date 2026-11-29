@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `db` | `mariadb:11.4` | `127.0.0.1:33306` (root / `e2e`) | Databases `pos_e2e`, `site_e2e`, and the tenant DB `tenante2e` |
 | `pos` | `turbo-e2e-php:2` (PHP 8.4 Alpine) | `http://localhost:8001` | `admin@example.com` / `password`, web orders module on, day and shift open |
-| `site` | same image | `http://e2e.localhost:8000` | Tenant `e2e` (E2eSeeder fixtures), customer `admin@example.com`, store admin `store-admin@example.com` (both `password`) |
+| `site` | same image | `http://e2e.localhost:8000` | Tenant `e2e` (E2eSeeder fixtures), customer `admin@example.com`, store admin `store-admin@example.com` (both `password`; with a tunnel the store admin password is random, see `e2e/.e2e/store-admin.env`) |
 | `site-queue` | same image | | Sends website orders to the POS |
 | `mailpit` | `axllent/mailpit` | `http://localhost:8025` | Catches every email from both apps |
 | `tunnel` (opt-in) | `cloudflare/cloudflared` | printed by `stack.sh tunnel-url` | Public HTTPS URL for Paymob redirects and webhooks |
@@ -96,7 +96,9 @@ Without `CLOUDFLARE_TUNNEL_TOKEN` the stack opens a free quick tunnel with a new
 2. Start the stack with `e2e/stack.sh up --ngrok` (it refuses to start if either variable is empty).
 3. Run `e2e/stack.sh seed`. This adds `NGROK_DOMAIN` to the `e2e` tenant domains and writes `SITE_PUBLIC_URL=https://$NGROK_DOMAIN` to `e2e/.e2e/urls.env`.
 
-Pages opened through a tunnel travel over the internet; everything else stays on the machine.
+Pages opened through a tunnel travel over the internet; everything else stays on the machine. All ports (`8000`, `8001`, `8025`, `33306`) listen on `127.0.0.1` only.
+
+While a tunnel runs, the test store is public. So `up --tunnel` / `up --ngrok` turns the website debug pages off, and `seed` gives `store-admin@example.com` a random password, saved in `e2e/.e2e/store-admin.env`. The seeded customer `admin@example.com` / `password` still works through the tunnel, so stop the tunnel when you are done with Paymob tests (`stack.sh down`, then `stack.sh up` without the flag).
 
 ## Agent steps on agy
 
