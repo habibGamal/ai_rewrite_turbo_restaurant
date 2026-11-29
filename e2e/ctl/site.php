@@ -14,18 +14,25 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 use App\Enums\SettingKey;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Plugins\CatalogProducts\src\Models\Category;
+use App\Plugins\CatalogProducts\src\Models\Product;
+use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\MetaMarketing\src\Capi\OrderPurchaseContents;
 use App\Plugins\OrderManagement\src\Enums\OrderPosStatus;
+use App\Plugins\OrderManagement\src\Enums\OrderStatus;
 use App\Plugins\OrderManagement\src\Models\Order;
+use App\Plugins\OrderManagement\src\Models\OrderStatusEvent;
 use App\Plugins\OrderManagement\src\Services\IntegrationTokenService;
 use App\Plugins\OrderManagement\src\Settings\OrderSettingKey;
 use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
 use App\Plugins\PosIntegration\src\Jobs\SendOrderToPosJob;
 use App\Plugins\PosIntegration\src\Models\OrderPosDelivery;
 use App\Plugins\PosIntegration\src\Models\OrderPosDeliveryAttempt;
+use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\OrderDeliveryDispatcher;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
 use App\Plugins\PosIntegration\src\Services\PosCatalogDiff;
+use App\Plugins\PosIntegration\src\Services\PosProductImporter;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\OrderPOSPayloadBuilderInterface;
 use App\Plugins\StoreSettings\src\Services\SettingService;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +83,7 @@ function ctlFormatDelivery(?OrderPosDelivery $delivery): ?array
         'attempts' => $delivery->attempts->map(fn (OrderPosDeliveryAttempt $attempt): array => [
             'attempt_number' => (int) $attempt->attempt_number,
             'queue_attempt' => $attempt->queue_attempt !== null ? (int) $attempt->queue_attempt : null,
+            'trigger' => $attempt->trigger,
             'outcome' => $attempt->outcome,
             'error' => $attempt->error,
             'started_at' => $attempt->started_at?->toIso8601String(),
@@ -122,6 +130,15 @@ function ctlFormatOrder(Order $order): array
         'transaction_id' => $order->transaction_id,
         'paymob_order_id' => $order->paymob_order_id,
         'idempotency_key' => app(OrderPOSPayloadBuilderInterface::class)->idempotencyKey($order),
+        'status_events' => OrderStatusEvent::query()
+            ->where('order_id', $order->id)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (OrderStatusEvent $e): array => [
+                'from_status' => ctlEnumValue($e->from_status),
+                'to_status' => ctlEnumValue($e->to_status),
+                'source' => $e->source,
+            ])->values()->all(),
         'order_pos_delivery' => ctlFormatDelivery($delivery),
     ];
 }
@@ -611,6 +628,134 @@ $tenant->run(function () use ($argv): void {
                     'contents' => $contents->contents,
                     'num_items' => $contents->numItems,
                 ];
+            })(),
+
+            'branch-key' => (function () use ($args): array {
+                $branchId = (int) ctlRequireArg($args, 0, 'branch_id');
+                $branch = Branch::findOrFail($branchId);
+                if (array_key_exists(1, $args) && $args[1] !== '') {
+                    $key = $args[1] === 'restore' ? (string) getenv('E2E_WEB_API_KEY') : $args[1];
+                    $branch->forceFill(['pos_api_key' => $key])->save();
+                    $branch->refresh();
+                }
+
+                return [
+                    'branch_id' => (int) $branch->id,
+                    'pos_api_key_set' => filled($branch->getAttribute('pos_api_key')),
+                ];
+            })(),
+
+            'set-mapping' => (function () use ($args): array {
+                $productId = (int) ctlRequireArg($args, 0, 'product_id');
+                $posRef = ctlRequireArg($args, 1, 'pos_ref');
+                $branchId = (isset($args[2]) && $args[2] !== '' && $args[2] !== 'null') ? (int) $args[2] : null;
+                Product::findOrFail($productId);
+
+                $mapping = ProductPosMapping::query()->updateOrCreate(
+                    ['product_id' => $productId, 'variant_id' => null, 'extra_option_item_id' => null, 'branch_id' => $branchId],
+                    ['pos_item_id' => $posRef]
+                );
+
+                return [
+                    'id' => (int) $mapping->id,
+                    'product_id' => (int) $mapping->product_id,
+                    'branch_id' => $mapping->branch_id !== null ? (int) $mapping->branch_id : null,
+                    'pos_item_id' => $mapping->pos_item_id,
+                ];
+            })(),
+
+            'clear-mapping' => (function () use ($args): array {
+                $productId = (int) ctlRequireArg($args, 0, 'product_id');
+                $branchId = (isset($args[1]) && $args[1] !== '' && $args[1] !== 'null') ? (int) $args[1] : null;
+
+                $query = ProductPosMapping::query()
+                    ->where('product_id', $productId)
+                    ->whereNull('variant_id')
+                    ->whereNull('extra_option_item_id');
+
+                if ($branchId !== null) {
+                    $query->where('branch_id', $branchId);
+                } else {
+                    $query->whereNull('branch_id');
+                }
+
+                $deleted = $query->delete();
+
+                return ['product_id' => $productId, 'branch_id' => $branchId, 'deleted' => $deleted];
+            })(),
+
+            'find-new-products' => (function (): array {
+                $newProducts = app(PosCatalogDiff::class)->findNewProducts();
+
+                return [
+                    'count' => $newProducts->count(),
+                    'items' => $newProducts->values()->all(),
+                ];
+            })(),
+
+            'import-products' => (function () use ($args): array {
+                $csv = ctlRequireArg($args, 0, 'pos_id_csv');
+                $ids = array_values(array_filter(array_map('intval', explode(',', $csv)), fn (int $id): bool => $id > 0));
+                if ($ids === []) {
+                    throw new InvalidArgumentException('pos_id_csv must contain positive integers');
+                }
+
+                $res = app(PosProductImporter::class)->importProducts($ids);
+
+                return [
+                    'imported' => $res->count,
+                    'failed' => $res->failedCount,
+                    'errors' => $res->errors,
+                ];
+            })(),
+
+            'delete-imported-product' => (function () use ($args): array {
+                $posRef = ctlRequireArg($args, 0, 'pos_ref');
+                $protectedRefs = ['E2E-ESPRESSO', 'E2E-LATTE', 'E2E-SIMPLE-COFFEE', 'E2E-EXTRA-MILK', 'E2E-JUICE', 'E2E-JUICE-L', 'E2E-WATER'];
+                if (in_array($posRef, $protectedRefs, true)) {
+                    throw new InvalidArgumentException("Refusing to delete core fixture mapping: {$posRef}");
+                }
+
+                $mapping = ProductPosMapping::where('pos_item_id', $posRef)->first();
+                $productId = $mapping?->product_id;
+                $deletedMappings = ProductPosMapping::where('pos_item_id', $posRef)->delete();
+                $deletedProduct = 0;
+                if ($productId && ! ProductPosMapping::where('product_id', $productId)->exists()) {
+                    $product = Product::find($productId);
+                    if ($product) {
+                        $catId = $product->category_id;
+                        $deletedProduct = (int) $product->delete();
+                        if ($catId && ! Product::where('category_id', $catId)->exists()) {
+                            Category::whereKey($catId)->delete();
+                        }
+                    }
+                }
+
+                return [
+                    'pos_ref' => $posRef,
+                    'deleted_mappings' => $deletedMappings,
+                    'deleted_product' => $deletedProduct,
+                ];
+            })(),
+
+            'reset-order-sync' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+
+                DB::connection('tenant')->transaction(function () use ($order): void {
+                    $order->update([
+                        'status' => OrderStatus::PENDING,
+                        'pos_status' => OrderPosStatus::FAILED,
+                        'pos_failure_reason' => 'E2E simulated lost response before ACK',
+                    ]);
+                    OrderStatusEvent::where('order_id', $order->id)->delete();
+                    OrderPosDelivery::where('order_id', $order->id)->update([
+                        'status' => OrderPosStatus::FAILED,
+                        'last_error' => 'E2E simulated lost response before ACK',
+                    ]);
+                });
+
+                return ctlFormatOrder($order->fresh());
             })(),
 
             default => throw new InvalidArgumentException("Unknown site ctl action: {$action}"),

@@ -86,6 +86,7 @@ export interface SeedData {
 export interface DeliveryAttempt {
   attempt_number: number;
   queue_attempt: number | null;
+  trigger: string | null;
   outcome: string;
   error: string | null;
   started_at: string | null;
@@ -138,6 +139,11 @@ export interface SiteOrder {
   transaction_id: string | null;
   paymob_order_id: string | null;
   idempotency_key: string;
+  status_events: Array<{
+    from_status: string | null;
+    to_status: string;
+    source: string | null;
+  }>;
   order_pos_delivery: DeliveryState | null;
 }
 
@@ -309,6 +315,14 @@ export async function waitForOrderSent(orderNumber: string, timeoutMs = 60_000):
       throw new Error(`Order ${orderNumber} failed POS delivery: ${order.pos_failure_reason ?? 'unknown'}`);
     }
     return order.pos_status === 'sent' ? order : null;
+  }, timeoutMs);
+}
+
+export async function waitForQuickTriesEnd(orderNumber: string, timeoutMs = 90_000): Promise<SiteOrder> {
+  return waitFor(async () => {
+    const order = await ctl<SiteOrder>('order', orderNumber);
+    const d = order.order_pos_delivery;
+    return d && d.status === 'retry_wait' && d.long_retry_round === 1 ? order : null;
   }, timeoutMs);
 }
 

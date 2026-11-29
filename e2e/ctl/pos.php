@@ -11,15 +11,23 @@ require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+use App\Enums\OptionalFeature;
 use App\Enums\OrderBehavior;
+use App\Enums\OrderStatus;
+use App\Enums\SettingKey;
+use App\Models\Category;
+use App\Models\DailySnapshot;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Modules\WebOrders\Services\WebApiService;
 use App\Orders\OrderTypeCatalog;
+use App\Services\FeatureService;
 use App\Services\InventoryDailyAggregationService;
+use App\Services\Orders\OrderReturnService;
 use App\Services\Orders\OrderService;
+use App\Services\SettingsService;
 use App\Services\ShiftService;
 use App\Services\ShiftsReportService;
 use Illuminate\Support\Facades\Auth;
@@ -139,11 +147,17 @@ $args = array_slice($argv, 2);
 
 try {
     $result = match ($action) {
-        'shift-close' => (function (): array {
+        'shift-close' => (function () use ($args): array {
             ctlAdmin();
             $shifts = app(ShiftService::class);
             $shift = $shifts->getCurrentShift();
             if ($shift !== null) {
+                if (($args[0] ?? '') === '--settle') {
+                    // Close leftover open test orders locally without firing website callbacks.
+                    Order::where('shift_id', $shift->id)
+                        ->whereNotIn('status', [OrderStatus::COMPLETED->value, OrderStatus::CANCELLED->value])
+                        ->update(['status' => OrderStatus::CANCELLED->value]);
+                }
                 $stats = app(ShiftsReportService::class)->calculateShiftStats($shift);
                 $shifts->endShift((float) ($stats['availableCash'] ?? 0));
             }
@@ -307,6 +321,165 @@ try {
                 'id' => (int) $order->id,
                 'order_number' => $order->order_number,
                 'status' => ctlEnumValue($order->status),
+            ];
+        })(),
+
+        'can-accept-order' => (function (): array {
+            $shifts = app(ShiftService::class);
+            $inventory = app(InventoryDailyAggregationService::class);
+
+            return [
+                'can_accept' => app(WebApiService::class)->canAcceptOrder(),
+                'shift_id' => app(WebApiService::class)->getShiftId(),
+                'shift_open' => $shifts->getCurrentShift() !== null,
+                'day_open' => $inventory->dayStatus() !== null,
+                'today_snapshot' => DailySnapshot::where('date', today()->format('Y-m-d'))->exists(),
+            ];
+        })(),
+
+        'daily-snapshot' => (function () use ($args): array {
+            $mode = ctlRequireArg($args, 0, 'on|off');
+            $today = today()->format('Y-m-d');
+            if ($mode === 'on') {
+                DailySnapshot::firstOrCreate(['date' => $today]);
+            } elseif ($mode === 'off') {
+                DailySnapshot::where('date', $today)->delete();
+            } else {
+                throw new InvalidArgumentException('Mode must be on or off');
+            }
+
+            return [
+                'date' => $today,
+                'today_snapshot' => DailySnapshot::where('date', $today)->exists(),
+            ];
+        })(),
+
+        'pos-integration-token' => (function () use ($args): array {
+            $settings = app(SettingsService::class);
+            if (array_key_exists(0, $args) && $args[0] !== '') {
+                $val = $args[0] === 'restore' ? (string) getenv('E2E_INTEGRATION_TOKEN') : $args[0];
+                $settings->set(SettingKey::WEBSITE_INTEGRATION_TOKEN->value, $val);
+            }
+
+            return ['token' => (string) $settings->get(SettingKey::WEBSITE_INTEGRATION_TOKEN->value)];
+        })(),
+
+        'pos-product-create' => (function () use ($args): array {
+            $ref = ctlRequireArg($args, 0, 'product_ref');
+            $name = ctlRequireArg($args, 1, 'name');
+            $rawPrice = ctlRequireArg($args, 2, 'price');
+            $type = $args[3] ?? 'manufactured';
+            if (! is_numeric($rawPrice) || (float) $rawPrice < 0) {
+                throw new InvalidArgumentException('price must be a non-negative number');
+            }
+            if (! in_array($type, ['manufactured', 'consumable', 'raw_material'], true)) {
+                throw new InvalidArgumentException('type must be manufactured, consumable, or raw_material');
+            }
+
+            $category = Category::firstOrCreate(['name' => 'منتجات الاختبار']);
+            $product = Product::updateOrCreate(['product_ref' => $ref], [
+                'name' => $name,
+                'category_id' => $category->id,
+                'price' => (float) $rawPrice,
+                'cost' => 0,
+                'type' => $type,
+                'unit' => 'packet',
+                'is_active' => true,
+            ]);
+
+            return [
+                'id' => (int) $product->id,
+                'product_ref' => $product->product_ref,
+                'name' => $product->name,
+                'price' => (float) $product->price,
+                'type' => ctlEnumValue($product->type),
+            ];
+        })(),
+
+        'pos-product-delete' => (function () use ($args): array {
+            $ref = ctlRequireArg($args, 0, 'product_ref');
+            $deleted = Product::where('product_ref', $ref)->delete();
+
+            return ['product_ref' => $ref, 'deleted' => $deleted];
+        })(),
+
+        'pos-edit-items' => (function () use ($args): array {
+            $orderId = (int) ctlRequireArg($args, 0, 'pos_order_id');
+            $ref = ctlRequireArg($args, 1, 'product_ref');
+            $qty = (float) ctlRequireArg($args, 2, 'quantity');
+            if ($orderId <= 0 || $qty <= 0) {
+                throw new InvalidArgumentException('pos_order_id and quantity must be positive');
+            }
+
+            ctlAdmin();
+            $order = Order::with('items')->findOrFail($orderId);
+            $addedProduct = Product::where('product_ref', $ref)->firstOrFail();
+
+            $itemsData = $order->items->map(fn (OrderItem $item): array => [
+                'product_id' => (int) $item->product_id,
+                'quantity' => (float) $item->quantity,
+                'price' => (float) $item->price,
+                'notes' => $item->notes ?? '',
+            ])->values()->all();
+
+            $itemsData[] = [
+                'product_id' => (int) $addedProduct->id,
+                'quantity' => $qty,
+                'price' => (float) $addedProduct->price,
+                'notes' => '',
+            ];
+
+            $updated = app(OrderService::class)->updateOrderItems($order->id, $itemsData);
+
+            return ctlFormatOrder($updated);
+        })(),
+
+        'pos-return' => (function () use ($args): array {
+            $orderId = (int) ctlRequireArg($args, 0, 'pos_order_id');
+            if ($orderId <= 0) {
+                throw new InvalidArgumentException('pos_order_id must be a positive integer');
+            }
+
+            ctlAdmin();
+            $order = Order::with('items')->findOrFail($orderId);
+            $firstItem = $order->items->firstOrFail();
+            $shift = app(ShiftService::class)->getCurrentShift();
+            if (! $shift) {
+                throw new RuntimeException('No open shift on POS');
+            }
+
+            $settings = app(SettingsService::class);
+            $features = app(FeatureService::class);
+            $wasEnabled = $features->isEnabled(OptionalFeature::RETURNS);
+            if (! $wasEnabled) {
+                $settings->set(SettingKey::FEATURE_RETURNS_ENABLED->value, 'true');
+            }
+
+            try {
+                $returns = app(OrderReturnService::class);
+                $refund = $returns->itemRefund($order, (int) $firstItem->id, (float) $firstItem->quantity);
+                $orderReturn = $returns->processReturn(
+                    order: $order,
+                    returnItems: [['order_item_id' => (int) $firstItem->id, 'quantity' => (float) $firstItem->quantity, 'refund_amount' => $refund]],
+                    reason: 'E2E return test',
+                    refundDistribution: [['method' => 'cash', 'amount' => $refund]],
+                    shiftId: (int) $shift->id,
+                );
+            } finally {
+                if (! $wasEnabled) {
+                    $settings->set(SettingKey::FEATURE_RETURNS_ENABLED->value, 'false');
+                }
+            }
+
+            $order->refresh();
+
+            return [
+                'return_id' => (int) $orderReturn->id,
+                'order_id' => (int) $order->id,
+                'order_number' => $order->order_number,
+                'status' => ctlEnumValue($order->status),
+                'return_status' => ctlEnumValue($order->return_status),
+                'total_refund' => (float) $orderReturn->total_refund,
             ];
         })(),
 
