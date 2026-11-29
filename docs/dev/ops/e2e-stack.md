@@ -95,13 +95,19 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | `import-products <pos_id_csv>` | Website | Runs `PosProductImporter::importProducts()` for comma-separated POS IDs |
 | `delete-imported-product <pos_ref>` | Website | Deletes a non-core imported website product and its `ProductPosMapping` |
 | `reset-order-sync <order_number>` | Website | Resets website order to `pending` and delivery to `failed` for catch-up resend checks |
-| `site-setting <key> [value]` | Website | Gets or sets a whitelisted tenant setting (`work_times` accepts JSON, `all-closed`, or `clear`; plus `accept_orders_after_work_times`, `cod_fee`, `simplified_address_enabled`) |
+| `site-setting <key> [value]` | Website | Gets or sets a whitelisted tenant setting (`work_times` accepts JSON, `all-closed`, or `clear`; plus `accept_orders_after_work_times`, `cod_fee`, `online_payments_enabled`, `simplified_address_enabled`) |
 | `catalog-diff` | Website | Runs `PosCatalogDiff::findProductsWithPriceChanges()` and returns differing items |
 | `retry-due [order_number]` | Website | Sets `available_at` to now on delayed `SendOrderToPosJob` rows for tenant `e2e` and waits up to 60 s for queue processing |
 | `pos-payload <order_number>` | Website | Prints the exact POS URL, headers, and payload built by `OrderPOSPayloadBuilder` |
 | `resend <order_number>` | Website | Calls admin manual resend (`OrderDeliveryDispatcher::request`) and waits for queue completion |
 | `meta-contents <order_number>` | Website | Computes `OrderPurchaseContents::fromOrder` JSON without calling Meta |
-| `webhook-replay <order_number> [--bad-hmac]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
+| `webhook-replay <order_number> [--bad-hmac\|--refunded\|--failed]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
+| `callback-url <order_number> [--failed]` | Website | Builds a Paymob redirect callback URL path (`/orders/{id}/payment/callback?...`) signed with `PaymobService::buildHmacStringForCallback` |
+| `payment-events <order_number>` | Website | Lists `payment_events` rows (`merchant_order_id`) and current `payment_status` |
+| `refund-order <order_number>` | Website | Marks a completed order `refunded` via `PaymentStateMachine` and returns `OrderDeliveryEligibility` status |
+| `cancel-order <order_number>` | Website | Marks a website order `cancelled` and returns `OrderDeliveryEligibility` status |
+| `delivery-eligibility <order_number>` | Website | Checks `OrderDeliveryEligibility::isEligible()` and `blockingReason()` |
+| `payment-recovery-check <order_number>` | Website | Runs `schedule:run` and lists payment artisan commands, scheduled tasks, and `PaymobService` methods |
 | `branch-columns` | Website | Lists columns of the tenant `branches` table |
 | `token` | Website | Prints the website integration token for `/api/order-status` |
 
@@ -118,6 +124,13 @@ Without `CLOUDFLARE_TUNNEL_TOKEN` the stack opens a free quick tunnel with a new
 1. Set `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (your reserved ngrok domain) in `e2e/.env.e2e`.
 2. Start the stack with `e2e/stack.sh up --ngrok` (it refuses to start if either variable is empty).
 3. Run `e2e/stack.sh seed`. This adds `NGROK_DOMAIN` to the `e2e` tenant domains and writes `SITE_PUBLIC_URL=https://$NGROK_DOMAIN` to `e2e/.e2e/urls.env`.
+4. To run the hosted Paymob card entry test (`Y2`, skipped by default), keep the ngrok tunnel up (`up --ngrok` + `seed`) and run:
+
+```bash
+E2E_PAYMOB_CARD_TESTS=1 e2e/stack.sh test tests/payments.e2e.ts --headed
+```
+
+When finished with public Paymob testing, stop the tunnel (`e2e/stack.sh down && e2e/stack.sh up` without `--ngrok`) and re-run `e2e/stack.sh seed`.
 
 Pages opened through a tunnel travel over the internet; everything else stays on the machine. All ports (`8000`, `8001`, `8025`, `33306`) listen on `127.0.0.1` only.
 
@@ -150,6 +163,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `tests/availability.e2e.ts` | Phase 3 POS availability, retries, 401/409/503, queue worker, closed shift/day (A1–A12) | no |
 | `tests/mapping.e2e.ts` | Phase 3 product mappings, unmapped/inactive/branch refs, POS product importer (M1–M7) | no |
 | `tests/status-sync.e2e.ts` | Phase 3 POS → website status sync, error rollback, returns gap, catch-up resend (S1–S10) | no |
+| `tests/payments.e2e.ts` | Phase 4 Paymob online payments via ngrok, COD completion, webhooks, refunds, offline fallback (Y1–Y11) | `Y2` only (`E2E_PAYMOB_CARD_TESTS=1`) |
 | `tests/web-order-to-pos.e2e.ts` | Customer orders on the website, cashier accepts on the POS, website shows the order in preparation | yes (agy) |
 
 ### Regression suite (`tests/regression.e2e.ts`)
@@ -167,7 +181,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `R8` | COD delivery order transitions through `out_for_delivery` to `completed` on website and marks `payment_status` `completed` | `ctl status` |
 | `R9` | Weighted item counts as quantity 1 (`num_items = 1`) in `OrderPurchaseContents::fromOrder` | `ctl meta-contents` |
 | `R10` | Tenant `branches` table includes `pos_api_key` and website orders send to POS | `ctl branch-columns` |
-| `R11` | Paid order lost its webhook (skipped: Phase 4 Paymob flow through ngrok required; no recovery command exists) | Phase 4 / ngrok |
+| `R11` | Lost Paymob webhook leaves paid order unrecovered (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`) | Expected fail (`ctl callback-url`, `payment-recovery-check`) |
 | `R12` | POS down walks 5 quick tries + 5 long retry rounds (`1h, 2h, 4h, 8h, 9h`) to `EXHAUSTED_REASON`, and recovers cleanly when POS returns | `ctl pos-down`/`up`, `ctl retry-due` |
 
 ### Orders suite (`tests/orders.e2e.ts`)
@@ -272,6 +286,30 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 - **`A7b`** (`POSApiClient.php:74-75`, `SendOrderToPosJob.php:82,115-124`): HTTP `401` on `/api/can-accept-order` throws `PosBranchUnreachable`, triggering 5 quick tries and a 24h retry schedule instead of failing immediately.
 - **`S9`** (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`): Processing a return on the POS fires an internal `OrderReturned` event with no listener or website API webhook/status, leaving the website order `completed`.
 - **`A5`** *(skipped)* (`POSApiClient.php:21`, `SendOrderToPosJob.php:45`): `tc` is absent from `turbo-e2e-php:2`, and pausing single-process `artisan serve` right between the POS DB commit and HTTP response flush cannot be done deterministically without modifying read-only POS code.
+
+### Payments suite (`tests/payments.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `Y1` | COD order sends to POS immediately (`1` attempt) and sets `payment_status = 'completed'` when POS marks order `completed` | Pass |
+| `Y2` | Hosted Paymob card checkout completes via test card, webhook marks order paid, POS receives once, callback shows success (`E2E_PAYMOB_CARD_TESTS=1` only) | Skip unless `E2E_PAYMOB_CARD_TESTS=1` |
+| `Y3` | Declined Paymob card leaves order unpaid and unsent (`19-paymob-sandbox.live.spec.ts` / `docs/dev/integrations/paymob.md` document no declined test card values) | Skip |
+| `Y4` | Abandoning hosted Paymob checkout keeps order `pending`, POS `not_ready`, `web-order-count = 0`, and cleared cart rejects accidental retry (`422`) | Pass |
+| `Y5` | Signed redirect before webhook renders pending (`?status=pending`, `is_paid = false`), then webhook marks order `completed` and sends once (`web-order-count = 1`) | Pass |
+| `Y6` | Replaying Paymob webhook twice transitions once, records `1` `payment_events` row, and sends to POS once | Pass |
+| `Y7` | Webhook with bad HMAC returns HTTP `400` (`Invalid webhook signature`) and leaves order `pending` and `not_ready` | Pass |
+| `Y8` (`R11`) | Lost webhook order with signed success redirect stays `pending` after `schedule:run`; no Paymob inquiry or recovery command exists | Expected fail |
+| `Y9` | Paid order while POS is down retains `payment_status = 'completed'`, follows `retry_wait` quick tries, and delivers once on `pos-up` + `retry-due` | Pass |
+| `Y10` | Refunded (`PaymentStateMachine` → `refunded`) and cancelled orders are blocked by `OrderDeliveryEligibility::blockingReason()`, never reach POS, and refuse manual resend | Pass |
+| `Y11` | Disabling `online_payments_enabled` hides `[data-testid="payment-online-radio"]` on `/checkout` while keeping COD | Pass |
+| `Y11b` | `POST /api/orders/place` accepts `payment_method = 'card'` even when `online_payments_enabled = false` (`PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`) | Expected fail |
+
+### Phase 4 exposed bugs (expected-fail & skips)
+
+- **`Y8` / `R11`** (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`): No Paymob transaction inquiry, scheduled reconciliation job, or admin verification action recovers an order whose server-to-server webhook was lost; `/orders/{id}/payment/callback` only reads database state.
+- **`Y11b`** (`PaymentProcessingBootstrapContributor.php:28`, `PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`): Switching off `online_payments_enabled` hides the card option in the UI, but `POST /api/orders/place` still accepts `payment_method = 'card'` and creates a Paymob intention.
+- **`Y2`** *(skipped unless `E2E_PAYMOB_CARD_TESTS=1`)*: Card-entry checkout on Paymob's hosted page runs only when the owner sets `E2E_PAYMOB_CARD_TESTS=1` (headed run with ngrok tunnel up).
+- **`Y3`** *(skipped)*: Neither repository documents declined Paymob test card values.
 
 The website repo keeps its own Playwright suite in `tests/e2e`; it targets the same `http://e2e.localhost:8000` tenant, so `npm run test:e2e` there works against this stack after `seed`.
 

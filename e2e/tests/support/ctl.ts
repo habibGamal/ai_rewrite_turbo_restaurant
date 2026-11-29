@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_DIR = path.resolve(__dirname, '../..');
 export const POS_URL = process.env.POS_URL ?? 'http://localhost:8001';
 export const SITE_URL = process.env.SITE_URL ?? 'http://e2e.localhost:8000';
+export const SITE_PUBLIC_URL = (process.env.SITE_PUBLIC_URL ?? '').replace(/\/+$/, '');
 
 export interface SeedData {
   pos: {
@@ -225,6 +226,58 @@ export interface MetaContentsResult {
   content_ids: string[];
   contents: Array<{ id: string; quantity: number; item_price: number }>;
   num_items: number;
+}
+
+export interface WebhookReplayResult {
+  skipped?: string;
+  order_number?: string;
+  bad_hmac?: boolean;
+  http_status?: number;
+  body?: Record<string, unknown> | string;
+  payment_status?: string;
+}
+
+export interface CallbackUrlResult {
+  order_id: number;
+  order_number: string;
+  url_path: string;
+  query: Record<string, string>;
+}
+
+export interface PaymentEventsResult {
+  order_number: string;
+  merchant_order_id: string | null;
+  payment_status: string;
+  transaction_id: string | null;
+  count: number;
+  events: Array<{
+    id: number;
+    gateway: string;
+    transaction_id: string;
+    merchant_order_id: string;
+    event_type: string | null;
+    amount_cents: number;
+    result: string;
+  }>;
+}
+
+export interface DeliveryEligibilityResult {
+  order_number: string;
+  status: string;
+  payment_status: string;
+  pos_status: string | null;
+  eligible: boolean;
+  blocking_reason: string | null;
+}
+
+export interface PaymentRecoveryCheckResult {
+  order_number: string;
+  payment_status: string;
+  pos_status: string | null;
+  schedule_run_exit: number;
+  scheduled_tasks: string[];
+  payment_artisan_commands: string[];
+  paymob_service_methods: string[];
 }
 
 function resolveBash(): string {
