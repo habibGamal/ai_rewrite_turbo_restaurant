@@ -9,7 +9,14 @@
  */
 import type { Browser, WebApp } from '@e2e-dev/web';
 import type { JsonValue } from '@e2e-dev/core';
-import { seed } from './ctl.js';
+import {
+  ctl,
+  seed,
+  SITE_PUBLIC_URL,
+  type CallbackUrlResult,
+  type PaymentRecoveryCheckResult,
+  type SiteOrder,
+} from './ctl.js';
 
 export interface ProductCartItemSpec {
   type?: 'product';
@@ -70,12 +77,51 @@ export interface PlaceOrderSpec {
   address_id?: number | null;
   new_address?: NewAddressSpec;
   type?: 'web_delivery' | 'web_takeaway';
-  payment_method?: 'cod' | 'paymob' | 'kashier';
+  payment_method?: 'cod' | 'card' | 'paymob' | 'kashier';
   coupon_id?: number | null;
   coupon_code?: string | null;
   note?: string | null;
   auth?: 'default' | 'guest' | { email: string; password: string };
   guest_data?: GuestDataSpec;
+  viaPublicUrl?: boolean;
+}
+
+const routedPublicOrigins = new WeakMap<Browser, Set<string>>();
+
+/**
+ * Opens a storefront path through SITE_PUBLIC_URL (e.g. ngrok) and attaches
+ * `ngrok-skip-browser-warning` to requests against that origin so Chromium
+ * bypasses ngrok's free-tier interstitial page.
+ */
+export async function openPublicPage(browser: Browser, urlPath = '/'): Promise<string> {
+  const publicUrl = (process.env.SITE_PUBLIC_URL ?? SITE_PUBLIC_URL).replace(/\/+$/, '');
+  if (!publicUrl) {
+    throw new Error('SITE_PUBLIC_URL is empty; start the stack with --ngrok (and run seed) first.');
+  }
+
+  const origin = new URL(publicUrl).origin;
+  let attached = routedPublicOrigins.get(browser);
+  if (!attached) {
+    attached = new Set<string>();
+    routedPublicOrigins.set(browser, attached);
+  }
+  if (!attached.has(origin)) {
+    attached.add(origin);
+    await browser.route(`${origin}/**`, async (route) => {
+      await route.continue({
+        headers: {
+          ...route.request.headers,
+          'ngrok-skip-browser-warning': '1',
+        },
+      });
+    });
+  }
+
+  const normalizedPath = urlPath.startsWith('http://') || urlPath.startsWith('https://')
+    ? urlPath
+    : `${origin}${urlPath.startsWith('/') ? urlPath : `/${urlPath}`}`;
+  await browser.goto(normalizedPath, { waitUntil: 'domcontentloaded' });
+  return origin;
 }
 
 export interface BrowserFetchResult<T = unknown> {
@@ -169,8 +215,13 @@ export async function ensureLoggedIn(
   browser: Browser,
   email = 'admin@example.com',
   password = 'password',
+  viaPublicUrl = false,
 ): Promise<void> {
-  await app.open('/');
+  if (viaPublicUrl) {
+    await openPublicPage(browser, '/');
+  } else {
+    await app.open('/');
+  }
 
   const userRes = await siteFetch<{ user: { id: number; email: string } | null }>(
     browser,
@@ -193,8 +244,16 @@ export async function ensureLoggedIn(
   }
 }
 
-export async function ensureGuestSession(app: WebApp, browser: Browser): Promise<void> {
-  await app.open('/');
+export async function ensureGuestSession(
+  app: WebApp,
+  browser: Browser,
+  viaPublicUrl = false,
+): Promise<void> {
+  if (viaPublicUrl) {
+    await openPublicPage(browser, '/');
+  } else {
+    await app.open('/');
+  }
 
   const userRes = await siteFetch<{ user: { id: number; email: string } | null }>(
     browser,
@@ -311,20 +370,29 @@ export async function validateCoupon(
   });
 }
 
+export interface PlaceOrderResult {
+  orderId: number;
+  orderNumber: string;
+  addressId: number | null;
+  requiresPayment: boolean;
+  checkoutUrl: string | null;
+}
+
 export async function placeOrder(
   app: WebApp,
   browser: Browser,
   spec: PlaceOrderSpec,
-): Promise<{ orderId: number; orderNumber: string; addressId: number | null }> {
+): Promise<PlaceOrderResult> {
   const s = seed();
   const authMode = spec.auth ?? 'default';
+  const viaPublicUrl = Boolean(spec.viaPublicUrl);
 
   if (authMode === 'guest') {
-    await ensureGuestSession(app, browser);
+    await ensureGuestSession(app, browser, viaPublicUrl);
   } else if (authMode === 'default') {
-    await ensureLoggedIn(app, browser);
+    await ensureLoggedIn(app, browser, 'admin@example.com', 'password', viaPublicUrl);
   } else {
-    await ensureLoggedIn(app, browser, authMode.email, authMode.password);
+    await ensureLoggedIn(app, browser, authMode.email, authMode.password, viaPublicUrl);
   }
 
   for (const item of spec.items) {
@@ -361,16 +429,24 @@ export async function placeOrder(
     couponId = valRes.body.data.coupon.id;
   }
 
+  // OrderManagement PaymentMethod enum uses 'card' for Paymob/online card checkout.
+  const apiPaymentMethod = spec.payment_method === 'paymob' ? 'card' : (spec.payment_method ?? 'cod');
+
   const placeRes = await siteFetch<{
     success: boolean;
-    data?: { order_id: number; order_number: string };
+    data?: {
+      order_id: number;
+      order_number: string;
+      requires_payment?: boolean;
+      checkout_url?: string | null;
+    };
     message?: string;
   }>(browser, '/api/orders/place', {
     method: 'POST',
     json: {
       branch_id: branchId,
       type: orderType,
-      payment_method: spec.payment_method ?? 'cod',
+      payment_method: apiPaymentMethod,
       ...(addressId !== null ? { address_id: addressId } : {}),
       ...(spec.guest_data ? { guest_data: spec.guest_data } : {}),
       ...(couponId !== null ? { coupon_id: couponId } : {}),
@@ -386,5 +462,46 @@ export async function placeOrder(
     orderId: placeRes.body.data.order_id,
     orderNumber: placeRes.body.data.order_number,
     addressId,
+    requiresPayment: Boolean(placeRes.body.data.requires_payment),
+    checkoutUrl: placeRes.body.data.checkout_url ?? null,
   };
+}
+
+/**
+ * Shared probe for Y8 / R11: creates a Paymob order, replays the read-only
+ * signed success redirect callback WITHOUT the server-to-server webhook, runs
+ * Laravel scheduler + inspects payment recovery capabilities, and returns the
+ * resulting website order state so the caller can assert payment recovery.
+ */
+export async function runLostWebhookRecoveryProbe(
+  app: WebApp,
+  browser: Browser,
+  options: { viaPublicUrl?: boolean } = {},
+): Promise<{
+  placed: PlaceOrderResult;
+  recovery: PaymentRecoveryCheckResult;
+  after: SiteOrder;
+}> {
+  const s = seed();
+  const usePublic = options.viaPublicUrl ?? Boolean(process.env.SITE_PUBLIC_URL || SITE_PUBLIC_URL);
+
+  const placed = await placeOrder(app, browser, {
+    payment_method: 'paymob',
+    viaPublicUrl: usePublic,
+    items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
+  });
+
+  // Simulate customer browser returning from Paymob with a signed success redirect
+  // while the server-to-server webhook was lost (the order 168 failure mode).
+  const callback = await ctl<CallbackUrlResult>('callback-url', placed.orderNumber);
+  if (usePublic) {
+    await openPublicPage(browser, callback.url_path);
+  } else {
+    await browser.goto(callback.url_path, { waitUntil: 'domcontentloaded' });
+  }
+
+  const recovery = await ctl<PaymentRecoveryCheckResult>('payment-recovery-check', placed.orderNumber);
+  const after = await ctl<SiteOrder>('order', placed.orderNumber);
+
+  return { placed, recovery, after };
 }

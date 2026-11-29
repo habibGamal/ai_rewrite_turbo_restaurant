@@ -20,21 +20,28 @@ use App\Plugins\LocationsDelivery\src\Models\Branch;
 use App\Plugins\MetaMarketing\src\Capi\OrderPurchaseContents;
 use App\Plugins\OrderManagement\src\Enums\OrderPosStatus;
 use App\Plugins\OrderManagement\src\Enums\OrderStatus;
+use App\Plugins\OrderManagement\src\Enums\PaymentStatus;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Models\OrderStatusEvent;
 use App\Plugins\OrderManagement\src\Services\IntegrationTokenService;
 use App\Plugins\OrderManagement\src\Settings\OrderSettingKey;
+use App\Plugins\PaymentProcessing\src\Models\PaymentEvent;
+use App\Plugins\PaymentProcessing\src\Services\PaymentStateMachine;
+use App\Plugins\PaymentProcessing\src\Services\PaymobService;
 use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
 use App\Plugins\PosIntegration\src\Jobs\SendOrderToPosJob;
 use App\Plugins\PosIntegration\src\Models\OrderPosDelivery;
 use App\Plugins\PosIntegration\src\Models\OrderPosDeliveryAttempt;
 use App\Plugins\PosIntegration\src\Models\ProductPosMapping;
 use App\Plugins\PosIntegration\src\Services\OrderDeliveryDispatcher;
+use App\Plugins\PosIntegration\src\Services\OrderDeliveryEligibility;
 use App\Plugins\PosIntegration\src\Services\OrderPOSService;
 use App\Plugins\PosIntegration\src\Services\PosCatalogDiff;
 use App\Plugins\PosIntegration\src\Services\PosProductImporter;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\OrderPOSPayloadBuilderInterface;
 use App\Plugins\StoreSettings\src\Services\SettingService;
+use Illuminate\Console\Scheduling\Schedule as ConsoleSchedule;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -228,6 +235,74 @@ function ctlPaymobWebhookHmac(array $transaction, string $hmacSecret): string
     return hash_hmac('sha512', $concatenated, $hmacSecret);
 }
 
+/**
+ * Callback redirect HMAC uses flat keys (`order`, `source_data_pan`, ...) as implemented in
+ * PaymobService::buildHmacStringForCallback() (lines 323-356).
+ */
+function ctlPaymobCallbackQuery(Order $order, SettingService $settings, string $hmacSecret, bool $success = true): array
+{
+    $integrationIds = array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) ($settings->get(PaymentSettingKey::PAYMOB_INTEGRATION_IDS->value) ?? ''))
+    )));
+
+    $fields = [
+        'amount_cents' => (string) (int) round(((float) $order->total) * 100),
+        'created_at' => ($order->created_at ?? now())->toIso8601String(),
+        'currency' => (string) ($settings->get(PaymentSettingKey::PAYMOB_CURRENCY->value) ?: 'EGP'),
+        'error_occured' => 'false',
+        'has_parent_transaction' => 'false',
+        'id' => (string) ($order->transaction_id ?: random_int(100000000, 999999999)),
+        'integration_id' => (string) ($integrationIds[0] ?? '0'),
+        'is_3d_secure' => 'true',
+        'is_auth' => 'false',
+        'is_capture' => 'false',
+        'is_refunded' => 'false',
+        'is_standalone_payment' => 'true',
+        'is_voided' => 'false',
+        'order' => (string) ($order->paymob_order_id ?: 0),
+        'owner' => '0',
+        'pending' => 'false',
+        'source_data_pan' => '2346',
+        'source_data_sub_type' => 'MasterCard',
+        'source_data_type' => 'card',
+        'success' => $success ? 'true' : 'false',
+    ];
+
+    $keys = [
+        'amount_cents',
+        'created_at',
+        'currency',
+        'error_occured',
+        'has_parent_transaction',
+        'id',
+        'integration_id',
+        'is_3d_secure',
+        'is_auth',
+        'is_capture',
+        'is_refunded',
+        'is_standalone_payment',
+        'is_voided',
+        'order',
+        'owner',
+        'pending',
+        'source_data_pan',
+        'source_data_sub_type',
+        'source_data_type',
+        'success',
+    ];
+
+    $concatenated = '';
+    foreach ($keys as $key) {
+        $concatenated .= (string) ($fields[$key] ?? '');
+    }
+
+    $hmac = hash_hmac('sha512', $concatenated, $hmacSecret);
+    $fields['hmac'] = $hmac;
+
+    return $fields;
+}
+
 function ctlBuildPaymobTransaction(Order $order, SettingService $settings): array
 {
     $raw = $order->payment_data;
@@ -388,6 +463,7 @@ $tenant->run(function () use ($argv): void {
                     SettingKey::WORK_TIMES->value => SettingKey::WORK_TIMES,
                     SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value => SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES,
                     PaymentSettingKey::COD_FEE->value => PaymentSettingKey::COD_FEE,
+                    PaymentSettingKey::ONLINE_PAYMENTS_ENABLED->value => PaymentSettingKey::ONLINE_PAYMENTS_ENABLED,
                     OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED->value => OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED,
                 ];
                 if (! isset($allowed[$key])) {
@@ -417,6 +493,7 @@ $tenant->run(function () use ($argv): void {
                             return $decoded;
                         })(),
                         SettingKey::ACCEPT_ORDERS_AFTER_WORK_TIMES->value,
+                        PaymentSettingKey::ONLINE_PAYMENTS_ENABLED->value,
                         OrderSettingKey::SIMPLIFIED_ADDRESS_ENABLED->value => (function () use ($raw, $key): bool {
                             $bool = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
                             if ($bool === null) {
@@ -518,7 +595,10 @@ $tenant->run(function () use ($argv): void {
 
             'webhook-replay' => (function () use ($args): array {
                 $orderNumber = ctlRequireArg($args, 0, 'order_number');
-                $badHmac = in_array('--bad-hmac', array_slice($args, 1), true);
+                $flags = array_slice($args, 1);
+                $badHmac = in_array('--bad-hmac', $flags, true);
+                $refunded = in_array('--refunded', $flags, true);
+                $failed = in_array('--failed', $flags, true);
 
                 $settings = app(SettingService::class);
                 $secretKey = (string) ($settings->get(PaymentSettingKey::PAYMOB_SECRET_KEY->value) ?? '');
@@ -530,6 +610,15 @@ $tenant->run(function () use ($argv): void {
 
                 $order = Order::where('order_number', $orderNumber)->firstOrFail();
                 $transaction = ctlBuildPaymobTransaction($order, $settings);
+                if ($refunded) {
+                    $transaction['id'] = (string) random_int(100000000, 999999999);
+                    $transaction['is_refunded'] = true;
+                    $transaction['pending'] = false;
+                } elseif ($failed) {
+                    $transaction['id'] = (string) random_int(100000000, 999999999);
+                    $transaction['success'] = false;
+                    $transaction['pending'] = false;
+                }
                 $hmac = ctlPaymobWebhookHmac($transaction, $hmacSecret);
                 if ($badHmac) {
                     $hmac = ($hmac[0] === '0' ? '1' : '0').substr($hmac, 1);
@@ -549,6 +638,134 @@ $tenant->run(function () use ($argv): void {
                     'http_status' => $response->status(),
                     'body' => $response->json() ?? $response->body(),
                     'payment_status' => ctlEnumValue($order->fresh()->payment_status),
+                ];
+            })(),
+
+            'callback-url' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $failed = in_array('--failed', array_slice($args, 1), true);
+
+                $settings = app(SettingService::class);
+                $hmacSecret = (string) ($settings->get(PaymentSettingKey::PAYMOB_HMAC_SECRET->value) ?? '');
+                if ($hmacSecret === '') {
+                    throw new RuntimeException('Paymob HMAC secret is not configured');
+                }
+
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $query = ctlPaymobCallbackQuery($order, $settings, $hmacSecret, success: ! $failed);
+                $urlPath = '/orders/'.$order->id.'/payment/callback?'.http_build_query($query);
+
+                return [
+                    'order_id' => (int) $order->id,
+                    'order_number' => $order->order_number,
+                    'url_path' => $urlPath,
+                    'query' => $query,
+                ];
+            })(),
+
+            'payment-events' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $events = $order->merchant_order_id
+                    ? PaymentEvent::query()
+                        ->where('merchant_order_id', $order->merchant_order_id)
+                        ->orderBy('id')
+                        ->get()
+                    : collect();
+
+                return [
+                    'order_number' => $order->order_number,
+                    'merchant_order_id' => $order->merchant_order_id,
+                    'payment_status' => ctlEnumValue($order->payment_status),
+                    'transaction_id' => $order->transaction_id,
+                    'count' => $events->count(),
+                    'events' => $events->map(fn (PaymentEvent $e): array => [
+                        'id' => (int) $e->id,
+                        'gateway' => $e->gateway,
+                        'transaction_id' => $e->transaction_id,
+                        'merchant_order_id' => $e->merchant_order_id,
+                        'event_type' => $e->event_type,
+                        'amount_cents' => (int) $e->amount_cents,
+                        'result' => $e->result,
+                    ])->values()->all(),
+                ];
+            })(),
+
+            'refund-order' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $transitioned = app(PaymentStateMachine::class)->transition(
+                    $order,
+                    PaymentStatus::REFUNDED,
+                    ['transaction_id' => $order->transaction_id],
+                    'paymob',
+                );
+                $fresh = $order->fresh();
+                $eligibility = app(OrderDeliveryEligibility::class);
+
+                return [
+                    'transitioned' => $transitioned,
+                    'order' => ctlFormatOrder($fresh),
+                    'eligible' => $eligibility->isEligible($fresh),
+                    'blocking_reason' => $eligibility->blockingReason($fresh),
+                ];
+            })(),
+
+            'cancel-order' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $order->update(['status' => OrderStatus::CANCELLED]);
+                $fresh = $order->fresh();
+                $eligibility = app(OrderDeliveryEligibility::class);
+
+                return [
+                    'order' => ctlFormatOrder($fresh),
+                    'eligible' => $eligibility->isEligible($fresh),
+                    'blocking_reason' => $eligibility->blockingReason($fresh),
+                ];
+            })(),
+
+            'delivery-eligibility' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $eligibility = app(OrderDeliveryEligibility::class);
+
+                return [
+                    'order_number' => $order->order_number,
+                    'status' => ctlEnumValue($order->status),
+                    'payment_status' => ctlEnumValue($order->payment_status),
+                    'pos_status' => ctlEnumValue($order->pos_status),
+                    'eligible' => $eligibility->isEligible($order),
+                    'blocking_reason' => $eligibility->blockingReason($order),
+                ];
+            })(),
+
+            'payment-recovery-check' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+
+                $scheduleExit = Artisan::call('schedule:run');
+                $scheduledCommands = collect(app(ConsoleSchedule::class)->events())
+                    ->map(fn ($event): string => (string) ($event->command ?? $event->description ?? 'closure'))
+                    ->values()
+                    ->all();
+
+                $paymentCommands = collect(array_keys(Artisan::all()))
+                    ->filter(fn (string $name): bool => str_contains($name, 'payment') || str_contains($name, 'paymob') || str_contains($name, 'webhook'))
+                    ->values()
+                    ->all();
+
+                $paymobMethods = get_class_methods(PaymobService::class);
+                $fresh = $order->fresh();
+
+                return [
+                    'order_number' => $fresh->order_number,
+                    'payment_status' => ctlEnumValue($fresh->payment_status),
+                    'pos_status' => ctlEnumValue($fresh->pos_status),
+                    'schedule_run_exit' => $scheduleExit,
+                    'scheduled_tasks' => $scheduledCommands,
+                    'payment_artisan_commands' => $paymentCommands,
+                    'paymob_service_methods' => $paymobMethods,
                 ];
             })(),
 

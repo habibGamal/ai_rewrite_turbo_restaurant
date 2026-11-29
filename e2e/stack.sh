@@ -45,13 +45,19 @@
 #   import-products <pos_id_csv>                # run PosProductImporter::importProducts for POS IDs
 #   delete-imported-product <pos_ref>           # remove imported non-core website product and mapping by pos_ref
 #   reset-order-sync <order_number>             # set order back to pending + delivery failed for S10 catch-up test
-#   site-setting <key> [value]                  # get/set tenant setting (work_times|accept_orders_after_work_times|cod_fee|simplified_address_enabled)
+#   site-setting <key> [value]                  # get/set tenant setting (work_times|accept_orders_after_work_times|cod_fee|online_payments_enabled|simplified_address_enabled)
 #   catalog-diff                                # PosCatalogDiff::findProductsWithPriceChanges JSON
 #   retry-due [order_number]                    # make delayed SendOrderToPosJob(s) due now and wait for queue pickup
 #   pos-payload <order_number>                  # exact URL, headers, and POS payload built by OrderPOSPayloadBuilder
 #   resend <order_number>                       # run admin manual resend (OrderDeliveryDispatcher::request) and wait
 #   meta-contents <order_number>                # Meta Purchase contents JSON (OrderPurchaseContents::fromOrder)
-#   webhook-replay <order_number> [--bad-hmac]  # POST Paymob webhook payload (or {"skipped":"no paymob keys"})
+#   webhook-replay <order_number> [--bad-hmac|--refunded|--failed]  # POST Paymob webhook payload (or {"skipped":"no paymob keys"})
+#   callback-url <order_number> [--failed]      # build signed Paymob redirect callback URL path + HMAC
+#   payment-events <order_number>               # list PaymentEvent rows and current payment_status for order
+#   refund-order <order_number>                 # mark paid order refunded via PaymentStateMachine
+#   cancel-order <order_number>                 # mark order cancelled via Order model
+#   delivery-eligibility <order_number>         # inspect OrderDeliveryEligibility::blockingReason for order
+#   payment-recovery-check <order_number>       # run schedule:run + inspect Paymob/artisan payment recovery capabilities
 #   branch-columns                              # list columns of the tenant branches table
 #   token                                       # print the website integration token for /api/order-status
 #
@@ -411,7 +417,7 @@ cmd_ctl() {
     shift-close|shift-open|day-close|day-open|can-accept-order|daily-snapshot|pos-integration-token|product-deactivate|product-activate|product-price|pos-product-create|pos-product-delete|pos-discount|pos-edit-items|pos-return|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
-    order|last-order|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|branch-columns|token)
+    order|last-order|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|callback-url|payment-events|refund-order|cancel-order|delivery-eligibility|payment-recovery-check|branch-columns|token)
       run_ctl_php site /e2e-ctl/site.php "$action" "$@"
       ;;
     *)
