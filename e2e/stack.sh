@@ -12,11 +12,23 @@
 #
 # ctl actions (POS):
 #   pos-down | pos-up                           # stop or start the POS container (waits for /up)
+#   pos-maintenance-on | pos-maintenance-off    # put POS into 503 maintenance mode or bring back up
+#   queue-down | queue-up                       # stop or start the website site-queue worker
+#   site-down | site-up                         # stop or start the website container (waits for /up)
 #   pos-reverb-unreachable | pos-reverb-restore # recreate POS with unreachable Reverb or restore default log driver
 #   shift-close | shift-open                    # close or open the POS shift via ShiftService
 #   day-close | day-open                        # close or open the POS day via InventoryDailyAggregationService
+#   can-accept-order                            # check POS canAcceptOrder, getShiftId, shift/day/snapshot state
+#   daily-snapshot <on|off>                     # create or remove today's DailySnapshot row on POS
+#   pos-integration-token [token|restore]       # read or set POS website_integration_token
 #   product-deactivate <ref>                    # set is_active=false by POS product_ref
 #   product-activate <ref>                      # set is_active=true by POS product_ref
+#   product-price <ref> <price>                 # update POS product price by product_ref
+#   pos-product-create <ref> <name> <price> [type] # create/update POS product (manufactured|consumable|raw_material)
+#   pos-product-delete <ref>                    # delete POS product by product_ref
+#   pos-discount <pos_order_id> <amt> [type]    # apply POS discount on web order (type: value|percent)
+#   pos-edit-items <pos_order_id> <ref> <qty>   # append POS order item via OrderService::updateOrderItems
+#   pos-return <pos_order_id>                   # process full POS return on completed web order
 #   last-web-order                              # newest POS web order JSON (header, customer, lines)
 #   web-order <order_number_or_key>             # specific POS web order JSON by order_number or web_order_key
 #   web-order-count <order_number_or_key>       # count of POS web orders matching order_number or web_order_key
@@ -25,11 +37,27 @@
 # ctl actions (Website):
 #   order <order_number>                        # website order JSON (totals, delivery row, attempts, idempotency_key)
 #   last-order                                  # newest website order JSON
+#   guest-order <order_number> [phone]          # website guest order JSON + guest_user details
+#   branch-key <branch_id> [api_key|restore]    # get or set branch pos_api_key
+#   set-mapping <product_id> <pos_ref> [branch] # upsert ProductPosMapping
+#   clear-mapping <product_id> [branch]         # delete ProductPosMapping for product (and optional branch)
+#   find-new-products                           # PosCatalogDiff::findNewProducts JSON
+#   import-products <pos_id_csv>                # run PosProductImporter::importProducts for POS IDs
+#   delete-imported-product <pos_ref>           # remove imported non-core website product and mapping by pos_ref
+#   reset-order-sync <order_number>             # set order back to pending + delivery failed for S10 catch-up test
+#   site-setting <key> [value]                  # get/set tenant setting (work_times|accept_orders_after_work_times|cod_fee|online_payments_enabled|simplified_address_enabled)
+#   catalog-diff                                # PosCatalogDiff::findProductsWithPriceChanges JSON
 #   retry-due [order_number]                    # make delayed SendOrderToPosJob(s) due now and wait for queue pickup
 #   pos-payload <order_number>                  # exact URL, headers, and POS payload built by OrderPOSPayloadBuilder
 #   resend <order_number>                       # run admin manual resend (OrderDeliveryDispatcher::request) and wait
 #   meta-contents <order_number>                # Meta Purchase contents JSON (OrderPurchaseContents::fromOrder)
-#   webhook-replay <order_number> [--bad-hmac]  # POST Paymob webhook payload (or {"skipped":"no paymob keys"})
+#   webhook-replay <order_number> [--bad-hmac|--refunded|--failed]  # POST Paymob webhook payload (or {"skipped":"no paymob keys"})
+#   callback-url <order_number> [--failed]      # build signed Paymob redirect callback URL path + HMAC
+#   payment-events <order_number>               # list PaymentEvent rows and current payment_status for order
+#   refund-order <order_number>                 # mark paid order refunded via PaymentStateMachine
+#   cancel-order <order_number>                 # mark order cancelled via Order model
+#   delivery-eligibility <order_number>         # inspect OrderDeliveryEligibility::blockingReason for order
+#   payment-recovery-check <order_number>       # run schedule:run + inspect Paymob/artisan payment recovery capabilities
 #   branch-columns                              # list columns of the tenant branches table
 #   token                                       # print the website integration token for /api/order-status
 #
@@ -274,7 +302,7 @@ run_ctl_php() {
   local service="$1" script="$2"; shift 2
   local out err_file rc=0
   err_file="$(mktemp)"
-  out="$(compose exec -T "$service" php "$script" "$@" 2>"$err_file")" || rc=$?
+  out="$(compose exec -T -e E2E_WEB_API_KEY="$E2E_WEB_API_KEY" -e E2E_INTEGRATION_TOKEN="$E2E_INTEGRATION_TOKEN" "$service" php "$script" "$@" 2>"$err_file")" || rc=$?
   if [ -s "$err_file" ]; then
     cat "$err_file" >&2
   fi
@@ -287,16 +315,20 @@ run_ctl_php() {
   return "$rc"
 }
 
-wait_pos_up() {
-  local url="http://localhost:${POS_PORT}/up"
+wait_service_up() {
+  local url="$1" name="$2"
   for _ in $(seq 1 90); do
     if curl -fsS --noproxy '*' "$url" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
   done
-  printf '{"error":"POS did not answer at %s"}\n' "$url"
+  printf '{"error":"%s did not answer at %s"}\n' "$name" "$url"
   return 1
+}
+
+wait_pos_up() {
+  wait_service_up "http://localhost:${POS_PORT}/up" POS
 }
 
 cmd_ctl() {
@@ -323,6 +355,49 @@ cmd_ctl() {
       wait_pos_up || return 1
       printf '{"pos_up":true}\n'
       ;;
+    pos-maintenance-on)
+      if ! compose exec -T pos php artisan down --status=503 >/dev/null 2>&1; then
+        printf '{"error":"failed to enable POS maintenance mode"}\n'
+        return 1
+      fi
+      printf '{"pos_maintenance":true}\n'
+      ;;
+    pos-maintenance-off)
+      if ! compose exec -T pos php artisan up >/dev/null 2>&1; then
+        printf '{"error":"failed to disable POS maintenance mode"}\n'
+        return 1
+      fi
+      printf '{"pos_maintenance":false}\n'
+      ;;
+    queue-down)
+      if ! compose stop site-queue >&2; then
+        printf '{"error":"failed to stop site-queue container"}\n'
+        return 1
+      fi
+      printf '{"queue_up":false}\n'
+      ;;
+    queue-up)
+      if ! compose start site-queue >&2; then
+        printf '{"error":"failed to start site-queue container"}\n'
+        return 1
+      fi
+      printf '{"queue_up":true}\n'
+      ;;
+    site-down)
+      if ! compose stop site >&2; then
+        printf '{"error":"failed to stop site container"}\n'
+        return 1
+      fi
+      printf '{"site_up":false}\n'
+      ;;
+    site-up)
+      if ! compose start site >&2; then
+        printf '{"error":"failed to start site container"}\n'
+        return 1
+      fi
+      wait_service_up "http://localhost:${SITE_PORT}/up" Website || return 1
+      printf '{"site_up":true}\n'
+      ;;
     pos-reverb-unreachable)
       if ! E2E_POS_BROADCAST_CONNECTION=reverb E2E_POS_REVERB_HOST=127.0.0.1 E2E_POS_REVERB_PORT=19999 compose up -d pos >&2; then
         printf '{"error":"failed to recreate pos container with unreachable reverb"}\n'
@@ -339,10 +414,10 @@ cmd_ctl() {
       wait_pos_up || return 1
       printf '{"broadcast_connection":"log"}\n'
       ;;
-    shift-close|shift-open|day-close|day-open|product-deactivate|product-activate|last-web-order|web-order|web-order-count|status)
+    shift-close|shift-open|day-close|day-open|can-accept-order|daily-snapshot|pos-integration-token|product-deactivate|product-activate|product-price|pos-product-create|pos-product-delete|pos-discount|pos-edit-items|pos-return|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
-    order|last-order|retry-due|pos-payload|resend|meta-contents|webhook-replay|branch-columns|token)
+    order|last-order|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|callback-url|payment-events|refund-order|cancel-order|delivery-eligibility|payment-recovery-check|branch-columns|token)
       run_ctl_php site /e2e-ctl/site.php "$action" "$@"
       ;;
     *)

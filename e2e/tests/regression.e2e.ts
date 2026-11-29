@@ -11,7 +11,7 @@ import {
   type PosPayloadResult,
   type SiteOrder,
 } from './support/ctl.js';
-import { placeOrder, siteFetch } from './support/site-api.js';
+import { placeOrder, runLostWebhookRecoveryProbe, siteFetch } from './support/site-api.js';
 
 const EXHAUSTED_REASON =
   'تعذر الوصول إلى الفرع لمدة 24 ساعة. تأكد من تشغيل نقطة البيع ثم أعد الإرسال يدوياً.';
@@ -353,11 +353,17 @@ describe('regression R1-R12', () => {
     expect(siteOrder.pos_status).toBe('sent');
   });
 
-  test('R11 paid order lost its webhook', async () => {
-    // Checked PaymentProcessing & OrderManagement: no payment recovery console command exists,
-    // and PaymentCallbackService::handleCallback() never mutates payment_status.
-    test.skip(true, 'Phase 4: needs the Paymob flow through ngrok');
-  });
+  // Bug (order 168 case): PaymobService.php has no transaction inquiry method,
+  // PaymentCallbackService::handleCallback() (PaymentCallbackService.php:19-32) is read-only,
+  // OrderManagement ViewOrder.php:31-67 has no "تحقق من الدفع" action, and routes/console.php:14
+  // schedules no payment recovery job.
+  test.fail(
+    'R11 [expected-fail: no Paymob transaction inquiry or webhook recovery path exists] paid order lost its webhook',
+    async ({ app, browser }) => {
+      const { after } = await runLostWebhookRecoveryProbe(app, browser);
+      expect(after.payment_status).toBe('completed');
+    },
+  );
 
   test(
     'R12 unreachable branch retries through 24h schedule and recovers or exhausts',

@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_DIR = path.resolve(__dirname, '../..');
 export const POS_URL = process.env.POS_URL ?? 'http://localhost:8001';
 export const SITE_URL = process.env.SITE_URL ?? 'http://e2e.localhost:8000';
+export const SITE_PUBLIC_URL = (process.env.SITE_PUBLIC_URL ?? '').replace(/\/+$/, '');
 
 export interface SeedData {
   pos: {
@@ -43,7 +44,16 @@ export interface SeedData {
           large: { id: number; name: string; pos_ref: string };
         };
       };
+      water: {
+        id: number;
+        name: string;
+        name_ar: string | null;
+        price: number;
+        pos_ref: string;
+        category_id: number;
+      };
     };
+    guest_checkout: boolean;
     extras: {
       extra_milk: { id: number; name: string; pos_ref: string };
       gensing: { id: number; name: string; pos_ref: string | null };
@@ -77,6 +87,7 @@ export interface SeedData {
 export interface DeliveryAttempt {
   attempt_number: number;
   queue_attempt: number | null;
+  trigger: string | null;
   outcome: string;
   error: string | null;
   started_at: string | null;
@@ -110,6 +121,14 @@ export interface SiteOrder {
   pos_status: string | null;
   pos_failure_reason: string | null;
   branch_id: number;
+  branch_name: string | null;
+  branch_link: string | null;
+  address_id: number | null;
+  guest_user_id: number | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  delivery_address: Record<string, unknown> | null;
+  note: string | null;
   coupon_code: string | null;
   sub_total: number;
   tax: number;
@@ -121,7 +140,39 @@ export interface SiteOrder {
   transaction_id: string | null;
   paymob_order_id: string | null;
   idempotency_key: string;
+  status_events: Array<{
+    from_status: string | null;
+    to_status: string;
+    source: string | null;
+  }>;
   order_pos_delivery: DeliveryState | null;
+}
+
+export interface GuestOrder extends SiteOrder {
+  is_guest: boolean;
+  guest_user: {
+    id: number;
+    name: string;
+    phone: string;
+    phone_country_code: string;
+    area_id: number | null;
+  } | null;
+}
+
+export interface CatalogDiffItem {
+  id: number;
+  name: string;
+  posRef: string;
+  product_id: number;
+  localPrice: number;
+  localPriceAfterDiscount: number;
+  masterPrice: number;
+  masterPriceAfterDiscount: number;
+}
+
+export interface CatalogDiffResult {
+  count: number;
+  items: CatalogDiffItem[];
 }
 
 export interface PosOrderLine {
@@ -177,6 +228,58 @@ export interface MetaContentsResult {
   num_items: number;
 }
 
+export interface WebhookReplayResult {
+  skipped?: string;
+  order_number?: string;
+  bad_hmac?: boolean;
+  http_status?: number;
+  body?: Record<string, unknown> | string;
+  payment_status?: string;
+}
+
+export interface CallbackUrlResult {
+  order_id: number;
+  order_number: string;
+  url_path: string;
+  query: Record<string, string>;
+}
+
+export interface PaymentEventsResult {
+  order_number: string;
+  merchant_order_id: string | null;
+  payment_status: string;
+  transaction_id: string | null;
+  count: number;
+  events: Array<{
+    id: number;
+    gateway: string;
+    transaction_id: string;
+    merchant_order_id: string;
+    event_type: string | null;
+    amount_cents: number;
+    result: string;
+  }>;
+}
+
+export interface DeliveryEligibilityResult {
+  order_number: string;
+  status: string;
+  payment_status: string;
+  pos_status: string | null;
+  eligible: boolean;
+  blocking_reason: string | null;
+}
+
+export interface PaymentRecoveryCheckResult {
+  order_number: string;
+  payment_status: string;
+  pos_status: string | null;
+  schedule_run_exit: number;
+  scheduled_tasks: string[];
+  payment_artisan_commands: string[];
+  paymob_service_methods: string[];
+}
+
 function resolveBash(): string {
   if (process.platform === 'win32') {
     const gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe';
@@ -193,20 +296,28 @@ export async function ctl<T = Record<string, unknown>>(
 ): Promise<T> {
   const bash = resolveBash();
   const cmdArgs = [path.join(E2E_DIR, 'stack.sh'), 'ctl', action, ...args.map(String)];
-  try {
-    const { stdout } = await execFileAsync(bash, cmdArgs, {
-      cwd: E2E_DIR,
-      timeout: 120_000,
-      maxBuffer: 10 * 1024 * 1024,
-    });
-    const line = stdout.trim().split(/\r?\n/).pop() ?? '';
-    return JSON.parse(line) as T;
-  } catch (err) {
-    const e = err as { code?: number | string; stdout?: string; stderr?: string; message?: string };
-    throw new Error(
-      `ctl ${action} ${args.join(' ')} failed (code=${String(e.code ?? '?')}): stdout=${e.stdout ?? ''} stderr=${e.stderr ?? ''} ${e.message ?? ''}`,
-    );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { stdout } = await execFileAsync(bash, cmdArgs, {
+        cwd: E2E_DIR,
+        timeout: 120_000,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      const line = stdout.trim().split(/\r?\n/).pop() ?? '';
+      return JSON.parse(line) as T;
+    } catch (err) {
+      const e = err as { code?: number | string; stdout?: string; stderr?: string; message?: string };
+      // Windows Git Bash (MSYS2) can rarely exit 0xC0000005 before running anything.
+      if (attempt === 0 && e.code === 3221225477 && !e.stdout && !e.stderr) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
+      throw new Error(
+        `ctl ${action} ${args.join(' ')} failed (code=${String(e.code ?? '?')}): stdout=${e.stdout ?? ''} stderr=${e.stderr ?? ''} ${e.message ?? ''}`,
+      );
+    }
   }
+  throw new Error(`ctl ${action} failed unexpectedly`);
 }
 
 export function seed(): SeedData {
@@ -248,4 +359,47 @@ export function parsePosNotes(notes: string | null | undefined): Record<string, 
     return {};
   }
   return JSON.parse(rawJson) as Record<string, string>;
+}
+
+export async function waitForOrderSent(orderNumber: string, timeoutMs = 60_000): Promise<SiteOrder> {
+  return waitFor(async () => {
+    const order = await ctl<SiteOrder>('order', orderNumber);
+    if (order.pos_status === 'failed') {
+      throw new Error(`Order ${orderNumber} failed POS delivery: ${order.pos_failure_reason ?? 'unknown'}`);
+    }
+    return order.pos_status === 'sent' ? order : null;
+  }, timeoutMs);
+}
+
+export async function waitForQuickTriesEnd(orderNumber: string, timeoutMs = 90_000): Promise<SiteOrder> {
+  return waitFor(async () => {
+    const order = await ctl<SiteOrder>('order', orderNumber);
+    const d = order.order_pos_delivery;
+    return d && d.status === 'retry_wait' && d.long_retry_round === 1 ? order : null;
+  }, timeoutMs);
+}
+
+export function formatOrderBreakdown(siteOrder: SiteOrder, posOrder: PosOrder): string {
+  const lineSummary = posOrder.lines
+    .map(
+      (l) =>
+        `  - [${l.product_ref ?? '?'}] ${l.product_name ?? ''}: qty=${l.quantity} price=${l.price} total=${l.total} notes=${JSON.stringify(l.notes)}`,
+    )
+    .join('\n');
+
+  return [
+    `Order ${siteOrder.order_number}: POS total (${posOrder.total}) !== website total (${siteOrder.total})`,
+    `Website: sub_total=${siteOrder.sub_total} discount=${siteOrder.discount} tax=${siteOrder.tax} service=${siteOrder.service} delivery_fee=${siteOrder.delivery_fee} total=${siteOrder.total}`,
+    `POS:     sub_total=${posOrder.sub_total} discount=${posOrder.discount} tax=${posOrder.tax} service=${posOrder.service} total=${posOrder.total} web_pos_diff=${String(posOrder.web_pos_diff)}`,
+    `POS lines (${posOrder.lines.length}):`,
+    lineSummary || '  (none)',
+  ].join('\n');
+}
+
+export function assertPosTotalsMatch(siteOrder: SiteOrder, posOrder: PosOrder): void {
+  const siteCents = Math.round(siteOrder.total * 100);
+  const posCents = Math.round(posOrder.total * 100);
+  if (siteCents !== posCents) {
+    throw new Error(formatOrderBreakdown(siteOrder, posOrder));
+  }
 }
