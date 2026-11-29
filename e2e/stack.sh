@@ -76,6 +76,10 @@ compose() {
   docker compose --env-file .env.e2e "${files[@]}" "$@"
 }
 
+tunnel_running() {
+  compose --profile tunnel --profile ngrok ps --status running --services 2>/dev/null | grep -qxE 'tunnel|ngrok'
+}
+
 has_flag() { local f="$1"; shift; for a in "$@"; do [ "$a" = "$f" ] && return 0; done; return 1; }
 
 strip_url_scheme() {
@@ -116,8 +120,12 @@ cmd_up() {
   local services=(db mailpit pos site site-queue)
   local profiles=()
   # A tunnel puts the website on the public internet: no debug pages (they show env values).
-  if has_flag --tunnel "$@" || has_flag --ngrok "$@"; then
+  # Debug is off by default (compose.yml) and only switched on when no tunnel is asked for
+  # and none is still running from an earlier `up --tunnel` / `up --ngrok`.
+  if has_flag --tunnel "$@" || has_flag --ngrok "$@" || tunnel_running; then
     export E2E_SITE_DEBUG=false
+  else
+    export E2E_SITE_DEBUG=true
   fi
   if has_flag --tunnel "$@"; then
     profiles+=(--profile tunnel)

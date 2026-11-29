@@ -49,7 +49,7 @@ x-site-env: &site-env
   <<: *db-env
   APP_NAME: "Turbo Website E2E"
   APP_ENV: local
-  APP_DEBUG: "${E2E_SITE_DEBUG:-true}"
+  APP_DEBUG: "${E2E_SITE_DEBUG:-false}"
   APP_KEY: base64:2Qz0YnkvQiQvBT7rZAK23E+HMqYLjNq8EcOc69H9XD4=
   APP_URL: http://e2e.localhost:${SITE_PORT:-8000}
   DB_DATABASE: site_e2e
