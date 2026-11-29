@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_DIR = path.resolve(__dirname, '../..');
 export const POS_URL = process.env.POS_URL ?? 'http://localhost:8001';
 export const SITE_URL = process.env.SITE_URL ?? 'http://e2e.localhost:8000';
+export const SITE_PUBLIC_URL = (process.env.SITE_PUBLIC_URL ?? '').replace(/\/+$/, '');
 
 export interface SeedData {
   pos: {
@@ -86,6 +87,7 @@ export interface SeedData {
 export interface DeliveryAttempt {
   attempt_number: number;
   queue_attempt: number | null;
+  trigger: string | null;
   outcome: string;
   error: string | null;
   started_at: string | null;
@@ -138,6 +140,11 @@ export interface SiteOrder {
   transaction_id: string | null;
   paymob_order_id: string | null;
   idempotency_key: string;
+  status_events: Array<{
+    from_status: string | null;
+    to_status: string;
+    source: string | null;
+  }>;
   order_pos_delivery: DeliveryState | null;
 }
 
@@ -219,6 +226,58 @@ export interface MetaContentsResult {
   content_ids: string[];
   contents: Array<{ id: string; quantity: number; item_price: number }>;
   num_items: number;
+}
+
+export interface WebhookReplayResult {
+  skipped?: string;
+  order_number?: string;
+  bad_hmac?: boolean;
+  http_status?: number;
+  body?: Record<string, unknown> | string;
+  payment_status?: string;
+}
+
+export interface CallbackUrlResult {
+  order_id: number;
+  order_number: string;
+  url_path: string;
+  query: Record<string, string>;
+}
+
+export interface PaymentEventsResult {
+  order_number: string;
+  merchant_order_id: string | null;
+  payment_status: string;
+  transaction_id: string | null;
+  count: number;
+  events: Array<{
+    id: number;
+    gateway: string;
+    transaction_id: string;
+    merchant_order_id: string;
+    event_type: string | null;
+    amount_cents: number;
+    result: string;
+  }>;
+}
+
+export interface DeliveryEligibilityResult {
+  order_number: string;
+  status: string;
+  payment_status: string;
+  pos_status: string | null;
+  eligible: boolean;
+  blocking_reason: string | null;
+}
+
+export interface PaymentRecoveryCheckResult {
+  order_number: string;
+  payment_status: string;
+  pos_status: string | null;
+  schedule_run_exit: number;
+  scheduled_tasks: string[];
+  payment_artisan_commands: string[];
+  paymob_service_methods: string[];
 }
 
 function resolveBash(): string {
@@ -309,6 +368,14 @@ export async function waitForOrderSent(orderNumber: string, timeoutMs = 60_000):
       throw new Error(`Order ${orderNumber} failed POS delivery: ${order.pos_failure_reason ?? 'unknown'}`);
     }
     return order.pos_status === 'sent' ? order : null;
+  }, timeoutMs);
+}
+
+export async function waitForQuickTriesEnd(orderNumber: string, timeoutMs = 90_000): Promise<SiteOrder> {
+  return waitFor(async () => {
+    const order = await ctl<SiteOrder>('order', orderNumber);
+    const d = order.order_pos_delivery;
+    return d && d.status === 'retry_wait' && d.long_retry_round === 1 ? order : null;
   }, timeoutMs);
 }
 

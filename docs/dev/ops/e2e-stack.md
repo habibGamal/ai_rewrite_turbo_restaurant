@@ -65,26 +65,49 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | Action | Side | What it does |
 | --- | --- | --- |
 | `pos-down` / `pos-up` | POS | Stops or starts the `pos` container; `pos-up` waits for `/up` |
+| `pos-maintenance-on` / `pos-maintenance-off` | POS | Enables (`503`) or disables Laravel maintenance mode on `pos` |
+| `queue-down` / `queue-up` | Website | Stops or starts the `site-queue` worker container |
+| `site-down` / `site-up` | Website | Stops or starts the `site` container; `site-up` waits for `/up` |
 | `pos-reverb-unreachable` / `pos-reverb-restore` | POS | Recreates `pos` with `BROADCAST_CONNECTION=reverb` pointed at an unreachable port, or restores `log` |
-| `shift-close` / `shift-open` | POS | Ends or starts the POS shift using `ShiftService` |
+| `shift-close [--settle]` / `shift-open` | POS | Ends (optionally settling leftover open orders first) or starts the POS shift using `ShiftService` |
 | `day-close` / `day-open` | POS | Closes or opens the POS day using `InventoryDailyAggregationService` |
+| `can-accept-order` | POS | Reports `WebApiService::canAcceptOrder()`, `getShiftId()`, shift/day status, and `DailySnapshot` presence |
+| `daily-snapshot <on\|off>` | POS | Creates or deletes today's `DailySnapshot` row on `pos` |
+| `pos-integration-token [token\|restore]` | POS | Reads or updates `website_integration_token` on POS settings |
 | `product-deactivate <ref>` / `product-activate <ref>` | POS | Toggles `is_active` by `product_ref` |
 | `product-price <ref> <price>` | POS | Sets POS product `price` by `product_ref` |
+| `pos-product-create <ref> <name> <price> [type]` | POS | Creates or updates a POS product (`manufactured`, `consumable`, `raw_material`) |
+| `pos-product-delete <ref>` | POS | Deletes a POS product by `product_ref` |
 | `pos-discount <pos_order_id> <amount> [percent\|value]` | POS | Applies an order discount on POS via `WebApiService::applyDiscount` |
+| `pos-edit-items <pos_order_id> <ref> <qty>` | POS | Appends an item line on a POS order via `OrderService::updateOrderItems` |
+| `pos-return <pos_order_id>` | POS | Processes a full POS return via `OrderReturnService::processReturn` |
 | `last-web-order` | POS | Returns the newest POS web order (header, customer, lines) |
 | `web-order <order_number_or_key>` | POS | Returns a specific POS web order by `order_number` or `web_order_key` |
 | `web-order-count <order_number_or_key>` | POS | Returns how many POS web orders match that number or key |
 | `status <pos_order_id> <status>` | POS | Moves a POS web order (`processing`, `out_for_delivery`, `completed`, `cancelled`) and notifies the website |
-| `order <order_number>` | Website | Returns order totals, branch/customer snapshot, `order_pos_deliveries` row, attempts, and `idempotency_key` |
+| `order <order_number>` | Website | Returns order totals, branch/customer snapshot, `status_events`, `order_pos_deliveries` row, attempts (with `trigger`), and `idempotency_key` |
 | `last-order` | Website | Same output for the newest website order |
 | `guest-order <order_number> [phone]` | Website | Returns a guest website order and `guest_user` record (verifies guest status and optional phone) |
-| `site-setting <key> [value]` | Website | Gets or sets a whitelisted tenant setting (`work_times` accepts JSON, `all-closed`, or `clear`; plus `accept_orders_after_work_times`, `cod_fee`, `simplified_address_enabled`) |
+| `branch-key <branch_id> [api_key\|restore]` | Website | Gets or sets `pos_api_key` on a tenant branch |
+| `set-mapping <product_id> <pos_ref> [branch_id]` | Website | Upserts a `ProductPosMapping` row (general or branch-specific) |
+| `clear-mapping <product_id> [branch_id]` | Website | Deletes `ProductPosMapping` rows for a product (general or branch-specific) |
+| `find-new-products` | Website | Runs `PosCatalogDiff::findNewProducts()` against POS |
+| `import-products <pos_id_csv>` | Website | Runs `PosProductImporter::importProducts()` for comma-separated POS IDs |
+| `delete-imported-product <pos_ref>` | Website | Deletes a non-core imported website product and its `ProductPosMapping` |
+| `reset-order-sync <order_number>` | Website | Resets website order to `pending` and delivery to `failed` for catch-up resend checks |
+| `site-setting <key> [value]` | Website | Gets or sets a whitelisted tenant setting (`work_times` accepts JSON, `all-closed`, or `clear`; plus `accept_orders_after_work_times`, `cod_fee`, `online_payments_enabled`, `simplified_address_enabled`) |
 | `catalog-diff` | Website | Runs `PosCatalogDiff::findProductsWithPriceChanges()` and returns differing items |
 | `retry-due [order_number]` | Website | Sets `available_at` to now on delayed `SendOrderToPosJob` rows for tenant `e2e` and waits up to 60 s for queue processing |
 | `pos-payload <order_number>` | Website | Prints the exact POS URL, headers, and payload built by `OrderPOSPayloadBuilder` |
 | `resend <order_number>` | Website | Calls admin manual resend (`OrderDeliveryDispatcher::request`) and waits for queue completion |
 | `meta-contents <order_number>` | Website | Computes `OrderPurchaseContents::fromOrder` JSON without calling Meta |
-| `webhook-replay <order_number> [--bad-hmac]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
+| `webhook-replay <order_number> [--bad-hmac\|--refunded\|--failed]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
+| `callback-url <order_number> [--failed]` | Website | Builds a Paymob redirect callback URL path (`/orders/{id}/payment/callback?...`) signed with `PaymobService::buildHmacStringForCallback` |
+| `payment-events <order_number>` | Website | Lists `payment_events` rows (`merchant_order_id`) and current `payment_status` |
+| `refund-order <order_number>` | Website | Marks a completed order `refunded` via `PaymentStateMachine` and returns `OrderDeliveryEligibility` status |
+| `cancel-order <order_number>` | Website | Marks a website order `cancelled` and returns `OrderDeliveryEligibility` status |
+| `delivery-eligibility <order_number>` | Website | Checks `OrderDeliveryEligibility::isEligible()` and `blockingReason()` |
+| `payment-recovery-check <order_number>` | Website | Runs `schedule:run` and lists payment artisan commands, scheduled tasks, and `PaymobService` methods |
 | `branch-columns` | Website | Lists columns of the tenant `branches` table |
 | `token` | Website | Prints the website integration token for `/api/order-status` |
 
@@ -101,6 +124,13 @@ Without `CLOUDFLARE_TUNNEL_TOKEN` the stack opens a free quick tunnel with a new
 1. Set `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (your reserved ngrok domain) in `e2e/.env.e2e`.
 2. Start the stack with `e2e/stack.sh up --ngrok` (it refuses to start if either variable is empty).
 3. Run `e2e/stack.sh seed`. This adds `NGROK_DOMAIN` to the `e2e` tenant domains and writes `SITE_PUBLIC_URL=https://$NGROK_DOMAIN` to `e2e/.e2e/urls.env`.
+4. To run the hosted Paymob card entry test (`Y2`, skipped by default), keep the ngrok tunnel up (`up --ngrok` + `seed`) and run:
+
+```bash
+E2E_PAYMOB_CARD_TESTS=1 e2e/stack.sh test tests/payments.e2e.ts --headed
+```
+
+When finished with public Paymob testing, stop the tunnel (`e2e/stack.sh down && e2e/stack.sh up` without `--ngrok`) and re-run `e2e/stack.sh seed`.
 
 Pages opened through a tunnel travel over the internet; everything else stays on the machine. All ports (`8000`, `8001`, `8025`, `33306`) listen on `127.0.0.1` only.
 
@@ -130,6 +160,10 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `tests/orders.e2e.ts` | Phase 2 order types, guest/new-address checkout, branch routing, store hours, concurrency (O1–O8) | no |
 | `tests/items.e2e.ts` | Phase 2 item mappings, variants, weights, extras, notes, combos, bilingual names (I1–I10) | no |
 | `tests/pricing.e2e.ts` | Phase 2 coupons, COD/delivery fees, cashier discount, POS price drift (P1–P7) | no |
+| `tests/availability.e2e.ts` | Phase 3 POS availability, retries, 401/409/503, queue worker, closed shift/day (A1–A12) | no |
+| `tests/mapping.e2e.ts` | Phase 3 product mappings, unmapped/inactive/branch refs, POS product importer (M1–M7) | no |
+| `tests/status-sync.e2e.ts` | Phase 3 POS → website status sync, error rollback, returns gap, catch-up resend (S1–S10) | no |
+| `tests/payments.e2e.ts` | Phase 4 Paymob online payments via ngrok, COD completion, webhooks, refunds, offline fallback (Y1–Y11) | `Y2` only (`E2E_PAYMOB_CARD_TESTS=1`) |
 | `tests/web-order-to-pos.e2e.ts` | Customer orders on the website, cashier accepts on the POS, website shows the order in preparation | yes (agy) |
 
 ### Regression suite (`tests/regression.e2e.ts`)
@@ -147,7 +181,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `R8` | COD delivery order transitions through `out_for_delivery` to `completed` on website and marks `payment_status` `completed` | `ctl status` |
 | `R9` | Weighted item counts as quantity 1 (`num_items = 1`) in `OrderPurchaseContents::fromOrder` | `ctl meta-contents` |
 | `R10` | Tenant `branches` table includes `pos_api_key` and website orders send to POS | `ctl branch-columns` |
-| `R11` | Paid order lost its webhook (skipped: Phase 4 Paymob flow through ngrok required; no recovery command exists) | Phase 4 / ngrok |
+| `R11` | Lost Paymob webhook leaves paid order unrecovered (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`) | Expected fail (`ctl callback-url`, `payment-recovery-check`) |
 | `R12` | POS down walks 5 quick tries + 5 long retry rounds (`1h, 2h, 4h, 8h, 9h`) to `EXHAUSTED_REASON`, and recovers cleanly when POS returns | `ctl pos-down`/`up`, `ctl retry-due` |
 
 ### Orders suite (`tests/orders.e2e.ts`)
@@ -199,6 +233,83 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 - **`O8b`** (`PlaceOrderService.php:36-55`, `OrderRepository.php:73-114`): Double submit of one cart creates two separate website orders because `getLines()` runs outside the database transaction/lock before `clearCart()`.
 - **`I7b`** (`CartEngineApiController.php:55-63`, `CartService.php:73-94`): Regular `'product'` cart lines drop `notes` on `POST /api/cart/items` even though `StoreCartItemRequest.php:28` validates `notes` and `OrderRepository.php:157` / `POSProductResolver.php:263` support it (API-only gap today).
 - **`P4c`** (`MaxUsageCouponRule.php:15`, `MinOrderTotalCouponRule.php:20`, `validationErrors.ts:21-24`): Storefront checkout leaves used-up and minimum-order coupon errors in English because `MaxUsageCouponRule` wording differs from `ARABIC_ERROR_MAP` and the minimum-order message has no entry.
+
+### Availability suite (`tests/availability.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `A1` | POS up and shift open sends immediately in one `sent` attempt with matching total | Pass |
+| `A2` | POS stopped runs 5 quick tries (`3s`) and schedules round 1 (`~3600s`) in `retry_wait` | Pass |
+| `A3` | POS returning during retry round delivers once via `retry-due` | Pass |
+| `A4` | POS returning `503` (`pos-maintenance-on`) retries with identical `idempotency_key` and delivers once on recovery | Pass |
+| `A5` | POS times out after storing order (`POSApiClient.php:21` 30s timeout; no `tc` in `pos` container and no deterministic post-commit stall hook without modifying read-only POS code) | Skip |
+| `A6` | Closed shift and closed day make `can-accept-order` return `false`, holding deliveries in `retry_wait` (`deferred`) until reopened | Pass |
+| `A6b` | Removed: `canAcceptOrder()` also accepts when a `DailySnapshot` row exists for today (`WebApiService.php:58-60`), but nothing in the POS writes that table any more, so this path cannot happen in practice (dead code, not a live bug). `ctl daily-snapshot` is kept to check it by hand. | — |
+| `A7` | Wrong branch `pos_api_key` prevents delivery (`web-order-count === 0`) and recovers cleanly via `retry-due` once key is restored | Pass |
+| `A7b` | HTTP `401` on `/api/can-accept-order` throws `PosBranchUnreachable` (`POSApiClient.php:74-75`) causing a 5-attempt retry storm instead of failing permanently on attempt 1 | Expected fail |
+| `A8` | Direct POS replay with altered content gets HTTP `409`; website delivery marks `pos_status = 'failed'` in 1 attempt without retrying | Pass |
+| `A9` | Admin `ctl resend` delivers immediately with the same `idempotency_key` and logs a `manual` attempt | Pass |
+| `A10` | Unreachable POS Reverb leaves delivery and status `sent` unaffected (`ctl pos-reverb-unreachable` / `restore`) | Pass |
+| `A11` | Orders created while `site-queue` is stopped stay `queued` (`0` attempts) and send when `queue-up` runs | Pass |
+| `A12` | Batch of 5 orders queued while POS is down all arrive once in order (`web-order-count === 1` each) after `pos-up` + `retry-due` | Pass |
+
+### Mapping suite (`tests/mapping.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `M1` | Fully mapped multi-item order (`espresso`, `juice Large`) sends expected POS refs with matching total | Pass |
+| `M2` | Unmapped product (`water` without mapping): solo order fails POS `422` (`validation.required`); mixed order omits unmapped line without substituting a wrong product (`web_pos_diff = 10`) | Recorded open |
+| `M3` | Nonexistent `pos_item_id` (`E2E-MISSING-REF-999`) fails permanently in 1 attempt with missing-product Arabic reason | Pass |
+| `M4` | Inactive POS product (`product-deactivate E2E-WATER`) is still accepted by POS today (`WebApiService::fillOrderItems` does not filter `is_active`) | Pass |
+| `M5` | Branch-specific `ProductPosMapping` overrides general mapping for orders routed to `E2E Second Branch` | Pass |
+| `M6` | `PosProductImporter::importProducts()` imports a new POS product, creates category/mapping, and clears it from `findNewProducts()` | Pass |
+| `M7` | Non-sellable POS type (`raw_material`) is excluded from `PosCatalogDiff::findNewProducts()` and not imported | Pass |
+
+### Status sync suite (`tests/status-sync.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `S1` | POS accept sets website `status = 'processing'` and renders `قيد المعالجة` badge + `قيد التحضير` timeline on `/orders/:id` | Pass |
+| `S2` | POS `out_for_delivery` updates website status and badge (`خارج للتوصيل`) | Pass |
+| `S3` | Completing COD delivery order marks website `completed` and `payment_status = 'completed'` | Pass |
+| `S4` | Takeaway order completes directly from `processing` without `409` | Pass |
+| `S5` | POS cancel (`rejectOrder`) transitions website order to `cancelled` | Pass |
+| `S6` | Editing items via `OrderService::updateOrderItems` (`ctl pos-edit-items`) updates POS totals while website order stays unchanged today | Recorded open |
+| `S7` | Wrong POS `website_integration_token` gets HTTP `401` and rolls back POS status to `pending` inside transaction | Pass |
+| `S8` | Stopped `site` container causes callback failure and POS rollback (`pending`); website catches up only when cashier retries after `site-up` | Pass |
+| `S9` | POS return via `OrderReturnService::processReturn()` completes locally without notifying website (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`) | Expected fail |
+| `S10` | `ctl resend` after POS advanced status gets `already_received: true` and `OrderPOSService::catchUpStatus()` steps website through `pending → processing → out_for_delivery` | Pass |
+
+### Phase 3 exposed bugs (expected-fail & skips)
+
+- *(not a live bug)* `WebApiService.php:58-60` checks `DailySnapshot`, which nothing in the POS writes any more; the fallback is dead code. No test.
+- **`A7b`** (`POSApiClient.php:74-75`, `SendOrderToPosJob.php:82,115-124`): HTTP `401` on `/api/can-accept-order` throws `PosBranchUnreachable`, triggering 5 quick tries and a 24h retry schedule instead of failing immediately.
+- **`S9`** (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`): Processing a return on the POS fires an internal `OrderReturned` event with no listener or website API webhook/status, leaving the website order `completed`.
+- **`A5`** *(skipped)* (`POSApiClient.php:21`, `SendOrderToPosJob.php:45`): `tc` is absent from `turbo-e2e-php:2`, and pausing single-process `artisan serve` right between the POS DB commit and HTTP response flush cannot be done deterministically without modifying read-only POS code.
+
+### Payments suite (`tests/payments.e2e.ts`)
+
+| Test | What it checks | Result |
+| --- | --- | --- |
+| `Y1` | COD order sends to POS immediately (`1` attempt) and sets `payment_status = 'completed'` when POS marks order `completed` | Pass |
+| `Y2` | Hosted Paymob card checkout completes via test card, webhook marks order paid, POS receives once, callback shows success (`E2E_PAYMOB_CARD_TESTS=1` only) | Skip unless `E2E_PAYMOB_CARD_TESTS=1` |
+| `Y3` | Declined Paymob card leaves order unpaid and unsent (`19-paymob-sandbox.live.spec.ts` / `docs/dev/integrations/paymob.md` document no declined test card values) | Skip |
+| `Y4` | Abandoning hosted Paymob checkout keeps order `pending`, POS `not_ready`, `web-order-count = 0`, and cleared cart rejects accidental retry (`422`) | Pass |
+| `Y5` | Signed redirect before webhook renders pending (`?status=pending`, `is_paid = false`), then webhook marks order `completed` and sends once (`web-order-count = 1`) | Pass |
+| `Y6` | Replaying Paymob webhook twice transitions once, records `1` `payment_events` row, and sends to POS once | Pass |
+| `Y7` | Webhook with bad HMAC returns HTTP `400` (`Invalid webhook signature`) and leaves order `pending` and `not_ready` | Pass |
+| `Y8` (`R11`) | Lost webhook order with signed success redirect stays `pending` after `schedule:run`; no Paymob inquiry or recovery command exists | Expected fail |
+| `Y9` | Paid order while POS is down retains `payment_status = 'completed'`, follows `retry_wait` quick tries, and delivers once on `pos-up` + `retry-due` | Pass |
+| `Y10` | Refunded (`PaymentStateMachine` → `refunded`) and cancelled orders are blocked by `OrderDeliveryEligibility::blockingReason()`, never reach POS, and refuse manual resend | Pass |
+| `Y11` | Disabling `online_payments_enabled` hides `[data-testid="payment-online-radio"]` on `/checkout` while keeping COD | Pass |
+| `Y11b` | `POST /api/orders/place` accepts `payment_method = 'card'` even when `online_payments_enabled = false` (`PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`) | Expected fail |
+
+### Phase 4 exposed bugs (expected-fail & skips)
+
+- **`Y8` / `R11`** (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`): No Paymob transaction inquiry, scheduled reconciliation job, or admin verification action recovers an order whose server-to-server webhook was lost; `/orders/{id}/payment/callback` only reads database state.
+- **`Y11b`** (`PaymentProcessingBootstrapContributor.php:28`, `PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`): Switching off `online_payments_enabled` hides the card option in the UI, but `POST /api/orders/place` still accepts `payment_method = 'card'` and creates a Paymob intention.
+- **`Y2`** *(skipped unless `E2E_PAYMOB_CARD_TESTS=1`)*: Card-entry checkout on Paymob's hosted page runs only when the owner sets `E2E_PAYMOB_CARD_TESTS=1` (headed run with ngrok tunnel up).
+- **`Y3`** *(skipped)*: Neither repository documents declined Paymob test card values.
 
 The website repo keeps its own Playwright suite in `tests/e2e`; it targets the same `http://e2e.localhost:8000` tenant, so `npm run test:e2e` there works against this stack after `seed`.
 
