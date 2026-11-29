@@ -12,6 +12,7 @@
 #
 # ctl actions (POS):
 #   pos-down | pos-up                           # stop or start the POS container (waits for /up)
+#   pos-reverb-unreachable | pos-reverb-restore # recreate POS with unreachable Reverb or restore default log driver
 #   shift-close | shift-open                    # close or open the POS shift via ShiftService
 #   day-close | day-open                        # close or open the POS day via InventoryDailyAggregationService
 #   product-deactivate <ref>                    # set is_active=false by POS product_ref
@@ -25,6 +26,9 @@
 #   order <order_number>                        # website order JSON (totals, delivery row, attempts, idempotency_key)
 #   last-order                                  # newest website order JSON
 #   retry-due [order_number]                    # make delayed SendOrderToPosJob(s) due now and wait for queue pickup
+#   pos-payload <order_number>                  # exact URL, headers, and POS payload built by OrderPOSPayloadBuilder
+#   resend <order_number>                       # run admin manual resend (OrderDeliveryDispatcher::request) and wait
+#   meta-contents <order_number>                # Meta Purchase contents JSON (OrderPurchaseContents::fromOrder)
 #   webhook-replay <order_number> [--bad-hmac]  # POST Paymob webhook payload (or {"skipped":"no paymob keys"})
 #   branch-columns                              # list columns of the tenant branches table
 #   token                                       # print the website integration token for /api/order-status
@@ -264,6 +268,18 @@ run_ctl_php() {
   return "$rc"
 }
 
+wait_pos_up() {
+  local url="http://localhost:${POS_PORT}/up"
+  for _ in $(seq 1 90); do
+    if curl -fsS --noproxy '*' "$url" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  printf '{"error":"POS did not answer at %s"}\n' "$url"
+  return 1
+}
+
 cmd_ctl() {
   local action="${1:-}"
   if [ -z "$action" ]; then
@@ -285,25 +301,29 @@ cmd_ctl() {
         printf '{"error":"failed to start pos container"}\n'
         return 1
       fi
-      local url="http://localhost:${POS_PORT}/up"
-      local ready=0
-      for _ in $(seq 1 90); do
-        if curl -fsS --noproxy '*' "$url" >/dev/null 2>&1; then
-          ready=1
-          break
-        fi
-        sleep 1
-      done
-      if [ "$ready" -ne 1 ]; then
-        printf '{"error":"POS did not answer at %s"}\n' "$url"
+      wait_pos_up || return 1
+      printf '{"pos_up":true}\n'
+      ;;
+    pos-reverb-unreachable)
+      if ! E2E_POS_BROADCAST_CONNECTION=reverb E2E_POS_REVERB_HOST=127.0.0.1 E2E_POS_REVERB_PORT=19999 compose up -d pos >&2; then
+        printf '{"error":"failed to recreate pos container with unreachable reverb"}\n'
         return 1
       fi
-      printf '{"pos_up":true}\n'
+      wait_pos_up || return 1
+      printf '{"broadcast_connection":"reverb","reverb_host":"127.0.0.1","reverb_port":19999}\n'
+      ;;
+    pos-reverb-restore)
+      if ! E2E_POS_BROADCAST_CONNECTION=log compose up -d pos >&2; then
+        printf '{"error":"failed to restore pos container broadcast connection"}\n'
+        return 1
+      fi
+      wait_pos_up || return 1
+      printf '{"broadcast_connection":"log"}\n'
       ;;
     shift-close|shift-open|day-close|day-open|product-deactivate|product-activate|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
-    order|last-order|retry-due|webhook-replay|branch-columns|token)
+    order|last-order|retry-due|pos-payload|resend|meta-contents|webhook-replay|branch-columns|token)
       run_ctl_php site /e2e-ctl/site.php "$action" "$@"
       ;;
     *)

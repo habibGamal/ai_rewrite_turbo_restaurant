@@ -12,6 +12,8 @@ $app = require getcwd().'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Models\Tenant;
+use App\Models\User;
+use App\Plugins\MetaMarketing\src\Capi\OrderPurchaseContents;
 use App\Plugins\OrderManagement\src\Enums\OrderPosStatus;
 use App\Plugins\OrderManagement\src\Models\Order;
 use App\Plugins\OrderManagement\src\Services\IntegrationTokenService;
@@ -19,6 +21,8 @@ use App\Plugins\PaymentProcessing\src\Settings\PaymentSettingKey;
 use App\Plugins\PosIntegration\src\Jobs\SendOrderToPosJob;
 use App\Plugins\PosIntegration\src\Models\OrderPosDelivery;
 use App\Plugins\PosIntegration\src\Models\OrderPosDeliveryAttempt;
+use App\Plugins\PosIntegration\src\Services\OrderDeliveryDispatcher;
+use App\Plugins\PosIntegration\src\Services\OrderPOSService;
 use App\Plugins\PosIntegration\src\Services\POS\Contracts\OrderPOSPayloadBuilderInterface;
 use App\Plugins\StoreSettings\src\Services\SettingService;
 use Illuminate\Support\Facades\DB;
@@ -241,6 +245,53 @@ function ctlBuildPaymobTransaction(Order $order, SettingService $settings): arra
     ];
 }
 
+/**
+ * Wait until all queued/short-backoff SendOrderToPosJob rows for the given order IDs
+ * finish processing or enter long retry delay.
+ *
+ * @param  list<int>  $orderIds
+ */
+function ctlWaitForOrders(array $orderIds, float $timeoutSeconds = 60.0): void
+{
+    if ($orderIds === []) {
+        return;
+    }
+
+    $orderIdSet = array_flip($orderIds);
+    $deadline = microtime(true) + $timeoutSeconds;
+
+    while (true) {
+        $stillPendingJob = false;
+        $nowTs = time();
+        $currentRows = DB::connection('mysql')->table('jobs')->orderBy('id')->get();
+        foreach ($currentRows as $row) {
+            $meta = ctlMatchPosJob($row);
+            if ($meta === null || ! isset($orderIdSet[$meta['order_id']])) {
+                continue;
+            }
+            if ($row->reserved_at !== null || (int) $row->available_at <= ($nowTs + 30)) {
+                $stillPendingJob = true;
+                break;
+            }
+        }
+
+        $stillActiveDelivery = OrderPosDelivery::query()
+            ->whereIn('order_id', $orderIds)
+            ->whereIn('status', [OrderPosStatus::SENDING->value, OrderPosStatus::QUEUED->value])
+            ->exists();
+
+        if (! $stillPendingJob && ! $stillActiveDelivery) {
+            return;
+        }
+
+        if (microtime(true) >= $deadline) {
+            throw new RuntimeException('Timed out waiting for queue worker to process POS delivery jobs');
+        }
+
+        usleep(250000);
+    }
+}
+
 if (config('database.connections.mysql.database') !== 'site_e2e' || DB::connection('mysql')->getDatabaseName() !== 'site_e2e') {
     ctlOut(['error' => 'Refusing to run: central database is not site_e2e'], 2);
 }
@@ -312,44 +363,7 @@ $tenant->run(function () use ($argv): void {
                         ->update(['available_at' => time()]);
                 }
 
-                $deadline = microtime(true) + 60.0;
-                $timedOut = false;
-
-                while ($affectedOrderIdList !== []) {
-                    $stillPendingJob = false;
-                    $nowTs = time();
-                    $currentRows = DB::connection('mysql')->table('jobs')->orderBy('id')->get();
-                    foreach ($currentRows as $row) {
-                        $meta = ctlMatchPosJob($row);
-                        if ($meta === null || ! isset($affectedOrderIds[$meta['order_id']])) {
-                            continue;
-                        }
-                        if ($row->reserved_at !== null || (int) $row->available_at <= ($nowTs + 30)) {
-                            $stillPendingJob = true;
-                            break;
-                        }
-                    }
-
-                    $stillActiveDelivery = OrderPosDelivery::query()
-                        ->whereIn('order_id', $affectedOrderIdList)
-                        ->whereIn('status', [OrderPosStatus::SENDING->value, OrderPosStatus::QUEUED->value])
-                        ->exists();
-
-                    if (! $stillPendingJob && ! $stillActiveDelivery) {
-                        break;
-                    }
-
-                    if (microtime(true) >= $deadline) {
-                        $timedOut = true;
-                        break;
-                    }
-
-                    usleep(250000);
-                }
-
-                if ($timedOut) {
-                    throw new RuntimeException('Timed out waiting for queue worker to process due jobs');
-                }
+                ctlWaitForOrders($affectedOrderIdList);
 
                 if ($targetOrder !== null) {
                     $targetOrder->refresh();
@@ -428,6 +442,71 @@ $tenant->run(function () use ($argv): void {
                 }
 
                 return ['token' => $token];
+            })(),
+
+            'pos-payload' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $order->loadMissing([
+                    'user',
+                    'guestUser.area.governorate',
+                    'address.area.governorate',
+                    'branch',
+                    'items.product',
+                    'items.variant',
+                    'items.weightOptionValue',
+                    'items.extras.extraOptionItem',
+                    'items.components',
+                ]);
+                if (! $order->branch) {
+                    throw new RuntimeException('Order does not have a branch assigned');
+                }
+                if (! $order->shift_id) {
+                    $order->shift_id = app(OrderPOSService::class)->getShiftId($order->branch);
+                }
+                $payload = app(OrderPOSPayloadBuilderInterface::class)->build($order);
+
+                return [
+                    'order_number' => $order->order_number,
+                    'url' => mb_rtrim((string) $order->branch->link, '/').'/api/web-orders/place-order',
+                    'headers' => [
+                        'Accept' => 'application/json',
+                        'X-Api-Key' => (string) $order->branch->getAttribute('pos_api_key'),
+                    ],
+                    'payload' => $payload,
+                ];
+            })(),
+
+            'resend' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                $admin = User::where('email', 'store-admin@example.com')->where('is_admin', true)->firstOrFail();
+
+                app(OrderDeliveryDispatcher::class)->request($order, $admin);
+                ctlWaitForOrders([(int) $order->id]);
+
+                $order->refresh();
+                $delivery = OrderPosDelivery::where('order_id', $order->id)->first();
+
+                return [
+                    'order_number' => $order->order_number,
+                    'pos_status' => ctlEnumValue($order->pos_status),
+                    'delivery' => ctlFormatDelivery($delivery),
+                ];
+            })(),
+
+            'meta-contents' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $order = Order::where('order_number', $orderNumber)->with('items')->firstOrFail();
+                $contents = OrderPurchaseContents::fromOrder($order);
+
+                return [
+                    'order_number' => $order->order_number,
+                    'event_id' => OrderPurchaseContents::eventId((int) $order->id),
+                    'content_ids' => $contents->contentIds,
+                    'contents' => $contents->contents,
+                    'num_items' => $contents->numItems,
+                ];
             })(),
 
             default => throw new InvalidArgumentException("Unknown site ctl action: {$action}"),

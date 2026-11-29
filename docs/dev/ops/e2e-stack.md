@@ -50,7 +50,7 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | --- | --- | --- | --- |
 | Products | `E2E Espresso` (15), `E2E Latte` (16) | `E2E-ESPRESSO`, `E2E-LATTE` | Base products in `E2E Espresso` category |
 | Weighted product | `E2E Simple Coffee` (5) | `E2E-SIMPLE-COFFEE` | Weight options (`125 g` to `1 kg`), `Mid` and `سادة` variants |
-| Variant product | `E2E Juice` (`Small`, `Large`) | `E2E-JUICE` (`Small` fallback), `E2E-JUICE-L` (`Large`) | `Small` has no variant mapping and uses the product mapping |
+| Variant product | `E2E Juice` (`Small`, `Large`) | `E2E-JUICE` (`Small` fallback), `E2E-JUICE-L` (`Large`) | `Small` uses product mapping; `E2E Extras` attached (`extra_option_id`) |
 | Extras | `Extra milk` (15 EGP), `Gensing 1 g` (10 EGP) | `E2E-EXTRA-MILK`, unmapped | `Gensing 1 g` stays unmapped so it goes into POS line notes |
 | Combo package | `E2E Combo` (200 EGP) | Exploded component refs | One `choose_one` group (`E2E Drink Choice`) with Espresso and Latte |
 | Coupons | `E2E-PCT10`, `E2E-FIX20`, `E2E-CAT`, `E2E-OLD` | — | 10% all, 20 EGP all, 15% `E2E Espresso` category, expired |
@@ -64,6 +64,7 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | Action | Side | What it does |
 | --- | --- | --- |
 | `pos-down` / `pos-up` | POS | Stops or starts the `pos` container; `pos-up` waits for `/up` |
+| `pos-reverb-unreachable` / `pos-reverb-restore` | POS | Recreates `pos` with `BROADCAST_CONNECTION=reverb` pointed at an unreachable port, or restores `log` |
 | `shift-close` / `shift-open` | POS | Ends or starts the POS shift using `ShiftService` |
 | `day-close` / `day-open` | POS | Closes or opens the POS day using `InventoryDailyAggregationService` |
 | `product-deactivate <ref>` / `product-activate <ref>` | POS | Toggles `is_active` by `product_ref` |
@@ -74,6 +75,9 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | `order <order_number>` | Website | Returns order totals, `order_pos_deliveries` row, attempts, and `idempotency_key` |
 | `last-order` | Website | Same output for the newest website order |
 | `retry-due [order_number]` | Website | Sets `available_at` to now on delayed `SendOrderToPosJob` rows for tenant `e2e` and waits up to 60 s for queue processing |
+| `pos-payload <order_number>` | Website | Prints the exact POS URL, headers, and payload built by `OrderPOSPayloadBuilder` |
+| `resend <order_number>` | Website | Calls admin manual resend (`OrderDeliveryDispatcher::request`) and waits for queue completion |
+| `meta-contents <order_number>` | Website | Computes `OrderPurchaseContents::fromOrder` JSON without calling Meta |
 | `webhook-replay <order_number> [--bad-hmac]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
 | `branch-columns` | Website | Lists columns of the tenant `branches` table |
 | `token` | Website | Prints the website integration token for `/api/order-status` |
@@ -114,7 +118,26 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | File | What it checks | Needs a model |
 | --- | --- | --- |
 | `tests/stack.e2e.ts` | POS accepts the shared API key and rejects a wrong one; storefront shows the e2e menu | no |
+| `tests/regression.e2e.ts` | Regression checks R1–R12 across POS and website via API + `stack.sh ctl` | no |
 | `tests/web-order-to-pos.e2e.ts` | Customer orders on the website, cashier accepts on the POS, website shows the order in preparation | yes (agy) |
+
+### Regression suite (`tests/regression.e2e.ts`)
+
+| Test | What it checks | Requires |
+| --- | --- | --- |
+| `R1` | Website order reaches POS with `X-Api-Key`; missing or wrong key returns 401 | Seeded stack |
+| `R2` | `/api/order-status` rejects missing/wrong bearer token (401) and accepts `ctl token` (200) | Seeded stack, `ctl token` |
+| `R3` | Mapped (`Large` → `E2E-JUICE-L`) and unmapped (`Small` → `E2E-JUICE`) variants keep `النوع` in POS notes | Seeded `E2E Juice` variants |
+| `R4` | Takeaway order transitions `processing` → `completed` on POS and website without 409 | `ctl status` |
+| `R5` | Re-POSTing exact POS payload returns `already_received: true`; manual resend keeps POS count at 1 | `ctl pos-payload`, `ctl pos-down`/`up`, `ctl resend` |
+| `R6` | POS stores web order and website marks it `sent` even when Reverb is unreachable | `ctl pos-reverb-unreachable` / `restore` |
+| `R7` | Weighted coffee (0.250 × 2) maps `Extra milk` to `E2E-EXTRA-MILK` (qty 2, `إضافة على: ...`) and puts `Gensing 1 g` in notes | Seeded product 5 + extras |
+| `R7b` | Normal variant item (`E2E Juice` Large, qty 2) maps `Extra milk` to `E2E-EXTRA-MILK` (qty 2, `إضافة على: عصير اختبار`) and keeps `النوع` note | Seeded `E2E Juice` + `E2E Extras` |
+| `R8` | COD delivery order transitions through `out_for_delivery` to `completed` on website and marks `payment_status` `completed` | `ctl status` |
+| `R9` | Weighted item counts as quantity 1 (`num_items = 1`) in `OrderPurchaseContents::fromOrder` | `ctl meta-contents` |
+| `R10` | Tenant `branches` table includes `pos_api_key` and website orders send to POS | `ctl branch-columns` |
+| `R11` | Paid order lost its webhook (skipped: Phase 4 Paymob flow through ngrok required; no recovery command exists) | Phase 4 / ngrok |
+| `R12` | POS down walks 5 quick tries + 5 long retry rounds (`1h, 2h, 4h, 8h, 9h`) to `EXHAUSTED_REASON`, and recovers cleanly when POS returns | `ctl pos-down`/`up`, `ctl retry-due` |
 
 The website repo keeps its own Playwright suite in `tests/e2e`; it targets the same `http://e2e.localhost:8000` tenant, so `npm run test:e2e` there works against this stack after `seed`.
 

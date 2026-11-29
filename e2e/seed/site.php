@@ -90,7 +90,7 @@ $tenant->run(function () use (&$summary, $tenant): void {
     $settings->set(PosSettingKey::PRODUCTS_REPO_API_KEY->value, $apiKey);
 
     // Base product mappings for E2eSeeder products 5 (weighted), 15, 16.
-    $simpleCoffee = Product::findOrFail(5);
+    $simpleCoffee = Product::with(['variants', 'weightOption.values'])->findOrFail(5);
     $espresso = Product::findOrFail(15);
     $latte = Product::findOrFail(16);
 
@@ -121,6 +121,7 @@ $tenant->run(function () use (&$summary, $tenant): void {
         'image' => '/images/placeholder-food.svg',
         'base_price' => 40,
         'category_id' => $juicesCategory->id,
+        'extra_option_id' => $extrasGroup->id,
         'is_active' => true,
         'sell_by_weight' => false,
     ]);
@@ -269,6 +270,14 @@ $tenant->run(function () use (&$summary, $tenant): void {
                 'name' => $simpleCoffee->name,
                 'pos_ref' => 'E2E-SIMPLE-COFFEE',
                 'sell_by_weight' => true,
+                'variants' => $simpleCoffee->variants
+                    ->mapWithKeys(fn ($v): array => [$v->name => ['id' => (int) $v->id, 'name' => $v->name, 'price' => (float) $v->price]])
+                    ->all(),
+                'weight_options' => $simpleCoffee->weightOption
+                    ? $simpleCoffee->weightOption->values
+                        ->mapWithKeys(fn ($wv): array => [(string) $wv->value => ['id' => (int) $wv->id, 'value' => (float) $wv->value, 'label' => $wv->label]])
+                        ->all()
+                    : [],
             ],
             'espresso' => [
                 'id' => (int) $espresso->id,
@@ -287,6 +296,7 @@ $tenant->run(function () use (&$summary, $tenant): void {
                 'name' => $juice->name,
                 'pos_ref' => 'E2E-JUICE',
                 'category_id' => (int) $juicesCategory->id,
+                'extra_option_id' => (int) $extrasGroup->id,
                 'variants' => [
                     'small' => ['id' => (int) $smallVariant->id, 'name' => $smallVariant->name, 'pos_ref' => null, 'effective_pos_ref' => 'E2E-JUICE'],
                     'large' => ['id' => (int) $largeVariant->id, 'name' => $largeVariant->name, 'pos_ref' => 'E2E-JUICE-L'],
