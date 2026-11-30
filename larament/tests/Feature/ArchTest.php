@@ -19,7 +19,8 @@ arch('All files in the policies directory have suffix `Policy`')
 arch('All files in the services directory have suffix `Service`')
     ->expect('App\Services')
     ->toHaveSuffix('Service')
-    ->ignoring('App\Services\PrintStrategies');
+    ->ignoring('App\Services\PrintStrategies')
+    ->ignoring('App\Services\HistoryImport');
 
 arch('ensures `env()` is only used in config files')
     ->expect('env')

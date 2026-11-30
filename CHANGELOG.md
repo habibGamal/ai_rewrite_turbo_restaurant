@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added `pos:import-history` Artisan command and `App\Services\HistoryImport` pipeline to validate, dry-run, import, roll back, and platform-push historical POS orders from Excel workbooks without firing model observers or altering stock. See `docs/dev/ops/history-import.md`.
+
 - Added `e2e/`: a Docker stack (POS, website, MariaDB, Mailpit, optional Cloudflare tunnel and runner) with a `--reuse-host` low-download mode, seed scripts that link the POS and the website, Paymob test-mode wiring, and e2e tests whose agent steps run on agy over ACP. See `docs/dev/ops/e2e-stack.md`.
 - Fixed the e2e stack on Windows: the PHP image builds again (extension installer, `ext-calendar`), `stack.sh` works from Git Bash, opcache makes requests take about a second instead of minutes on Docker Desktop, a stale `public/hot` no longer blanks the pages, and agy's step-tool calls are recognised (`e2e/scripts/patch-acp-agy.mjs`). New `stack.sh restart`.
 - e2e Phase 1: `stack.sh ctl` test hooks (`e2e/ctl/`), a richer seed (variants, mapped and unmapped extras, a combo, coupons, a second branch; ids in `e2e/.e2e/seed.json`), an `ngrok` profile (`stack.sh up --ngrok`), and the regression suite `e2e/tests/regression.e2e.ts` (R1 to R12, plus R7b) that checks past POS ↔ website bugs without a model.

@@ -1,0 +1,55 @@
+# History import (`pos:import-history`)
+
+One-off Artisan command to import historical POS orders, items, payments, closed daily shifts, and customers from an Excel workbook directly into the existing database tables.
+
+## Modes
+
+Run all commands from `larament/`:
+
+```bash
+php artisan pos:import-history --template
+php artisan pos:import-history <file> --dry-run
+php artisan pos:import-history <file> --user=<id>
+php artisan pos:import-history --rollback=<run>
+php artisan pos:import-history --push=<run>
+```
+
+| Option / Argument | Purpose |
+|---|---|
+| `--template` | Generates an empty `.xlsx` workbook matching the expected sheets, headers, colours, dropdowns, instructions, and example rows (pass `--output=<path>` or a file argument to choose the destination). |
+| `<file> --dry-run` | Validates all sheets and product matches without writing to the database. Prints counts, date range, monthly sales, live-shift warnings, errors, and unmatched products; writes `errors.xlsx` and `unmatched-products.xlsx` next to `<file>` when issues exist. |
+| `<file> [--user=<id>]` | Imports validated rows into the database. Refuses if any validation error or unmatched product exists. Uses `--user=<id>` as the shift owner, defaulting to the first admin user. |
+| `--rollback=<run>` | Reverts an import run using its run ID or JSON path. Refused if `--push` has already run for that import. |
+| `--push=<run>` | Queues the imported date range into `sync_outbox` for platform sync (`BackfillService::queueRange`). Requires an active `PlatformConnection`. Cannot be undone. |
+
+## What it writes
+
+To keep stock ledgers untouched and prevent model observers (`SyncOutboxObserver`, `Order::creating` terminal hook) from firing, the importer writes via chunked `DB::table(...)->insert()` calls inside one database transaction per business day:
+
+- **Customers (`customers`):** Matches existing customers by normalised phone number (Arabic digits converted to Latin, digits only, 7–20 digits) without modifying them. Inserts new customers from «العملاء» or order rows with `created_at` set to their first order date.
+- **Shifts (`shifts`):** Creates one closed shift per business day (`start_at` at `00:00:00`, `end_at` at `23:59:00`, `closed = true`, `start_cash = 0`, `end_cash = real_cash =` that day's cash payments from completed imported orders, `has_deficit = false`). Reuses an existing imported shift for that day if its deterministic UUID already exists.
+- **Orders (`orders`):** Assigns chronological `order_number` (`1..n` per day), sets `user_id = null` and `terminal_id = null`, preserves `created_at` and `updated_at` from the sheet, sets `payment_status` to `full_paid` for completed orders or `pending` for cancelled orders, computes `profit = total - sum(cost * qty)` for completed orders (`0` for cancelled), and appends `رقم الطلب في النظام السابق: <n>` to `order_notes`.
+- **Order items (`order_items`):** Stores quantity, unit price, unit cost (column value or current product cost), item discount, computed line total, and item notes.
+- **Payments (`payments`):** Creates one payment row (`cash` or `card`) per completed order. Cancelled orders receive no payment rows.
+- **Stock and outbox:** `inventory_items`, `inventory_item_movements`, and `sync_outbox` are never modified during import.
+
+All generated UUIDs are deterministic UUID v5 values from a fixed namespace constant (`history-shift:<YYYY-MM-DD>`, `history-order:<old no>`, `history-item:<old no>:<line index>`), so re-importing the same file skips existing orders and reports the skipped count.
+
+## Run log
+
+Each import writes a JSON run log to `storage/app/history-import/<run-id>.json` containing:
+
+- `run_id`, `created_at`, `file`, and `file_sha256`
+- `counts` (orders, skipped orders, items, payments, shifts, created customers, matched customers)
+- `date_range` (`from` and `to`)
+- `shift_ids`, `reused_shift_order_ids`, `order_ids`, and `created_customer_ids`
+- `pushed_at` and `rolled_back_at`
+
+## Rollback and push rules
+
+- **Rollback (`--rollback=<run>`):** Refuses if `pushed_at` is set, the run was already rolled back, or a later run added orders into any of the run's created shifts (roll back newer runs first, newest to oldest). Deletes the run's created shifts inside a transaction (database `ON DELETE CASCADE` removes their orders, items, and payments; any orders added to pre-existing reused shifts are deleted explicitly and shift cash totals are recalculated), then deletes created customers that are not referenced by any remaining order.
+- **Push (`--push=<run>`):** Prints a warning that pushing cannot be undone, checks `PlatformConnection::active()`, calls `BackfillService::queueRange(from, to)`, and records `pushed_at` in the run log.
+
+## Known quirk
+
+`ShiftMoneyPage` falls back to `Shift::latest('id')` when no shift is open. Immediately after a history import (while no live shift is open), opening the shift money screen defaults to the last imported shift until the next live shift is opened.
