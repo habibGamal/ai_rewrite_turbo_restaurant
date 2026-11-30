@@ -16,6 +16,7 @@
 | `mcp:readonly-grants [username=turbo_ai] [--host=localhost]` | Print the MySQL `CREATE USER` / `GRANT SELECT` statements for the optional read-only user of the AI direct queries (`DB_AI_USERNAME` / `DB_AI_PASSWORD`). See [AI assistant](/dev/ai-mcp#direct-queries). |
 | `passport:keys` | Create the OAuth keys used by the AI assistant. `deploy.sh` runs it once when `storage/oauth-private.key` is missing. |
 | `migrate:old-data` | Import data from the legacy database (`OLD_DB_*`). |
+| `pos:import-history` | One-off import of historical POS orders from Excel. See [History import](/dev/ops/history-import). |
 | `app:deploy [--force]` | Run the deployment steps from inside the app. |
 | `app:register-with-management` | Register this install with the operations dashboard. |
 | `make:filament-action {name}` | Generator for Filament actions. |
