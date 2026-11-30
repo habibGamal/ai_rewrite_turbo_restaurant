@@ -12,6 +12,7 @@ Everything AI agents draft lives under `.workspace/`, never in the repo root or 
 - `adr/` — Architecture Decision Records (`NNNN-slug.md`).
 - `specs/` — active feature specs (`<feature>/spec.md`), issue tickets (`<feature>/issues/NN-slug.md`), and maps (`<effort>/map.md`).
 - `out-of-scope/` — deferred or rejected ideas kept for reference.
+- `do-it-later.md` — decisions Habib postponed, with what we know so far (item edits on card orders, combo price split, branch-network pricing).
 - `research/` — technical investigations and spikes.
 - `retros/` — post-effort retrospectives.
 - `handoffs/` — session handoff notes between agents or humans.
