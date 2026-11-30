@@ -196,7 +196,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `O6` | Area served by `E2E Second Branch` (`E2E Nasr City`, 30 EGP) routes website order and delivery attempt to second branch and POS | Pass |
 | `O7` | Closed `work_times` blocks placement (`422`) when `accept_orders_after_work_times=false` and accepts orders when `true` (`ctl site-setting`) | Pass |
 | `O8` | Two concurrent `/api/orders/place` submits never duplicate a POS order for the same website order (`web-order-count === 1` per website order) | Pass |
-| `O8b` | Double submit of one cart should create at most one website order (`PlaceOrderService.php:36-55` reads cart outside `OrderRepository.php:73` transaction/cart lock, so both race and create 2 orders) | Expected fail |
+| `O8b` | Double submit of one cart creates exactly one website order (fixed in turbo_tenant PR #18: cart row locked inside the order transaction, `Idempotency-Key` replay) | Pass after the fix |
 
 ### Items suite (`tests/items.e2e.ts`)
 
@@ -230,7 +230,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 
 ### Phase 2 exposed bugs (expected-fail)
 
-- **`O8b`** (`PlaceOrderService.php:36-55`, `OrderRepository.php:73-114`): Double submit of one cart creates two separate website orders because `getLines()` runs outside the database transaction/lock before `clearCart()`.
+- **`O8b`** *(fixed in turbo_tenant PR #18)*: double submit of one cart used to create two website orders.
 - **`I7b`** (`CartEngineApiController.php:55-63`, `CartService.php:73-94`): Regular `'product'` cart lines drop `notes` on `POST /api/cart/items` even though `StoreCartItemRequest.php:28` validates `notes` and `OrderRepository.php:157` / `POSProductResolver.php:263` support it (API-only gap today).
 - **`P4c`** (`MaxUsageCouponRule.php:15`, `MinOrderTotalCouponRule.php:20`, `validationErrors.ts:21-24`): Storefront checkout leaves used-up and minimum-order coupon errors in English because `MaxUsageCouponRule` wording differs from `ARABIC_ERROR_MAP` and the minimum-order message has no entry.
 
@@ -302,12 +302,12 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `Y9` | Paid order while POS is down retains `payment_status = 'completed'`, follows `retry_wait` quick tries, and delivers once on `pos-up` + `retry-due` | Pass |
 | `Y10` | Refunded (`PaymentStateMachine` → `refunded`) and cancelled orders are blocked by `OrderDeliveryEligibility::blockingReason()`, never reach POS, and refuse manual resend | Pass |
 | `Y11` | Disabling `online_payments_enabled` hides `[data-testid="payment-online-radio"]` on `/checkout` while keeping COD | Pass |
-| `Y11b` | `POST /api/orders/place` accepts `payment_method = 'card'` even when `online_payments_enabled = false` (`PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`) | Expected fail |
+| `Y11b` | `POST /api/orders/place` refuses online payment while `online_payments_enabled = false` (fixed in turbo_tenant PR #18) | Pass after the fix |
 
 ### Phase 4 exposed bugs (expected-fail & skips)
 
 - **`Y8` / `R11`** (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`): No Paymob transaction inquiry, scheduled reconciliation job, or admin verification action recovers an order whose server-to-server webhook was lost; `/orders/{id}/payment/callback` only reads database state.
-- **`Y11b`** (`PaymentProcessingBootstrapContributor.php:28`, `PlaceOrderRequest.php:47`, `OrderManagementPlugin.php:28-33`, `PaymentProcessingPlugin.php:14-17`): Switching off `online_payments_enabled` hides the card option in the UI, but `POST /api/orders/place` still accepts `payment_method = 'card'` and creates a Paymob intention.
+- **`Y11b`** *(fixed in turbo_tenant PR #18)*: the place-order API used to accept card payment while online payment was off.
 - **`Y2`** *(skipped unless `E2E_PAYMOB_CARD_TESTS=1`)*: Card-entry checkout on Paymob's hosted page runs only when the owner sets `E2E_PAYMOB_CARD_TESTS=1` (headed run with ngrok tunnel up).
 - **`Y3`** *(skipped)*: Neither repository documents declined Paymob test card values.
 

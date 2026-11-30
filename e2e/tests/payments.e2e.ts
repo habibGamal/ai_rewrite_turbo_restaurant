@@ -472,11 +472,10 @@ describe('payments Y1-Y11 (Paymob via ngrok + COD)', () => {
     }
   });
 
-  // Bug: PaymentProcessingBootstrapContributor.php:28 hides card in UI via online_payments_enabled,
-  // but neither PlaceOrderRequest.php:47, OrderManagementPlugin.php:28-33, nor PaymentProcessingPlugin.php:14-17
-  // validates online_payments_enabled on POST /api/orders/place.
-  test.fail(
-    'Y11b [expected-fail: orders/place accepts card payment when online_payments_enabled is false] backend rejects online payment when disabled',
+  // Fixed in turbo_tenant PR #18: PlaceOrderRequest refuses online payment methods while
+  // online payments are switched off.
+  test(
+    'Y11b backend rejects online payment when online payments are disabled',
     async ({ app, browser }) => {
       const s = seed();
 
