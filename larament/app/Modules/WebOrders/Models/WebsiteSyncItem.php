@@ -5,6 +5,7 @@ namespace App\Modules\WebOrders\Models;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * One update the POS owes the website (ADR 0002).
@@ -15,10 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed> $payload
  * @property string $state
  * @property int $attempts
- * @property \Illuminate\Support\Carbon|null $next_attempt_at
- * @property \Illuminate\Support\Carbon|null $sent_at
+ * @property Carbon|null $next_attempt_at
+ * @property Carbon|null $sent_at
  * @property string|null $last_error
- * @property \Illuminate\Support\Carbon $created_at
+ * @property Carbon $created_at
  */
 class WebsiteSyncItem extends Model
 {
