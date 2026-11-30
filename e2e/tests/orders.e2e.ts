@@ -338,13 +338,10 @@ describe('orders O1-O8', () => {
     }
   });
 
-  // Bug: PlaceOrderService.php:36 reads the cart via CartService::getLines() outside any DB
-  // transaction or lock, runs validation and pricing pipelines (lines 39-48), and calls
-  // OrderRepository::createOrderWithItems (line 50; transaction starts only at OrderRepository.php:73
-  // and clears the cart at line 110). Two concurrent /api/orders/place calls both read the same
-  // non-empty cart lines at PlaceOrderService.php:36 and both create separate website orders.
-  test.fail(
-    'O8b [expected-fail: double submit of one cart creates two website orders]',
+  // Fixed in turbo_tenant PR #18: the cart is locked inside the order transaction, so a second
+  // concurrent submit of the same cart is refused instead of creating a second order.
+  test(
+    'O8b double submit of one cart creates exactly one website order',
     async ({ app, browser }) => {
       const { responses, createdNumbers } = await fireConcurrentPlaceOrders(app, browser);
       console.log(
