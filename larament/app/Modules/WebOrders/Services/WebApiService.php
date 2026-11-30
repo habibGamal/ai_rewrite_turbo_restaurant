@@ -8,7 +8,6 @@ use App\Core\Events\OrderItemsChanged;
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
-use App\Enums\SettingKey;
 use App\Models\Customer;
 use App\Models\DailySnapshot;
 use App\Models\Order;
@@ -21,6 +20,7 @@ use App\Modules\WebOrders\Exceptions\WebOrderConflictException;
 use App\Orders\OrderTypeCatalog;
 use App\Services\Orders\OrderCalculationService;
 use App\Services\Orders\OrderCategoryBlockService;
+use App\Services\Orders\OrderService;
 use App\Services\SettingsService;
 use App\Sync\DocumentType;
 use App\Sync\Outbox;
@@ -29,7 +29,6 @@ use Closure;
 use Exception;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class WebApiService
@@ -500,9 +499,9 @@ class WebApiService
     }
 
     /**
-     * Apply a web order status change atomically: the row is locked, the local
-     * change and the website notification run in one transaction, so a failed
-     * notification rolls the status back instead of leaving the two out of sync.
+     * Apply a web order status change: the row is locked and the change commits
+     * on the POS. The website update is queued after the commit (ADR 0002), so a
+     * website that is down or misconfigured never rolls the cashier's change back.
      * Broadcast events fired inside wait for the commit (ShouldDispatchAfterCommit).
      *
      * @param  Closure(Order): void  $change
@@ -514,7 +513,7 @@ class WebApiService
 
             $change($order);
 
-            $this->notifyWebOrderWithStatus($order);
+            app(WebsiteSyncQueue::class)->enqueueStatus($order);
 
             return $order;
         });
@@ -534,51 +533,12 @@ class WebApiService
                 throw new Exception('لا يمكن تطبيق الخصم على طلب منتهٍ أو ملغى');
             }
 
+            // ADR 0001: a card-paid web order is accepted or refused as a whole.
+            if ($order->isPaidOnlineWebOrder()) {
+                throw new Exception(OrderService::PAID_ONLINE_LOCKED);
+            }
+
             return app(OrderCalculationService::class)->applyDiscount($order, $discount, $discountType);
         });
-    }
-
-    /**
-     * Notify website about order status change
-     */
-    private function notifyWebOrderWithStatus(Order $order): void
-    {
-        try {
-            $websiteUrl = setting(SettingKey::WEBSITE_URL);
-
-            // Runs inside the order row lock: keep the wait short so a slow
-            // website cannot hold the order (and the cashier) for long.
-            $request = Http::connectTimeout(3)->timeout(5)->acceptJson();
-            // The website rejects status updates without its integration token.
-            $token = (string) setting(SettingKey::WEBSITE_INTEGRATION_TOKEN);
-            if ($token !== '') {
-                $request = $request->withToken($token);
-            }
-            $response = $request->post($websiteUrl.'/api/order-status', [
-                'orderNumber' => $order->order_number,
-                'status' => $order->status->value,
-            ]);
-            Log::info('إرسال تحديث الطلب إلى العميل', [
-                'order_id' => $order->id,
-                'url' => $websiteUrl.'/api/order-status',
-                'orderNumber' => $order->order_number,
-                'status' => $order->status->value,
-            ]);
-            if ($response->failed()) {
-                Log::error('خطأ في استجابة تحديث الطلب من العميل', [
-                    'order_id' => $order->id,
-                    'response_status' => $response->status(),
-                    'response_body' => $response->body(),
-                ]);
-                throw new Exception('فشل في تحديث حالة الطلب على الموقع الإلكتروني');
-            }
-            Log::info('تم إرسال تحديث الطلب إلى العميل', ['order_id' => $order->id]);
-        } catch (Exception $e) {
-            Log::error('فشل في إرسال تحديث الطلب إلى العميل', [
-                'order_id' => $order->id,
-                'error' => $e->getMessage(),
-            ]);
-            throw new Exception('فشل في إرسال تحديث الطلب إلى العميل');
-        }
     }
 }

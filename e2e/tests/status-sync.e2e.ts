@@ -3,11 +3,21 @@ import { describe, test } from '@e2e-dev/web';
 import {
   ctl,
   seed,
+  waitFor,
   waitForOrderSent,
   type PosOrder,
   type SiteOrder,
 } from './support/ctl.js';
 import { placeOrder, siteFetch } from './support/site-api.js';
+
+type WebsiteSyncState = {
+  available: boolean;
+  paused: boolean;
+  paused_reason: string | null;
+  pending: number;
+  failed: number;
+  last_error: string | null;
+};
 
 describe('status sync S1-S10', () => {
   test('S1 accept on POS moves website order to processing and displays Arabic labels', async ({
@@ -142,7 +152,9 @@ describe('status sync S1-S10', () => {
     );
   });
 
-  test('S7 wrong integration token on POS is rejected by website and rolls back POS status', async ({
+  // ADR 0002: the cashier's change always commits on the POS. A wrong token pauses the
+  // website sync queue (banner) instead of rolling back; fixing the token resumes it.
+  test('S7 wrong integration token keeps the POS status, pauses the sync, and catches up after the fix', async ({
     app,
     browser,
   }) => {
@@ -158,24 +170,24 @@ describe('status sync S1-S10', () => {
     try {
       await ctl('pos-integration-token', 'wrong-integration-token');
 
-      let failedErr = '';
-      try {
-        await ctl('status', posOrder.id, 'processing');
-      } catch (err) {
-        failedErr = err instanceof Error ? err.message : String(err);
-      }
-      expect(failedErr).not.toBe('');
+      const moved = await ctl<{ status: string; website_sync: WebsiteSyncState }>('status', posOrder.id, 'processing');
+      expect(moved.status).toBe('processing');
+      expect(moved.website_sync.paused).toBe(true);
+      expect(moved.website_sync.pending).toBeGreaterThanOrEqual(1);
 
-      const posAfter = await ctl<PosOrder>('web-order', orderNumber);
-      const siteAfter = await ctl<SiteOrder>('order', orderNumber);
-      expect(posAfter.status).toBe('pending');
-      expect(siteAfter.status).toBe('pending');
+      expect((await ctl<PosOrder>('web-order', orderNumber)).status).toBe('processing');
+      expect((await ctl<SiteOrder>('order', orderNumber)).status).toBe('pending');
     } finally {
       await ctl('pos-integration-token', origToken || 'restore');
     }
+
+    // Saving the corrected settings resumes the queue and the website catches up.
+    const resumed = await ctl<WebsiteSyncState>('website-sync-resume');
+    expect(resumed.paused).toBe(false);
+    expect((await ctl<SiteOrder>('order', orderNumber)).status).toBe('processing');
   });
 
-  test('S8 website down rolls back POS status update without queuing; recovers on retry after site-up', async ({
+  test('S8 website down keeps the POS status and the website catches up once it is back', async ({
     app,
     browser,
   }) => {
@@ -190,32 +202,26 @@ describe('status sync S1-S10', () => {
     try {
       await ctl('site-down');
 
-      let failedErr = '';
-      try {
-        await ctl('status', posOrder.id, 'processing');
-      } catch (err) {
-        failedErr = err instanceof Error ? err.message : String(err);
-      }
-      expect(failedErr).not.toBe('');
-
-      const posWhileDown = await ctl<PosOrder>('web-order', orderNumber);
-      expect(posWhileDown.status).toBe('pending');
+      const moved = await ctl<{ status: string; website_sync: WebsiteSyncState }>('status', posOrder.id, 'processing');
+      expect(moved.status).toBe('processing');
+      expect(moved.website_sync.pending).toBeGreaterThanOrEqual(1);
+      expect((await ctl<PosOrder>('web-order', orderNumber)).status).toBe('processing');
     } finally {
       await ctl('site-up');
     }
 
-    // Warm up the newly started PHP container before POS's 5s callback timeout hits it.
+    // Warm up the newly started PHP container before the POS sends again.
     await app.open('/');
     await siteFetch(browser, '/api/tenant/auth/user');
 
-    // Because POS rolled back the update rather than queuing it, website remains pending after site-up
-    // until cashier retries the action.
-    const siteAfterUp = await ctl<SiteOrder>('order', orderNumber);
-    expect(siteAfterUp.status).toBe('pending');
-
-    await ctl('status', posOrder.id, 'processing');
-    const siteAfterRetry = await ctl<SiteOrder>('order', orderNumber);
-    expect(siteAfterRetry.status).toBe('processing');
+    // Inside Docker a stopped site looks like an unknown host, so the queue may be paused;
+    // --probe re-tests it now instead of waiting for the 15-minute re-test.
+    const run = await waitFor(async () => {
+      const state = await ctl<WebsiteSyncState & { sent: number }>('website-sync-run', '--probe');
+      return state.pending === 0 ? state : null;
+    }, 60_000, 3_000);
+    expect(run.paused).toBe(false);
+    expect((await ctl<SiteOrder>('order', orderNumber)).status).toBe('processing');
   });
 
   // Bug: OrderReturnService::processReturn (larament/app/Services/Orders/OrderReturnService.php:132)

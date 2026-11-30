@@ -11,7 +11,9 @@ use App\Events\Orders\PaymentProcessedBroadcast;
 use App\Models\Order;
 use App\Modules\Restaurant\Events\KitchenTicketUpdated;
 use App\Modules\WebOrders\Events\WebOrderReceived;
+use App\Modules\WebOrders\Models\WebsiteSyncItem;
 use App\Modules\WebOrders\Services\WebApiService;
+use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 use App\Services\Orders\OrderService;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +93,9 @@ it('does not announce a cancellation that is rolled back by the caller', functio
         ->and($order->fresh()->status)->toBe(OrderStatus::CANCELLED);
 });
 
-it('accepts a web order and notifies the website in one step', function () {
+// ADR 0002: the cashier's change always commits on the POS; the website update is
+// queued (website_sync_items) and sent by WebsiteSyncQueue::sendDue().
+it('accepts a web order and queues the website update', function () {
     Http::fake();
     $order = Order::factory()->create([
         'status' => OrderStatus::PENDING,
@@ -100,26 +104,33 @@ it('accepts a web order and notifies the website in one step', function () {
 
     app(WebApiService::class)->acceptOrder($order->id);
 
-    expect($order->fresh()->status)->toBe(OrderStatus::PROCESSING);
+    expect($order->fresh()->status)->toBe(OrderStatus::PROCESSING)
+        ->and(WebsiteSyncItem::where('order_id', $order->id)->value('state'))->toBe(WebsiteSyncItem::STATE_PENDING);
+
+    app(WebsiteSyncQueue::class)->sendDue();
+
     Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/api/order-status')
         && $request['status'] === OrderStatus::PROCESSING->value);
+    expect(WebsiteSyncItem::where('order_id', $order->id)->value('state'))->toBe(WebsiteSyncItem::STATE_SENT);
 });
 
-it('rolls a web order status change back when the website notification fails', function (string $method, OrderStatus $from) {
+it('keeps a web order status change when the website is down and leaves the update waiting', function (string $method, OrderStatus $from, OrderStatus $to) {
     Http::fake(['*' => Http::response('down', 500)]);
     $order = Order::factory()->create([
         'status' => $from,
         'type' => 'web_delivery',
     ]);
 
-    expect(fn () => app(WebApiService::class)->{$method}($order->id))->toThrow(Exception::class);
+    app(WebApiService::class)->{$method}($order->id);
+    app(WebsiteSyncQueue::class)->sendDue();
 
-    expect($order->fresh()->status)->toBe($from);
+    expect($order->fresh()->status)->toBe($to)
+        ->and(WebsiteSyncItem::where('order_id', $order->id)->value('state'))->toBe(WebsiteSyncItem::STATE_PENDING);
 })->with([
-    'accept' => ['acceptOrder', OrderStatus::PENDING],
-    'reject' => ['rejectOrder', OrderStatus::PENDING],
-    'out for delivery' => ['outForDelivery', OrderStatus::PROCESSING],
-    'complete' => ['completeOrder', OrderStatus::OUT_FOR_DELIVERY],
+    'accept' => ['acceptOrder', OrderStatus::PENDING, OrderStatus::PROCESSING],
+    'reject' => ['rejectOrder', OrderStatus::PENDING, OrderStatus::CANCELLED],
+    'out for delivery' => ['outForDelivery', OrderStatus::PROCESSING, OrderStatus::OUT_FOR_DELIVERY],
+    'complete' => ['completeOrder', OrderStatus::OUT_FOR_DELIVERY, OrderStatus::COMPLETED],
 ]);
 
 it('tells the website without firing the cancel or complete event twice', function (string $method, OrderStatus $already, string $event) {
@@ -128,6 +139,7 @@ it('tells the website without firing the cancel or complete event twice', functi
     $order = Order::factory()->create(['status' => $already, 'type' => 'web_delivery']);
 
     app(WebApiService::class)->{$method}($order->id);
+    app(WebsiteSyncQueue::class)->sendDue();
 
     Event::assertNotDispatched($event);
     Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/api/order-status')

@@ -2,12 +2,19 @@
 
 namespace App\Modules\WebOrders;
 
+use App\Core\Contracts\WebsiteLink;
 use App\Modules\Module;
 use App\Modules\ModuleServiceProvider;
 use App\Modules\WebOrders\Behaviors\WebDeliveryBehavior;
 use App\Modules\WebOrders\Behaviors\WebTakeawayBehavior;
+use App\Modules\WebOrders\Console\SendWebsiteSyncCommand;
+use App\Modules\WebOrders\Services\WebsiteConnectionTester;
+use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 use App\Orders\OrderBehaviorRegistry;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\HtmlString;
 
 /**
  * Web orders module: orders placed on the linked website, accepted and
@@ -34,12 +41,15 @@ class WebOrdersServiceProvider extends ModuleServiceProvider
 
             return $registry;
         });
+
+        // Core settings test and resume the website link through this contract (ADR 0002).
+        $this->app->bind(WebsiteLink::class, WebsiteConnectionTester::class);
     }
 
     /**
      * Routes and the web-orders channel are always registered (route:cache
      * holds them whatever the switch says); the cashier routes answer 404
-     * while the module is off.
+     * while the module is off. Queued website updates keep going out too.
      */
     protected function bootAlways(): void
     {
@@ -48,10 +58,32 @@ class WebOrdersServiceProvider extends ModuleServiceProvider
         Broadcast::channel('web-orders', function ($user) {
             return $user !== null;
         });
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendWebsiteSyncCommand::class]);
+        }
     }
 
     protected function bootModule(): void
     {
-        //
+        // Red banner on every admin page while the website sync is paused (ADR 0002).
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_START,
+            fn (): HtmlString => $this->pausedBanner(),
+        );
+    }
+
+    private function pausedBanner(): HtmlString
+    {
+        $reason = app(WebsiteSyncQueue::class)->pausedReason();
+        if ($reason === null) {
+            return new HtmlString('');
+        }
+
+        return new HtmlString(
+            '<div role="alert" data-testid="website-sync-paused" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:.5rem;padding:.75rem 1rem;margin-bottom:1rem;font-weight:600">'
+            .e(WebsiteSyncQueue::PAUSED_MESSAGE).' — '.e($reason)
+            .'</div>'
+        );
     }
 }

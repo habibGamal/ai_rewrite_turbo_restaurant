@@ -21,6 +21,7 @@
 #   can-accept-order                            # check POS canAcceptOrder, getShiftId, shift/day/snapshot state
 #   daily-snapshot <on|off>                     # create or remove today's DailySnapshot row on POS
 #   pos-integration-token [token|restore]       # read or set POS website_integration_token
+#   website-sync | website-sync-run [--probe] | website-sync-resume  # POS website sync queue state, send now (re-test if paused), resume as after saving settings
 #   product-deactivate <ref>                    # set is_active=false by POS product_ref
 #   product-activate <ref>                      # set is_active=true by POS product_ref
 #   product-price <ref> <price>                 # update POS product price by product_ref
@@ -414,7 +415,7 @@ cmd_ctl() {
       wait_pos_up || return 1
       printf '{"broadcast_connection":"log"}\n'
       ;;
-    shift-close|shift-open|day-close|day-open|can-accept-order|daily-snapshot|pos-integration-token|product-deactivate|product-activate|product-price|pos-product-create|pos-product-delete|pos-discount|pos-edit-items|pos-return|last-web-order|web-order|web-order-count|status)
+    website-sync|website-sync-run|website-sync-resume|shift-close|shift-open|day-close|day-open|can-accept-order|daily-snapshot|pos-integration-token|product-deactivate|product-activate|product-price|pos-product-create|pos-product-delete|pos-discount|pos-edit-items|pos-return|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
     order|last-order|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|callback-url|payment-events|refund-order|cancel-order|delivery-eligibility|payment-recovery-check|branch-columns|token)
