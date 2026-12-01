@@ -46,7 +46,8 @@ function ctlEnumValue(mixed $value): mixed
 
 function ctlAdmin(): User
 {
-    $email = (string) config('app.default_user.email', 'admin@example.com');
+    // DEFAULT_USER_EMAIL may be unset in a fresh checkout's .env (config value null).
+    $email = (string) (config('app.default_user.email') ?: 'admin@example.com');
     $admin = User::where('email', $email)->firstOrFail();
     Auth::login($admin);
 

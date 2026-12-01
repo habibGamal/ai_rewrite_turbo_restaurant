@@ -103,6 +103,9 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | `meta-contents <order_number>` | Website | Computes `OrderPurchaseContents::fromOrder` JSON without calling Meta |
 | `webhook-replay <order_number> [--bad-hmac\|--refunded\|--failed]` | Website | Replays or builds a Paymob webhook POST to `/api/webhooks/paymob` (`{"skipped":"no paymob keys"}` if unconfigured) |
 | `callback-url <order_number> [--failed]` | Website | Builds a Paymob redirect callback URL path (`/orders/{id}/payment/callback?...`) signed with `PaymobService::buildHmacStringForCallback` |
+| `paymob-webhook block\|unblock` | Website | Swaps the Paymob HMAC secret so real webhooks fail the signature check (a lost webhook); `unblock` restores it |
+| `backdate-order <order_number> [minutes]` | Website | Moves the order's `created_at` back (default 15 minutes) so `payments:reconcile` picks it up |
+| `reconcile-payments` | Website | Runs `payments:reconcile --tenant=e2e` |
 | `payment-events <order_number>` | Website | Lists `payment_events` rows (`merchant_order_id`) and current `payment_status` |
 | `refund-order <order_number>` | Website | Marks a completed order `refunded` via `PaymentStateMachine` and returns `OrderDeliveryEligibility` status |
 | `cancel-order <order_number>` | Website | Marks a website order `cancelled` and returns `OrderDeliveryEligibility` status |
@@ -124,10 +127,10 @@ Without `CLOUDFLARE_TUNNEL_TOKEN` the stack opens a free quick tunnel with a new
 1. Set `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (your reserved ngrok domain) in `e2e/.env.e2e`.
 2. Start the stack with `e2e/stack.sh up --ngrok` (it refuses to start if either variable is empty).
 3. Run `e2e/stack.sh seed`. This adds `NGROK_DOMAIN` to the `e2e` tenant domains and writes `SITE_PUBLIC_URL=https://$NGROK_DOMAIN` to `e2e/.e2e/urls.env`.
-4. To run the hosted Paymob card entry test (`Y2`, skipped by default), keep the ngrok tunnel up (`up --ngrok` + `seed`) and run:
+4. The card tests (`Y2`, `Y8b`, `Y8c`) pay on Paymob's hosted test checkout. They run by themselves when `e2e/.env.e2e` holds a Paymob **test** card (`E2E_PAYMOB_TEST_CARD_NUMBER`, `_EXPIRY`, `_CVV`, `E2E_PAYMOB_TEST_CARDHOLDER`; use only Paymob's published test cards with test keys) and the ngrok tunnel is up (`up --ngrok` + `seed`). Set `E2E_PAYMOB_CARD_TESTS=0` to skip them:
 
 ```bash
-E2E_PAYMOB_CARD_TESTS=1 e2e/stack.sh test tests/payments.e2e.ts --headed
+e2e/stack.sh test tests/payments.e2e.ts
 ```
 
 When finished with public Paymob testing, stop the tunnel (`e2e/stack.sh down && e2e/stack.sh up` without `--ngrok`) and re-run `e2e/stack.sh seed`.
@@ -163,7 +166,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `tests/availability.e2e.ts` | Phase 3 POS availability, retries, 401/409/503, queue worker, closed shift/day (A1–A12) | no |
 | `tests/mapping.e2e.ts` | Phase 3 product mappings, unmapped/inactive/branch refs, POS product importer (M1–M7) | no |
 | `tests/status-sync.e2e.ts` | Phase 3 POS → website status sync, error rollback, returns gap, catch-up resend (S1–S10) | no |
-| `tests/payments.e2e.ts` | Phase 4 Paymob online payments via ngrok, COD completion, webhooks, refunds, offline fallback (Y1–Y11) | `Y2` only (`E2E_PAYMOB_CARD_TESTS=1`) |
+| `tests/payments.e2e.ts` | Phase 4 Paymob online payments via ngrok, COD completion, webhooks, lost-webhook recovery, refunds, offline fallback (Y1–Y11) | no (card tests need the Paymob test card in `.env.e2e`) |
 | `tests/web-order-to-pos.e2e.ts` | Customer orders on the website, cashier accepts on the POS, website shows the order in preparation | yes (agy) |
 
 ### Regression suite (`tests/regression.e2e.ts`)
@@ -181,7 +184,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `R8` | COD delivery order transitions through `out_for_delivery` to `completed` on website and marks `payment_status` `completed` | `ctl status` |
 | `R9` | Weighted item counts as quantity 1 (`num_items = 1`) in `OrderPurchaseContents::fromOrder` | `ctl meta-contents` |
 | `R10` | Tenant `branches` table includes `pos_api_key` and website orders send to POS | `ctl branch-columns` |
-| `R11` | Lost Paymob webhook leaves paid order unrecovered (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`) | Expected fail (`ctl callback-url`, `payment-recovery-check`) |
+| `R11` | A lost Paymob webhook has a recovery path (`PaymobService::inquire`, scheduled `payments:reconcile`) and a bare signed redirect does not mark the order paid (fixed in turbo_tenant PR #20) | Pass (`ctl callback-url`, `payment-recovery-check`) |
 | `R12` | POS down walks 5 quick tries + 5 long retry rounds (`1h, 2h, 4h, 8h, 9h`) to `EXHAUSTED_REASON`, and recovers cleanly when POS returns | `ctl pos-down`/`up`, `ctl retry-due` |
 
 ### Orders suite (`tests/orders.e2e.ts`)
@@ -209,7 +212,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `I5` | Mapped extra (`Extra milk` × 2 on `E2E Juice` Large × 2) creates `E2E-EXTRA-MILK` line with qty 4 and note `إضافة على: عصير اختبار` | Pass |
 | `I6` | Unmapped extra (`Gensing 1 g`) stays in main line `اضافات` notes while POS total still matches website total | Pass |
 | `I7` | Arabic customer order `note` reaches POS `order_notes` and website/POS totals match | Pass |
-| `I7b` | Cart API `notes` on regular `'product'` line (`StoreCartItemRequest.php:28` accepts `notes`, but `CartEngineApiController.php:55-63` / `CartService::addItem` `CartService.php:73-94` never pass it; API gap, storefront does not send regular item notes today) | Expected fail |
+| `I7b` | Cart API keeps `notes` on regular `'product'` lines and the POS line shows them (fixed in turbo_tenant PR #19) | Pass |
 | `I8` | Combo package (`E2E Combo`, 200 EGP) explodes selected component (`E2E-ESPRESSO`, POS line 166 + `web_pos_diff` 34 = total match) | Recorded open |
 | `I9` | Mixed cart keeps variant, weight, mapped/unmapped extras, combo, and order `note` together | Pass |
 | `I10` | Bilingual product (`E2E Juice` / `عصير اختبار`) sends `name_ar` first in POS payload notes while POS displays its own product name (`عصير اختبار كبير`) | Pass |
@@ -223,7 +226,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `P3` | Category coupon (`E2E-CAT`, 15% off `E2E Espresso` only) discounts Espresso (24.90) without discounting Juice Small | Pass |
 | `P4` | Expired (`E2E-OLD`), used-up (`E2E-USED`), and below-minimum (`E2E-MIN500`) coupons return `422` without creating orders | Pass |
 | `P4b` | Expired coupon (`E2E-OLD`) displays localized Arabic error (`انتهت صلاحية هذا الكوبون.`) in `[data-testid="coupon-error-message"]` at `/checkout` | Pass |
-| `P4c` | Used-up (`E2E-USED`) and below-minimum (`E2E-MIN500`) coupons display raw English in `/checkout` (`MaxUsageCouponRule.php:15` vs `validationErrors.ts:23` key mismatch; `MinOrderTotalCouponRule.php:20` has no map entry in `validationErrors.ts:21-24`) | Expected fail |
+| `P4c` | Used-up (`E2E-USED`) and below-minimum (`E2E-MIN500`) coupon messages show in Arabic at `/checkout` (fixed in turbo_tenant PR #19) | Pass |
 | `P5` | `E2E-PCT10` + 20 EGP delivery + 12 EGP `cod_fee` yields website total 181.40 and POS `service = 32` with matching total | Pass |
 | `P6` | Cashier applies 30 EGP discount via `ctl pos-discount` (`186` → `156`); website order stays `186` with `discount = 0` today | Recorded open |
 | `P7` | Changing `E2E-ESPRESSO` to 199 on POS appears in `ctl catalog-diff`, POS keeps line price `199`, website total `186` wins, and `web_pos_diff = -33` | Pass |
@@ -231,8 +234,8 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 ### Phase 2 exposed bugs (expected-fail)
 
 - **`O8b`** *(fixed in turbo_tenant PR #18)*: double submit of one cart used to create two website orders.
-- **`I7b`** (`CartEngineApiController.php:55-63`, `CartService.php:73-94`): Regular `'product'` cart lines drop `notes` on `POST /api/cart/items` even though `StoreCartItemRequest.php:28` validates `notes` and `OrderRepository.php:157` / `POSProductResolver.php:263` support it (API-only gap today).
-- **`P4c`** (`MaxUsageCouponRule.php:15`, `MinOrderTotalCouponRule.php:20`, `validationErrors.ts:21-24`): Storefront checkout leaves used-up and minimum-order coupon errors in English because `MaxUsageCouponRule` wording differs from `ARABIC_ERROR_MAP` and the minimum-order message has no entry.
+- **`I7b`** *(fixed in turbo_tenant PR #19)*: the cart API used to drop `notes` on regular product lines.
+- **`P4c`** *(fixed in turbo_tenant PR #19)*: used-up and below-minimum coupon messages used to stay in English.
 
 ### Availability suite (`tests/availability.e2e.ts`)
 
@@ -246,7 +249,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `A6` | Closed shift and closed day make `can-accept-order` return `false`, holding deliveries in `retry_wait` (`deferred`) until reopened | Pass |
 | `A6b` | Removed: `canAcceptOrder()` also accepts when a `DailySnapshot` row exists for today (`WebApiService.php:58-60`), but nothing in the POS writes that table any more, so this path cannot happen in practice (dead code, not a live bug). `ctl daily-snapshot` is kept to check it by hand. | — |
 | `A7` | Wrong branch `pos_api_key` prevents delivery (`web-order-count === 0`) and recovers cleanly via `retry-due` once key is restored | Pass |
-| `A7b` | HTTP `401` on `/api/can-accept-order` throws `PosBranchUnreachable` (`POSApiClient.php:74-75`) causing a 5-attempt retry storm instead of failing permanently on attempt 1 | Expected fail |
+| `A7b` | A wrong branch API key (HTTP `401`/`403`) fails the POS delivery at once with one attempt and «مفتاح الربط مع نقطة البيع غير صحيح.» (fixed in turbo_tenant PR #19) | Pass |
 | `A8` | Direct POS replay with altered content gets HTTP `409`; website delivery marks `pos_status = 'failed'` in 1 attempt without retrying | Pass |
 | `A9` | Admin `ctl resend` delivers immediately with the same `idempotency_key` and logs a `manual` attempt | Pass |
 | `A10` | Unreachable POS Reverb leaves delivery and status `sent` unaffected (`ctl pos-reverb-unreachable` / `restore`) | Pass |
@@ -258,7 +261,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | Test | What it checks | Result |
 | --- | --- | --- |
 | `M1` | Fully mapped multi-item order (`espresso`, `juice Large`) sends expected POS refs with matching total | Pass |
-| `M2` | Unmapped product (`water` without mapping): solo order fails POS `422` (`validation.required`); mixed order omits unmapped line without substituting a wrong product (`web_pos_diff = 10`) | Recorded open |
+| `M2` | A product with no POS link is refused at add-to-cart (`422`, «هذا المنتج غير متاح حالياً.»), and an order whose product lost its link before checkout is refused (ADR 0003, turbo_tenant PR #19) | Pass |
 | `M3` | Nonexistent `pos_item_id` (`E2E-MISSING-REF-999`) fails permanently in 1 attempt with missing-product Arabic reason | Pass |
 | `M4` | Inactive POS product (`product-deactivate E2E-WATER`) is still accepted by POS today (`WebApiService::fillOrderItems` does not filter `is_active`) | Pass |
 | `M5` | Branch-specific `ProductPosMapping` overrides general mapping for orders routed to `E2E Second Branch` | Pass |
@@ -283,7 +286,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 ### Phase 3 exposed bugs (expected-fail & skips)
 
 - *(not a live bug)* `WebApiService.php:58-60` checks `DailySnapshot`, which nothing in the POS writes any more; the fallback is dead code. No test.
-- **`A7b`** (`POSApiClient.php:74-75`, `SendOrderToPosJob.php:82,115-124`): HTTP `401` on `/api/can-accept-order` throws `PosBranchUnreachable`, triggering 5 quick tries and a 24h retry schedule instead of failing immediately.
+- **`A7b`** *(fixed in turbo_tenant PR #19)*: a wrong branch API key used to be retried for 24 hours.
 - **`S9`** (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`): Processing a return on the POS fires an internal `OrderReturned` event with no listener or website API webhook/status, leaving the website order `completed`.
 - **`A5`** *(skipped)* (`POSApiClient.php:21`, `SendOrderToPosJob.php:45`): `tc` is absent from `turbo-e2e-php:2`, and pausing single-process `artisan serve` right between the POS DB commit and HTTP response flush cannot be done deterministically without modifying read-only POS code.
 
@@ -292,13 +295,15 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | Test | What it checks | Result |
 | --- | --- | --- |
 | `Y1` | COD order sends to POS immediately (`1` attempt) and sets `payment_status = 'completed'` when POS marks order `completed` | Pass |
-| `Y2` | Hosted Paymob card checkout completes via test card, webhook marks order paid, POS receives once, callback shows success (`E2E_PAYMOB_CARD_TESTS=1` only) | Skip unless `E2E_PAYMOB_CARD_TESTS=1` |
+| `Y2` | Hosted Paymob card checkout completes via test card, webhook marks order paid, POS receives once, callback shows success | Card test |
 | `Y3` | Declined Paymob card leaves order unpaid and unsent (`19-paymob-sandbox.live.spec.ts` / `docs/dev/integrations/paymob.md` document no declined test card values) | Skip |
 | `Y4` | Abandoning hosted Paymob checkout keeps order `pending`, POS `not_ready`, `web-order-count = 0`, and cleared cart rejects accidental retry (`422`) | Pass |
 | `Y5` | Signed redirect before webhook renders pending (`?status=pending`, `is_paid = false`), then webhook marks order `completed` and sends once (`web-order-count = 1`) | Pass |
 | `Y6` | Replaying Paymob webhook twice transitions once, records `1` `payment_events` row, and sends to POS once | Pass |
 | `Y7` | Webhook with bad HMAC returns HTTP `400` (`Invalid webhook signature`) and leaves order `pending` and `not_ready` | Pass |
-| `Y8` (`R11`) | Lost webhook order with signed success redirect stays `pending` after `schedule:run`; no Paymob inquiry or recovery command exists | Expected fail |
+| `Y8` (`R11`) | A signed success redirect for an order that was never paid leaves it `pending` (the return page asks Paymob, which answers `intended`) | Pass |
+| `Y8b` | Card paid, webhook lost (`ctl paymob-webhook block` swaps the HMAC secret): the return page asks Paymob and marks the order paid (`INQUIRY` payment event); the POS gets it once | Card test |
+| `Y8c` | Card paid, webhook lost and the return page never loads: `payments:reconcile` (after `ctl backdate-order`) marks the order paid; the POS gets it once | Card test |
 | `Y9` | Paid order while POS is down retains `payment_status = 'completed'`, follows `retry_wait` quick tries, and delivers once on `pos-up` + `retry-due` | Pass |
 | `Y10` | Refunded (`PaymentStateMachine` → `refunded`) and cancelled orders are blocked by `OrderDeliveryEligibility::blockingReason()`, never reach POS, and refuse manual resend | Pass |
 | `Y11` | Disabling `online_payments_enabled` hides `[data-testid="payment-online-radio"]` on `/checkout` while keeping COD | Pass |
@@ -306,9 +311,9 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 
 ### Phase 4 exposed bugs (expected-fail & skips)
 
-- **`Y8` / `R11`** (`PaymobService.php`, `PaymentCallbackService.php:19-32`, `ViewOrder.php:31-67`, `routes/console.php:14`): No Paymob transaction inquiry, scheduled reconciliation job, or admin verification action recovers an order whose server-to-server webhook was lost; `/orders/{id}/payment/callback` only reads database state.
+- **`Y8` / `R11`** *(fixed in turbo_tenant PR #20)*: an order whose webhook was lost used to stay `pending` forever.
 - **`Y11b`** *(fixed in turbo_tenant PR #18)*: the place-order API used to accept card payment while online payment was off.
-- **`Y2`** *(skipped unless `E2E_PAYMOB_CARD_TESTS=1`)*: Card-entry checkout on Paymob's hosted page runs only when the owner sets `E2E_PAYMOB_CARD_TESTS=1` (headed run with ngrok tunnel up).
+- **`Y2`, `Y8b`, `Y8c`** *(card tests)*: skipped when `e2e/.env.e2e` has no Paymob test card or `E2E_PAYMOB_CARD_TESTS=0`.
 - **`Y3`** *(skipped)*: Neither repository documents declined Paymob test card values.
 
 The website repo keeps its own Playwright suite in `tests/e2e`; it targets the same `http://e2e.localhost:8000` tenant, so `npm run test:e2e` there works against this stack after `seed`.

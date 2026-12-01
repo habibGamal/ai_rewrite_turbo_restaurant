@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- e2e: A7b, I7b, P4c, M2 (turbo_tenant PR #19) and Y8, R11 (turbo_tenant PR #20) are normal tests again; A7 now recovers through a manual resend. New card tests Y8b and Y8c check that a lost Paymob webhook is recovered by the return page and by `payments:reconcile`. Card tests run by themselves when the Paymob test card is in `e2e/.env.e2e` (`E2E_PAYMOB_CARD_TESTS=0` skips them). New `stack.sh ctl` actions `paymob-webhook`, `backdate-order`, `reconcile-payments`. See `docs/dev/ops/e2e-stack.md`.
 - Added `pos:import-history` Artisan command and `App\Services\HistoryImport` pipeline to validate, dry-run, import, roll back, and platform-push historical POS orders from Excel workbooks without firing model observers or altering stock. See `docs/dev/ops/history-import.md`.
 
 - Added `e2e/`: a Docker stack (POS, website, MariaDB, Mailpit, optional Cloudflare tunnel and runner) with a `--reuse-host` low-download mode, seed scripts that link the POS and the website, Paymob test-mode wiring, and e2e tests whose agent steps run on agy over ACP. See `docs/dev/ops/e2e-stack.md`.

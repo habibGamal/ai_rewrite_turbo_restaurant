@@ -353,17 +353,16 @@ describe('regression R1-R12', () => {
     expect(siteOrder.pos_status).toBe('sent');
   });
 
-  // Bug (order 168 case): PaymobService.php has no transaction inquiry method,
-  // PaymentCallbackService::handleCallback() (PaymentCallbackService.php:19-32) is read-only,
-  // OrderManagement ViewOrder.php:31-67 has no "تحقق من الدفع" action, and routes/console.php:14
-  // schedules no payment recovery job.
-  test.fail(
-    'R11 [expected-fail: no Paymob transaction inquiry or webhook recovery path exists] paid order lost its webhook',
-    async ({ app, browser }) => {
-      const { after } = await runLostWebhookRecoveryProbe(app, browser);
-      expect(after.payment_status).toBe('completed');
-    },
-  );
+  // Order 168 case, fixed in turbo_tenant PR #20: the website can ask Paymob (inquire), runs
+  // payments:reconcile on a schedule, and never trusts the redirect alone. A real card payment
+  // with a lost webhook is covered by Y8b/Y8c (they need the Paymob test card).
+  test('R11 a lost Paymob webhook has a recovery path, and a bare redirect is not trusted', async ({ app, browser }) => {
+    const { after, recovery } = await runLostWebhookRecoveryProbe(app, browser);
+    expect(recovery.paymob_service_methods).toContain('inquire');
+    expect(recovery.payment_artisan_commands).toContain('payments:reconcile');
+    expect(recovery.scheduled_tasks.some((t) => t.includes('payments:reconcile'))).toBe(true);
+    expect(after.payment_status).toBe('pending');
+  });
 
   test(
     'R12 unreachable branch retries through 24h schedule and recovers or exhausts',
