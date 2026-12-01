@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Filament\Exports\Concerns\ScopedExportPayments;
 use App\Models\Order;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -66,7 +67,7 @@ class CurrentShiftOrdersExporter extends Exporter
                 ->state(function ($record, array $options) {
                     $methods = self::scopedPayments($record, $options)
                         ->pluck('method')
-                        ->map(fn ($method) => $method instanceof PaymentMethod ? $method->label() : $method)
+                        ->map(fn ($method) => PaymentMethod::tryFrom((string) $method)?->label() ?? app(PaymentMethodCatalog::class)->labelFor((string) $method))
                         ->unique()
                         ->implode(', ');
 
@@ -77,7 +78,7 @@ class CurrentShiftOrdersExporter extends Exporter
                 ->label('مدفوع كاش (جنيه)')
                 ->state(function ($record, array $options) {
                     $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::CASH)
+                        ->filter(fn ($payment) => (string) $payment->method === 'cash')
                         ->sum('amount');
 
                     return number_format($amount, 2);
@@ -87,7 +88,7 @@ class CurrentShiftOrdersExporter extends Exporter
                 ->label('مدفوع فيزا (جنيه)')
                 ->state(function ($record, array $options) {
                     $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::CARD)
+                        ->filter(fn ($payment) => (string) $payment->method === 'card')
                         ->sum('amount');
 
                     return number_format($amount, 2);
@@ -97,7 +98,7 @@ class CurrentShiftOrdersExporter extends Exporter
                 ->label('مدفوع بطاقة طلبات (جنيه)')
                 ->state(function ($record, array $options) {
                     $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::TALABAT_CARD)
+                        ->filter(fn ($payment) => (string) $payment->method === 'talabat_card')
                         ->sum('amount');
 
                     return number_format($amount, 2);

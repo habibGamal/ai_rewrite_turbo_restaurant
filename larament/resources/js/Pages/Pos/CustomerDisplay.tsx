@@ -1,7 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Head } from "@inertiajs/react";
 
-import { formatCurrency } from "@/utils/orderCalculations";
+import type { PaymentMethodOption } from "@/types";
+import {
+    filterPaymentMethodsForOrderType,
+    formatCurrency,
+} from "@/utils/orderCalculations";
 import {
     CustomerDisplayState,
     readCustomerDisplay,
@@ -10,16 +14,45 @@ import {
 
 interface CustomerDisplayProps {
     shopName: string;
+    paymentMethods?: PaymentMethodOption[];
 }
 
 /**
  * Full-screen page for the customer-facing monitor. Open it from the cashier
  * screen ("شاشة العميل") and drag the window to the second screen.
  */
-export default function CustomerDisplay({ shopName }: CustomerDisplayProps) {
+export default function CustomerDisplay({
+    shopName,
+    paymentMethods = [],
+}: CustomerDisplayProps) {
     const [state, setState] = useState<CustomerDisplayState>(() => readCustomerDisplay());
 
     useEffect(() => subscribeCustomerDisplay(setState), []);
+
+    const activeOrderType =
+        state.status === "cart" || state.status === "paid" ? state.orderType : undefined;
+
+    const availableMethods = useMemo(
+        () => filterPaymentMethodsForOrderType(paymentMethods, activeOrderType),
+        [paymentMethods, activeOrderType]
+    );
+
+    const orderedPaidMethods = useMemo(() => {
+        if (state.status !== "paid" || !state.payments || state.payments.length === 0) {
+            return [];
+        }
+
+        const orderMap = new Map(availableMethods.map((m, idx) => [m.code, idx]));
+        const allowedCodes = new Set(availableMethods.map((m) => m.code));
+        const filtered =
+            availableMethods.length > 0
+                ? state.payments.filter((p) => allowedCodes.has(p.code))
+                : state.payments;
+
+        return [...filtered].sort(
+            (a, b) => (orderMap.get(a.code) ?? Number.MAX_SAFE_INTEGER) - (orderMap.get(b.code) ?? Number.MAX_SAFE_INTEGER)
+        );
+    }, [state, availableMethods]);
 
     return (
         <div dir="rtl" className="min-h-screen bg-slate-900 text-white flex flex-col select-none">
@@ -68,25 +101,40 @@ export default function CustomerDisplay({ shopName }: CustomerDisplayProps) {
                         </table>
                     </div>
 
-                    <footer className="px-10 py-8 bg-slate-800 grid grid-cols-3 gap-6 text-center">
-                        <div>
-                            <div className="text-xl text-slate-400">المجموع</div>
-                            <div className="text-3xl" dir="ltr">
-                                {formatCurrency(state.subTotal)}
+                    <footer className="px-10 py-8 bg-slate-800 space-y-4">
+                        <div className="grid grid-cols-3 gap-6 text-center">
+                            <div>
+                                <div className="text-xl text-slate-400">المجموع</div>
+                                <div className="text-3xl" dir="ltr">
+                                    {formatCurrency(state.subTotal)}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-xl text-slate-400">الخصم</div>
+                                <div className="text-3xl" dir="ltr">
+                                    {formatCurrency(state.discount)}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-xl text-slate-400">الإجمالي</div>
+                                <div className="text-6xl font-bold text-emerald-400" dir="ltr">
+                                    {formatCurrency(state.total)}
+                                </div>
                             </div>
                         </div>
-                        <div>
-                            <div className="text-xl text-slate-400">الخصم</div>
-                            <div className="text-3xl" dir="ltr">
-                                {formatCurrency(state.discount)}
+                        {availableMethods.length > 0 && (
+                            <div className="pt-3 border-t border-slate-700 flex items-center justify-center gap-3 flex-wrap text-lg text-slate-300">
+                                <span className="text-slate-400">طرق الدفع المتاحة:</span>
+                                {availableMethods.map((method) => (
+                                    <span
+                                        key={method.code}
+                                        className="px-3 py-1 rounded-full bg-slate-700/80 text-white"
+                                    >
+                                        {method.label}
+                                    </span>
+                                ))}
                             </div>
-                        </div>
-                        <div>
-                            <div className="text-xl text-slate-400">الإجمالي</div>
-                            <div className="text-6xl font-bold text-emerald-400" dir="ltr">
-                                {formatCurrency(state.total)}
-                            </div>
-                        </div>
+                        )}
                     </footer>
                 </main>
             ) : state.status === "paid" ? (
@@ -108,6 +156,19 @@ export default function CustomerDisplay({ shopName }: CustomerDisplayProps) {
                             </div>
                         </div>
                     </div>
+                    {orderedPaidMethods.length > 0 && (
+                        <div className="flex items-center justify-center gap-4 flex-wrap text-xl text-slate-200">
+                            {orderedPaidMethods.map((payment) => (
+                                <span
+                                    key={payment.code}
+                                    className="px-4 py-1.5 rounded-lg bg-slate-800 border border-slate-700"
+                                >
+                                    {payment.label}:{" "}
+                                    <span dir="ltr">{formatCurrency(payment.amount)}</span>
+                                </span>
+                            ))}
+                        </div>
+                    )}
                     <div className="text-xl text-slate-500">فاتورة رقم {state.orderNumber}</div>
                 </main>
             ) : (

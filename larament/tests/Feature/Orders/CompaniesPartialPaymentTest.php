@@ -1,15 +1,16 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Exceptions\OrderException;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\OrderTypeRow;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\User;
+use App\Orders\OrderTypeCatalog;
 use App\Orders\Tenders;
 use App\Repositories\OrderRepository;
 use App\Services\Orders\OrderService;
@@ -125,7 +126,7 @@ describe('companies partial payment', function () {
 
         expect($collection)->not->toBeNull()
             ->and($collection->shift_id)->toBe($shift2->id)
-            ->and($collection->method)->toBe(PaymentMethod::CASH);
+            ->and($collection->method)->toBe('cash');
     });
 
     it('caps one cash tender over the remaining amount and rejects several tenders over it', function () {
@@ -214,11 +215,11 @@ describe('companies partial payment', function () {
         $this->orders->completeOrder($order->id, ['cash' => 60]);
         $this->shift->update(['closed' => true, 'end_at' => now()]);
 
-        \App\Models\OrderTypeRow::query()->where('code', 'companies')->update([
+        OrderTypeRow::query()->where('code', 'companies')->update([
             'allow_partial_payment' => false,
             'allow_pay_later' => false,
         ]);
-        app()->forgetInstance(\App\Orders\OrderTypeCatalog::class);
+        app()->forgetInstance(OrderTypeCatalog::class);
 
         expect(fn () => $this->orders->cancelOrder($order->id))
             ->toThrow(OrderException::class, 'لا يمكن إلغاء الطلب لأن إحدى دفعاته تخص شيفتًا مغلقًا');

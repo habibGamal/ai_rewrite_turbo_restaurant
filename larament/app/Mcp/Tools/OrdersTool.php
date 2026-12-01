@@ -228,7 +228,7 @@ class OrdersTool extends BusinessTool
                 'item_discount' => (float) $item->item_discount > 0 ? round((float) $item->item_discount, 2) : null,
                 'notes' => $item->notes ?: null,
             ], fn ($v) => $v !== null))->all(),
-            'payments' => Payment::query()->where('order_id', $order->id)->get()->map(fn (Payment $p) => ['method' => $p->method->value, 'amount' => round((float) $p->amount, 2), 'shift_id' => $p->shift_id])->all(),
+            'payments' => Payment::query()->where('order_id', $order->id)->get()->map(fn (Payment $p) => ['method' => (string) $p->method, 'amount' => round((float) $p->amount, 2), 'shift_id' => $p->shift_id])->all(),
             'paid' => round($paid, 2),
             'unpaid' => $order->status === OrderStatus::COMPLETED ? round(max(0, (float) $order->total - $paid), 2) : null,
             'order_notes' => $order->order_notes ?: null,

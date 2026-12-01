@@ -65,6 +65,7 @@ export const ReceivablesTab: React.FC<ReceivablesTabProps> = ({ orders }) => {
                     onCancel={() => setSelected(null)}
                     order={selected as unknown as Order}
                     orderItems={[]}
+                    orderTypeCode={selected.type}
                     mode="collect"
                     paidAmount={selected.paid}
                     remainingAmount={selected.remaining}

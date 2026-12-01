@@ -4,6 +4,7 @@ namespace App\Events\Orders;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Orders\PaymentMethodCatalog;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -33,7 +34,7 @@ class PaymentProcessedBroadcast implements ShouldBroadcast, ShouldDispatchAfterC
             'payment' => [
                 'id' => $this->payment->id,
                 'amount' => $this->payment->amount,
-                'method' => $this->payment->method->label(),
+                'method' => app(PaymentMethodCatalog::class)->labelFor((string) $this->payment->method),
                 'order_id' => $this->order->id,
                 'processed_at' => $this->payment->created_at->format('H:i:s'),
             ],

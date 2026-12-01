@@ -128,7 +128,7 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
     const [reason, setReason] = useState("");
     const [exchangeItems, dispatchExchange] = useReducer(orderItemsReducer, []);
     const [scan, setScan] = useState("");
-    const [payMethod, setPayMethod] = useState<keyof Tenders>("cash");
+    const [payMethod, setPayMethod] = useState<string>("cash");
     const [refundMethod, setRefundMethod] = useState<"cash" | "card">("cash");
     const [looking, setLooking] = useState(false);
     const [submitting, setSubmitting] = useState(false);

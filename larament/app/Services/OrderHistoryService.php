@@ -104,7 +104,7 @@ class OrderHistoryService
         // 3. Payments
         /** @var Payment $payment */
         foreach (Payment::where('order_id', $order->id)->oldest()->get() as $payment) {
-            $methodVal = $payment->method->value;
+            $methodVal = (string) $payment->method;
             $this->record(
                 orderId: $order->id,
                 action: 'payment_added',

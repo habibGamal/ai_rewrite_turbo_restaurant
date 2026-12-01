@@ -5,8 +5,9 @@ use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Repositories\PaymentRepository;
+use Tests\Unit\TestCase;
 
-uses(Tests\Unit\TestCase::class);
+uses(TestCase::class);
 
 describe('PaymentRepository', function () {
     beforeEach(function () {
@@ -27,22 +28,22 @@ describe('PaymentRepository', function () {
 
             expect($payment)->toBeInstanceOf(Payment::class)
                 ->and($payment->amount)->toBe('100.50')
-                ->and($payment->method)->toBe(PaymentMethod::CASH)
+                ->and($payment->method)->toBe('cash')
                 ->and($payment->order_id)->toBe($this->order->id)
                 ->and($payment->shift_id)->toBe(1);
         });
 
-        it('creates payment with different methods', function () {
+        it('creates payment with custom method codes', function () {
             $cardPaymentDTO = new PaymentDTO(
                 amount: 50.00,
-                method: PaymentMethod::CARD,
+                method: 'instapay',
                 orderId: $this->order->id,
                 shiftId: 1
             );
 
             $payment = $this->repository->create($cardPaymentDTO);
 
-            expect($payment->method)->toBe(PaymentMethod::CARD);
+            expect($payment->method)->toBe('instapay');
         });
     });
 
