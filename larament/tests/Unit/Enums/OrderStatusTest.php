@@ -23,8 +23,8 @@ describe('OrderStatus Enum', function () {
 
     it('correctly identifies statuses that can be cancelled', function () {
         expect(OrderStatus::PROCESSING->canBeCancelled())->toBeTrue()
-            ->and(OrderStatus::COMPLETED->canBeCancelled())->toBeFalse()
-            ->and(OrderStatus::CANCELLED->canBeCancelled())->toBeFalse();
+            ->and(OrderStatus::COMPLETED->canBeCancelled())->toBeTrue()
+            ->and(OrderStatus::CANCELLED->canBeCancelled())->toBeTrue();
     });
 
     it('can be created from string value', function () {

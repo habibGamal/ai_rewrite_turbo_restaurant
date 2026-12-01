@@ -15,17 +15,19 @@ use App\Models\Printer;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\PrintService;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
 describe('OrderController Feature Tests', function () {
     beforeEach(function () {
-        $this->user = User::factory()->create([
-        ]);
+        $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->adminUser = User::factory()->create([
-        ]);
+        $this->user = User::factory()->cashier()->create();
+
+        $this->adminUser = User::factory()->admin()->create();
 
         $this->shift = Shift::factory()->create([
             'user_id' => $this->user->id,
@@ -105,6 +107,7 @@ describe('OrderController Feature Tests', function () {
 
             Payment::factory()->create([
                 'order_id' => $partialPaidOrder->id,
+                'amount' => 40.00,
             ]);
 
             $response = $this->get(route('orders.index'));
@@ -143,6 +146,8 @@ describe('OrderController Feature Tests', function () {
         });
 
         it('starts a new shift successfully', function () {
+            openInventoryDay();
+
             $this->shift->update([
                 'end_cash' => 1000,
                 'end_at' => now(),
@@ -357,7 +362,7 @@ describe('OrderController Feature Tests', function () {
                 'print' => false,
             ]);
 
-            $response->assertRedirect(route('orders.index', ['type' => $order->type]))
+            $response->assertRedirect(route('orders.index', ['tab' => $order->type]))
                 ->assertSessionHas('success', 'تم إنهاء الطلب بنجاح');
 
             $order->refresh();
@@ -388,6 +393,7 @@ describe('OrderController Feature Tests', function () {
                 'quantity' => 4,
                 'price' => 25.00,
                 'cost' => 15.00,
+                'total' => 100.00,
             ]);
 
             // Use payment amounts that are within typical order total range
@@ -662,6 +668,15 @@ describe('OrderController Feature Tests', function () {
                 'sub_total' => 100.00,
             ]);
 
+            OrderItem::factory()->create([
+                'order_id' => $order->id,
+                'product_id' => $this->product->id,
+                'quantity' => 4,
+                'price' => 25.00,
+                'cost' => 15.00,
+                'total' => 100.00,
+            ]);
+
             $response = $this->post(route('orders.applyDiscount', $order), [
                 'discount' => 10,
                 'discount_type' => 'percent',
@@ -681,6 +696,15 @@ describe('OrderController Feature Tests', function () {
                 'shift_id' => $this->shift->id,
                 'user_id' => $this->user->id,
                 'sub_total' => 100.00,
+            ]);
+
+            OrderItem::factory()->create([
+                'order_id' => $order->id,
+                'product_id' => $this->product->id,
+                'quantity' => 4,
+                'price' => 25.00,
+                'cost' => 15.00,
+                'total' => 100.00,
             ]);
 
             $response = $this->post(route('orders.applyDiscount', $order), [
@@ -774,21 +798,36 @@ describe('OrderController Feature Tests', function () {
         });
 
         it('prints kitchen order successfully', function () {
+            $order = Order::factory()->create([
+                'shift_id' => $this->shift->id,
+                'user_id' => $this->user->id,
+            ]);
+
+            $this->mock(PrintService::class)
+                ->shouldReceive('printKitchenReceipt')
+                ->once()
+                ->with($order->id, Mockery::type('array'));
+
             $response = $this->post(route('print.kitchen'), [
-                'images' => [
+                'orderId' => $order->id,
+                'items' => [
                     [
-                        'printerId' => (string) $this->printer->id,
-                        'image' => 'base64_image_data',
+                        'product_id' => $this->product->id,
+                        'name' => $this->product->name,
+                        'quantity' => 1,
                     ],
                 ],
             ]);
 
-            // Test that the endpoint is accessible and redirects properly
-            // Network connection errors are expected in test environment
-            $response->assertRedirect();
+            $response->assertRedirect()
+                ->assertSessionHas('success', 'تم إرسال الطلب للمطبخ بنجاح');
         });
 
         it('opens cashier drawer successfully', function () {
+            $this->mock(PrintService::class)
+                ->shouldReceive('openCashierDrawer')
+                ->once();
+
             $response = $this->post(route('cashier.openDrawer'));
 
             $response->assertRedirect()
@@ -797,7 +836,8 @@ describe('OrderController Feature Tests', function () {
 
         it('validates kitchen printing data', function () {
             $response = $this->post(route('print.kitchen'), [
-                'images' => [
+                'orderId' => 999999,
+                'items' => [
                     [
                         // Missing required fields
                     ],
@@ -805,8 +845,9 @@ describe('OrderController Feature Tests', function () {
             ]);
 
             $response->assertSessionHasErrors([
-                'images.0.printerId',
-                'images.0.image',
+                'orderId',
+                'items.0.product_id',
+                'items.0.name',
             ]);
         });
     });

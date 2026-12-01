@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OptionalFeature;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Exceptions\OrderException;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Modules\ExternalSellers\Services\ExternalOrderService;
 use App\Orders\OrderTypeCatalog;
 use App\Repositories\OrderRepository;
+use App\Services\FeatureService;
 use App\Services\Orders\OrderService;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -272,6 +274,10 @@ describe('pay later receivables lifecycle (item 4)', function () {
 });
 
 describe('external orders refused on credit-allowing types (item 5)', function () {
+    beforeEach(function () {
+        app(FeatureService::class)->enable(OptionalFeature::OUTSOURCED_ORDERS);
+    });
+
     it('refuses to add an external order on an order type that allows credit', function () {
         $row = OrderTypeRow::query()->where('code', 'takeaway')->firstOrFail();
         $row->update([

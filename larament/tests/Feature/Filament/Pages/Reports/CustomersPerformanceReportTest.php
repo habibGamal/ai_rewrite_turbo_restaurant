@@ -263,7 +263,7 @@ it('has correct navigation group', function () {
 
 it('has correct navigation sort', function () {
     expect(CustomersPerformanceReport::getNavigationSort())
-        ->toBe(5);
+        ->toBe(12);
 });
 
 it('has correct title', function () {

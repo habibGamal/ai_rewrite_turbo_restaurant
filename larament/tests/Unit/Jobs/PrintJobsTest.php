@@ -28,7 +28,7 @@ class PrintJobsTest extends TestCase
 
         // Assert job was dispatched
         Queue::assertPushed(PrintOrderReceipt::class, function ($job) use ($order) {
-            return $job->order->id === $order->id;
+            return $this->getPrivateProperty($job, 'order')->id === $order->id;
         });
     }
 
@@ -54,9 +54,14 @@ class PrintJobsTest extends TestCase
 
         // Assert job was dispatched
         Queue::assertPushed(PrintKitchenOrder::class, function ($job) use ($order, $printer) {
-            return $job->order->id === $order->id &&
-                   $job->printerId === $printer->id;
+            return $this->getPrivateProperty($job, 'order')->id === $order->id &&
+                   $this->getPrivateProperty($job, 'printerId') === $printer->id;
         });
+    }
+
+    private function getPrivateProperty(object $object, string $property): mixed
+    {
+        return (new \ReflectionProperty($object, $property))->getValue($object);
     }
 
     public function test_jobs_are_dispatched_to_printing_queue()

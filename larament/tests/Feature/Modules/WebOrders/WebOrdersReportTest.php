@@ -2,14 +2,14 @@
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
-use App\Modules\WebOrders\Filament\Pages\Reports\WebOrdersReport;
-use App\Modules\WebOrders\Filament\Widgets\WebOrdersStats;
-use App\Modules\WebOrders\Filament\Widgets\WebOrdersTable;
 use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
+use App\Modules\WebOrders\Filament\Pages\Reports\WebOrdersReport;
+use App\Modules\WebOrders\Filament\Widgets\WebOrdersStats;
+use App\Modules\WebOrders\Filament\Widgets\WebOrdersTable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function Pest\Laravel\actingAs;
@@ -334,25 +334,32 @@ it('shows toggleable table columns', function () {
 
 // Table Search Tests
 it('can search orders by id', function () {
-    $customer = Customer::factory()->create();
+    $customer = Customer::factory()->create([
+        'name' => 'عميل تجريبي',
+        'phone' => '02000000000',
+    ]);
     $user = User::factory()->create();
 
     $order1 = Order::factory()->create([
+        'id' => 98765,
         'customer_id' => $customer->id,
         'user_id' => $user->id,
         'type' => 'web_delivery',
         'status' => OrderStatus::PENDING,
+        'order_number' => 'WEB-AAA',
     ]);
 
     $order2 = Order::factory()->create([
+        'id' => 98766,
         'customer_id' => $customer->id,
         'user_id' => $user->id,
         'type' => 'web_delivery',
         'status' => OrderStatus::PROCESSING,
+        'order_number' => 'WEB-BBB',
     ]);
 
     livewire(WebOrdersTable::class)
-        ->searchTable($order1->id)
+        ->searchTable((string) $order1->id)
         ->assertCanSeeTableRecords([$order1])
         ->assertCanNotSeeTableRecords([$order2]);
 });

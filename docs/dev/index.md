@@ -27,7 +27,7 @@ The online ordering website is a separate repository, `habibGamal/turbo_tenant`,
 | Permissions | spatie/laravel-permission, plus module and feature gating |
 | Printing | ESC/POS (`mike42/escpos-php`), receipt images via Browsershot or wkhtmltoimage, Arabic shaping via `ar-php`; barcode labels and hosted receipts through the Turbo Label Windows app ([Printing](/dev/printing)) |
 | AI | Remote read-only MCP server (`laravel/mcp`) with Passport OAuth ([AI assistant](/dev/ai-mcp)) |
-| Tests | Pest 4 (SQLite in memory), PHPStan level 5, Pint, Cypress for E2E |
+| Tests | Pest 4 (SQLite in memory), PHPStan level 5, Pint, [e2e](/dev/ops/e2e-stack) Docker stack for cross-system E2E |
 
 ## Defaults
 

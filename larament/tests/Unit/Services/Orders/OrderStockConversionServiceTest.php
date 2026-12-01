@@ -3,29 +3,30 @@
 use App\Enums\MovementReason;
 use App\Enums\ProductType;
 use App\Models\Category;
+use App\Models\InventoryItemMovement;
 use App\Models\Order;
-use App\Models\Printer;
 use App\Models\Product;
 use App\Models\ProductComponent;
+use App\Models\Warehouse;
 use App\Services\Orders\OrderStockConversionService;
 use App\Services\StockService;
 use Illuminate\Support\Facades\Log;
+use Tests\Unit\TestCase;
 
-uses(Tests\Unit\TestCase::class);
+uses(TestCase::class);
 
 describe('OrderStockConversionService', function () {
     beforeEach(function () {
         // Mock StockService
-        $this->stockService = \Mockery::mock(StockService::class);
+        $this->stockService = Mockery::mock(StockService::class);
         $this->orderStockConversionService = new OrderStockConversionService($this->stockService);
 
-        // Create test categories and printer
+        // Create test category
         $this->category = Category::factory()->create();
-        $this->printer = Printer::factory()->create();
     });
 
     afterEach(function () {
-        \Mockery::close();
+        Mockery::close();
     });
 
     describe('convertOrderItemsToStockItems', function () {
@@ -34,7 +35,6 @@ describe('OrderStockConversionService', function () {
             $consumableProduct = Product::factory()->create([
                 'type' => ProductType::Consumable,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create order with consumable item
@@ -54,19 +54,19 @@ describe('OrderStockConversionService', function () {
             expect($result)->toHaveCount(1);
             expect($result[0])->toBe([
                 'product_id' => $consumableProduct->id,
-                'quantity' => 3,
+                'quantity' => 3.0,
+                'warehouse_id' => Warehouse::default()->id,
             ]);
         });
 
         it('logs warning for raw material products in orders', function () {
             Log::shouldReceive('warning')->once()
-                ->with('Raw material found in order items', \Mockery::type('array'));
+                ->with('Raw material found in order items', Mockery::type('array'));
 
             // Create raw material product
             $rawProduct = Product::factory()->create([
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create order with raw material item
@@ -93,14 +93,12 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::RawMaterial,
                 'name' => 'Flour',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $sugar = Product::factory()->create([
                 'type' => ProductType::RawMaterial,
                 'name' => 'Sugar',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create consumable component
@@ -108,7 +106,6 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::Consumable,
                 'name' => 'Eggs',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create manufactured product (cake)
@@ -116,7 +113,6 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::Manufactured,
                 'name' => 'Cake',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create product components (recipe)
@@ -171,14 +167,12 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::RawMaterial,
                 'name' => 'Flour',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $milk = Product::factory()->create([
                 'type' => ProductType::RawMaterial,
                 'name' => 'Milk',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create intermediate manufactured product (dough)
@@ -186,7 +180,6 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::Manufactured,
                 'name' => 'Dough',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Dough recipe: 3 flour + 1 milk
@@ -207,7 +200,6 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::Manufactured,
                 'name' => 'Bread',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Bread recipe: 2 dough (which will be broken down further)
@@ -248,14 +240,12 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::RawMaterial,
                 'name' => 'Flour',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $sugar = Product::factory()->create([
                 'type' => ProductType::RawMaterial,
                 'name' => 'Sugar',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create two different manufactured products using same components
@@ -263,14 +253,12 @@ describe('OrderStockConversionService', function () {
                 'type' => ProductType::Manufactured,
                 'name' => 'Cake',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $cookies = Product::factory()->create([
                 'type' => ProductType::Manufactured,
                 'name' => 'Cookies',
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Cake recipe: 3 flour + 2 sugar
@@ -341,7 +329,6 @@ describe('OrderStockConversionService', function () {
             $consumableProduct = Product::factory()->create([
                 'type' => ProductType::Consumable,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();
@@ -356,27 +343,27 @@ describe('OrderStockConversionService', function () {
             $order->load('items.product');
 
             $expectedStockItems = [
-                ['product_id' => $consumableProduct->id, 'quantity' => 2],
+                [
+                    'product_id' => $consumableProduct->id,
+                    'quantity' => 2.0,
+                    'warehouse_id' => Warehouse::default()->id,
+                ],
             ];
 
             $this->stockService->shouldReceive('removeStock')
                 ->once()
                 ->with($expectedStockItems, MovementReason::ORDER, $order)
-                ->andReturn(collect([new \App\Models\InventoryItemMovement]));
+                ->andReturn(collect([new InventoryItemMovement]));
 
             $result = $this->orderStockConversionService->removeStockForCompletedOrder($order);
 
             expect($result)->toBeTrue();
         });
 
-        it('returns false and logs error when stock removal fails', function () {
-            Log::shouldReceive('error')->once()
-                ->with('Failed to remove stock for completed order', \Mockery::type('array'));
-
+        it('propagates exception when stock removal fails', function () {
             $consumableProduct = Product::factory()->create([
                 'type' => ProductType::Consumable,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();
@@ -392,11 +379,10 @@ describe('OrderStockConversionService', function () {
 
             $this->stockService->shouldReceive('removeStock')
                 ->once()
-                ->andThrow(new \Exception('Stock removal failed'));
+                ->andThrow(new Exception('Stock removal failed'));
 
-            $result = $this->orderStockConversionService->removeStockForCompletedOrder($order);
-
-            expect($result)->toBeFalse();
+            expect(fn () => $this->orderStockConversionService->removeStockForCompletedOrder($order))
+                ->toThrow(Exception::class, 'Stock removal failed');
         });
 
         it('returns true when order has no stock items to remove', function () {
@@ -404,7 +390,6 @@ describe('OrderStockConversionService', function () {
             $rawProduct = Product::factory()->create([
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();
@@ -432,7 +417,6 @@ describe('OrderStockConversionService', function () {
             $consumableProduct = Product::factory()->create([
                 'type' => ProductType::Consumable,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();
@@ -447,27 +431,27 @@ describe('OrderStockConversionService', function () {
             $order->load('items.product');
 
             $expectedStockItems = [
-                ['product_id' => $consumableProduct->id, 'quantity' => 3],
+                [
+                    'product_id' => $consumableProduct->id,
+                    'quantity' => 3.0,
+                    'warehouse_id' => Warehouse::default()->id,
+                ],
             ];
 
             $this->stockService->shouldReceive('addStock')
                 ->once()
                 ->with($expectedStockItems, MovementReason::ORDER_RETURN, $order)
-                ->andReturn(collect([new \App\Models\InventoryItemMovement]));
+                ->andReturn(collect([new InventoryItemMovement]));
 
             $result = $this->orderStockConversionService->addStockForCancelledOrder($order);
 
             expect($result)->toBeTrue();
         });
 
-        it('returns false and logs error when stock addition fails', function () {
-            Log::shouldReceive('error')->once()
-                ->with('Failed to add stock back for cancelled order', \Mockery::type('array'));
-
+        it('propagates exception when stock addition fails', function () {
             $consumableProduct = Product::factory()->create([
                 'type' => ProductType::Consumable,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();
@@ -483,11 +467,10 @@ describe('OrderStockConversionService', function () {
 
             $this->stockService->shouldReceive('addStock')
                 ->once()
-                ->andThrow(new \Exception('Stock addition failed'));
+                ->andThrow(new Exception('Stock addition failed'));
 
-            $result = $this->orderStockConversionService->addStockForCancelledOrder($order);
-
-            expect($result)->toBeFalse();
+            expect(fn () => $this->orderStockConversionService->addStockForCancelledOrder($order))
+                ->toThrow(Exception::class, 'Stock addition failed');
         });
     });
 });

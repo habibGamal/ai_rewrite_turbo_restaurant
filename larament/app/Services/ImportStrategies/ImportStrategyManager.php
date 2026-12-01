@@ -26,6 +26,7 @@ class ImportStrategyManager
     {
         $this->register(new ConsumableWarehouseImportStrategy);
         $this->register(new ComprehensiveKitchenImportStrategy);
+        $this->register(new OutsourceProductImportStrategy);
     }
 
     /**

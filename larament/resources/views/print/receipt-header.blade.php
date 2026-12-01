@@ -124,7 +124,7 @@
             <h1>-- TURBO --</h1>
         @endif
 
-        <p class="order-number">Order #{{ $order->order_number }}</p>
+        <p class="order-number">{{ \App\Orders\ReceiptView::orderHeading($order) }}</p>
 
         <p>الكاشير : {{ $order->user?->email }}</p>
         <p>تاريخ الطلب : {{ $orderDate }}</p>

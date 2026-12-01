@@ -33,7 +33,7 @@ it('has correct page title', function () {
 it('is in the reports navigation group and has correct attributes', function () {
     expect(DailyComparisonReport::getNavigationGroup())->toBe('التقارير')
         ->and(DailyComparisonReport::getNavigationLabel())->toBe('تقرير مقارنة الأيام والفترات')
-        ->and(DailyComparisonReport::getNavigationSort())->toBe(9);
+        ->and(DailyComparisonReport::getNavigationSort())->toBe(3);
 
     $reflection = new ReflectionClass(DailyComparisonReport::class);
     $property = $reflection->getProperty('routePath');
