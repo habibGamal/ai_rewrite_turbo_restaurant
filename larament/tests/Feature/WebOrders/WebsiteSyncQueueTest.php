@@ -243,3 +243,9 @@ it('re-tests a paused queue every 15 minutes and resumes by itself when the webs
     expect(syncQueue()->isPaused())->toBeFalse()
         ->and(WebsiteSyncItem::sole()->state)->toBe(WebsiteSyncItem::STATE_FAILED); // the fake answers 404 JSON for the order itself
 });
+
+it('counts the website validation answer for the made-up probe order (JSON 422) as connected', function () {
+    Http::fake(['*' => Http::response(['message' => 'رقم الطلب غير موجود', 'errors' => ['orderNumber' => ['رقم الطلب غير موجود']]], 422)]);
+
+    expect(app(WebsiteLink::class)->verify('https://site.test', 'site-integration-token-123456'))->toBeNull();
+});
