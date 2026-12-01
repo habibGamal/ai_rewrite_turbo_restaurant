@@ -280,7 +280,7 @@ it('does not show performance widgets for cancelled orders', function () {
 it('has expected page metadata', function () {
     expect(ProductsSalesPerformanceReport::getNavigationLabel())->toBe('تقرير أداء المنتجات')
         ->and(ProductsSalesPerformanceReport::getNavigationGroup())->toBe('التقارير')
-        ->and(ProductsSalesPerformanceReport::getNavigationSort())->toBe(4)
+        ->and(ProductsSalesPerformanceReport::getNavigationSort())->toBe(8)
         ->and(ProductsSalesPerformanceReport::getNavigationIcon())->toBe('heroicon-o-chart-bar');
 
     $page = livewire(ProductsSalesPerformanceReport::class);

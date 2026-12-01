@@ -9,7 +9,7 @@
 | One file | `./vendor/bin/pest tests/Feature/SomeTest.php` |
 | Static analysis | `./vendor/bin/phpstan analyse` (level 5, `app/` only) |
 | Code style | `./vendor/bin/pint` |
-| E2E | `npm run cypress:run` (needs the app on `localhost:8000`) |
+| E2E | `bash e2e/stack.sh test` (from repo root; see [E2E stack](/dev/ops/e2e-stack)) |
 
 Tests use in-memory SQLite (`phpunit.xml`). The base branch has about 80–86 known failing tests; judge a change by **no new failures**.
 
@@ -28,13 +28,11 @@ Tests use in-memory SQLite (`phpunit.xml`). The base branch has about 80–86 kn
 - Domain side effects go in listeners on `App\Core\Events`, not in services.
 - Filament 5: see `.claude/skills/filamentphp-planning/` and `.claude/skills/filamentphp-testing/` for patterns.
 
-## E2E (Cypress)
+## E2E
 
-Cypress tests live in `larament/cypress/` (`cypress.config.ts`) and run against existing database data rather than resetting or mocking orders:
+Cross-system end-to-end tests live in `e2e/` and run the POS (`larament`) and website (`turbo_tenant`) together in Docker; see [End-to-end test stack](/dev/ops/e2e-stack) for full setup, fixtures, and control hooks.
 
-- **Commands (in `larament/`):**
-  - `npm run cypress:open` or `npm run test:e2e:open` — interactive test runner.
-  - `npm run cypress:run` or `npm run test:e2e` — headless run (expects the app at `http://localhost:8000` and a seeded user such as `admin@example.com`).
-  - `npx cypress run --spec "cypress/e2e/orders-index.cy.ts"` — single spec.
-- **Specs (`cypress/e2e/`):** `setup-verification.cy.ts`, `orders-index.cy.ts`, `manage-order.cy.ts`, `manage-web-order.cy.ts`, `orders-integration.cy.ts`.
-- **Support helpers (`cypress/support/`):** `commands.ts` (`cy.login()`, `cy.navigateToOrders()`, `cy.waitForPageLoad()`) and `order-utils.ts` (`OrderHelpers`). Component testing is configured in `cypress.config.ts` with `@cypress/react18` and Vite.
+- **Start, seed, and run (from repo root):**
+  - `e2e/stack.sh up --reuse-host` (or `e2e/stack.sh install && e2e/stack.sh up`)
+  - `e2e/stack.sh seed`
+  - `e2e/stack.sh test` (or `E2E_AGENT=none e2e/stack.sh test tests/stack.e2e.ts` for exact checks without an agent model)

@@ -1,13 +1,39 @@
 # Coding Standards
 
-Conventions observed in `AGENTS.md` and the `larament/` codebase:
+Authoritative implementation and review standards for `larament/` (used by developers and the `code-review` skill). See `AGENTS.md` for CLI commands and environment setup.
 
-- **Quality gate:** run `composer review` inside `larament/` before pushing (`./vendor/bin/pint` -> `./vendor/bin/pest --parallel` -> `./vendor/bin/phpstan analyse`).
-- **Formatting:** Laravel Pint (`./vendor/bin/pint`).
-- **Testing:** Pest PHP v4 (`./vendor/bin/pest --parallel`) with SQLite in-memory (`phpunit.xml`).
-- **Static analysis:** PHPStan / Larastan level 5 (`./vendor/bin/phpstan analyse`), covering `app/`.
-- **Filament v5 layout:** resources live under `app/Filament/Resources/` (with module resources under `app/Modules/<Module>/Filament/Resources/`); pages, widgets, and actions live in sibling directories.
+## Architecture & Modular Boundaries
+
 - **Layering:** keep business logic in `app/Services/`, persistence helpers in `app/Repositories/`, typed payloads in `app/DTOs/`, and domain states/keys in `app/Enums/`.
-- **Localization & UI:** Arabic UI (`APP_LOCALE=ar`) via `lang/ar.json`, `lang/profiles/retail/ar.json`, and `App\Modules\Wording::text()` (do not wrap Arabic strings in `__()`).
-- **Locale defaults:** currency is `EGP` and timezone is `Africa/Cairo`.
-- **Dev server rule:** never run `php artisan serve`; the owner manages dev servers.
+- **Event-driven side effects:** put domain side effects in listeners on `App\Core\Events`, not inline inside services.
+- **Modules (`app/Modules/`):** each module uses a `ModuleServiceProvider` (`bootModule()` for gated wiring, `bootAlways()` for existing-data wiring); listeners must check `ModuleServiceProvider::enabledNow($module)` at handle time.
+- **Module screens & routes:** register new module/feature Filament screens in `ModuleScreens::map()` / `featureMap()`, apply the `BelongsToModule` trait on resources, and guard module routes with `module:<name>` middleware.
+- **Order behaviours:** register order-type handlers via `App\Orders\OrderBehaviorRegistry` (with `module:` gating when module-owned).
+
+## Money, Shifts & Reports
+
+- **Shift auditing:** money changes that touch shifts must write audit rows using `AuditLogger`.
+- **Net sales:** reports must compute net sales (order totals minus refunds) and account for returns.
+
+## FilamentPHP v5
+
+- Core admin resources live in `app/Filament/Resources/` (pages, widgets, and actions in sibling directories); module resources live in `app/Modules/<Module>/Filament/Resources/`.
+- `larament/` runs Filament `~5.0`. When consulting `.claude/skills/filamentphp-planning/` or `.claude/skills/filamentphp-testing/` (written for 4.x), verify v5 signatures against `larament/vendor/filament/`.
+
+## Localization & Retail Wording
+
+- **Arabic UI:** write Arabic UI strings directly or via `App\Modules\Wording::text()`. Never wrap Arabic strings in `__()` (`lang/ar.json` maps Arabic keys to English).
+- **Retail-safe wording:** use `Wording::text()` for terms that vary by business type (such as restaurant words «طاولة», «مطبخ», «مطعم»). Retail overrides live in `lang/profiles/retail/ar.json`, and `ShopAdminWordingTest` / `PosRestaurantWordsTest` fail CI on leaked restaurant words.
+
+## Frontend (React / Inertia / TypeScript)
+
+- Pages live in `resources/js/Pages/`, shared components in `resources/js/Components/`, using `@/*` path aliases, TypeScript (`strict: true`), Ant Design (`antd` v5), Tailwind v4, and Ziggy route names.
+- Gate UI elements via the Inertia shared `features` prop rather than hardcoding business types.
+
+## Testing & Quality Gate
+
+- **Pest PHP v4 (`tests/Feature/`, `tests/Unit/`):** uses SQLite in-memory (`phpunit.xml`). Judge runs by **no new failures** (the base branch has ~80–86 known failing tests).
+- **Static analysis:** PHPStan / Larastan level 5 covering `app/`.
+- **Formatting:** Laravel Pint (`./vendor/bin/pint`).
+- **Pre-push gate:** run `composer review` inside `larament/` (`pint` → `pest` → `phpstan`).
+- **Dev server rule:** never run `php artisan serve` (including `composer dev`).

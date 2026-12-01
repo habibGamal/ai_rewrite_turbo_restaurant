@@ -3,9 +3,24 @@
 namespace App\Orders;
 
 use App\Models\Order;
+use App\Modules\BusinessType;
+use App\Services\FeatureService;
 
 final class ReceiptView
 {
+    /**
+     * Format the receipt header number: restaurants keep "Order #x", while
+     * every other business type prints "فاتورة #x".
+     */
+    public static function orderHeading(Order $order): string
+    {
+        $prefix = app(FeatureService::class)->businessType() === BusinessType::RESTAURANT
+            ? 'Order #'
+            : 'فاتورة #';
+
+        return $prefix.$order->order_number;
+    }
+
     public static function forOrder(Order $order): array
     {
         $order->loadMissing('items.product');

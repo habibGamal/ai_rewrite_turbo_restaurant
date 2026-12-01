@@ -377,7 +377,7 @@ it('has correct navigation label', function () {
 
 it('has correct navigation sort order', function () {
     expect(PeakHoursPerformanceReport::getNavigationSort())
-        ->toBe(7);
+        ->toBe(11);
 });
 
 it('has correct route path', function () {

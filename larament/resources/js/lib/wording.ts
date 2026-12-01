@@ -1,4 +1,5 @@
-import { useModule } from '@/hooks/useModule';
+import { useBusinessType, useModule } from '@/hooks/useModule';
+import { BusinessType } from '@/types';
 
 /**
  * Business-aware POS words. Generic components read their restaurant words
@@ -86,4 +87,12 @@ export function termsFor(restaurant: boolean): PosTerms {
 
 export function useTerms(): PosTerms {
     return termsFor(useModule('restaurant'));
+}
+
+export function receiptOrderTitle(businessType: BusinessType, orderNumber: string | number): string {
+    return `${businessType === 'restaurant' ? 'Order' : 'فاتورة'} #${orderNumber}`;
+}
+
+export function useReceiptOrderTitle(orderNumber: string | number): string {
+    return receiptOrderTitle(useBusinessType(), orderNumber);
 }

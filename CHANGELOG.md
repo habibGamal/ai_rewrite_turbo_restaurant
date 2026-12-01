@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Removed the unused Cypress E2E/component test setup (`larament/cypress/`, `larament/cypress.config.ts`, `larament/.github/workflows/cypress.yml`, and Cypress npm scripts/packages) in favor of the `e2e/` stack.
+
 - Added `pos:import-history` Artisan command and `App\Services\HistoryImport` pipeline to validate, dry-run, import, roll back, and platform-push historical POS orders from Excel workbooks without firing model observers or altering stock. See `docs/dev/ops/history-import.md`.
 
 - Added `e2e/`: a Docker stack (POS, website, MariaDB, Mailpit, optional Cloudflare tunnel and runner) with a `--reuse-host` low-download mode, seed scripts that link the POS and the website, Paymob test-mode wiring, and e2e tests whose agent steps run on agy over ACP. See `docs/dev/ops/e2e-stack.md`.

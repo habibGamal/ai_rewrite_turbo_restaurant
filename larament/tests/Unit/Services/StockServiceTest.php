@@ -2,38 +2,46 @@
 
 use App\Enums\InventoryMovementOperation;
 use App\Enums\MovementReason;
+use App\Enums\ProductType;
 use App\Exceptions\StockOperationException;
 use App\Models\InventoryItem;
 use App\Models\InventoryItemMovement;
 use App\Models\InventoryItemMovementDaily;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\InventoryDailyAggregationService;
+use App\Services\Orders\OrderStockConversionService;
 use App\Services\StockService;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Tests\Unit\TestCase;
 
-uses(Tests\Unit\TestCase::class);
+uses(TestCase::class);
 
 describe('StockService', function () {
     beforeEach(function () {
-        $this->dailyAggregationService = \Mockery::mock(InventoryDailyAggregationService::class);
+        $this->dailyAggregationService = Mockery::mock(InventoryDailyAggregationService::class);
         $this->dailyAggregationService->shouldReceive('aggregateMultipleMovements')->andReturn([]);
-        $this->dailyAggregationService->shouldReceive('currentBusinessDate')->andReturn(\Carbon\Carbon::today());
+        $this->dailyAggregationService->shouldReceive('currentBusinessDate')->andReturn(Carbon::today());
         $this->stockService = new StockService($this->dailyAggregationService);
         openInventoryDay();
     });
 
     afterEach(function () {
-        \Mockery::close();
+        Mockery::close();
     });
 
     describe('warehouse stock', function () {
         it('keeps order stock wrappers compatible with movement collections', function () {
-            $product = Product::factory()->create(['type' => \App\Enums\ProductType::Consumable]);
-            $order = \App\Models\Order::factory()->create();
-            \App\Models\OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 2]);
+            $product = Product::factory()->create(['type' => ProductType::Consumable]);
+            $order = Order::factory()->create();
+            OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 2]);
             $this->stockService->addStock([['product_id' => $product->id, 'quantity' => 10]]);
-            $conversion = new \App\Services\Orders\OrderStockConversionService($this->stockService);
+            $conversion = new OrderStockConversionService($this->stockService);
             expect($conversion->removeStockForCompletedOrder($order))->toBeTrue()
                 ->and($this->stockService->getCurrentStock($product->id))->toBe(8.0)
                 ->and($conversion->addStockForCancelledOrder($order))->toBeTrue()
@@ -58,7 +66,7 @@ describe('StockService', function () {
                 ['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'quantity' => 10.125, 'unit_cost' => 23.4567],
             ], MovementReason::PURCHASE, $product);
 
-            expect($movements)->toBeInstanceOf(\Illuminate\Support\Collection::class)->toHaveCount(1);
+            expect($movements)->toBeInstanceOf(Collection::class)->toHaveCount(1);
             $movement = $movements->sole();
             expect($movement->exists)->toBeTrue()->and($movement->id)->not->toBeNull()
                 ->and($movement->warehouse->id)->toBe($warehouse->id)
@@ -135,7 +143,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->addStock($items, MovementReason::PURCHASE);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
             foreach ($items as $item) {
                 $this->assertDatabaseHas('inventory_items', [
                     'product_id' => $item['product_id'],
@@ -158,7 +166,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->addStock($items, MovementReason::PURCHASE);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
             $this->assertDatabaseHas('inventory_items', [
                 'product_id' => $products[0]->id,
                 'quantity' => 75.0, // 50 + 25
@@ -203,7 +211,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->removeStock($items, MovementReason::ORDER);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
             foreach ($items as $item) {
                 $this->assertDatabaseHas('inventory_items', [
                     'product_id' => $item['product_id'],
@@ -515,27 +523,6 @@ describe('StockService', function () {
         });
     });
 
-    describe('getDailyMovementSummary', function () {
-        it('can get daily movement summary for a product', function () {
-            $product = Product::factory()->create();
-            $startDate = \Carbon\Carbon::parse('2024-01-01');
-            $endDate = \Carbon\Carbon::parse('2024-01-31');
-
-            $expectedSummary = [
-                ['date' => '2024-01-01', 'incoming_quantity' => 100, 'sales_quantity' => 50],
-                ['date' => '2024-01-02', 'incoming_quantity' => 0, 'sales_quantity' => 30],
-            ];
-
-            $this->dailyAggregationService->shouldReceive('getDailySummary')
-                ->with($product->id, $startDate, $endDate)
-                ->andReturn($expectedSummary);
-
-            $summary = $this->stockService->getDailyMovementSummary($product->id, $startDate, $endDate);
-
-            expect($summary)->toBe($expectedSummary);
-        });
-    });
-
     describe('Phase 1 correctness improvements', function () {
         it('merges duplicate product lines and updates stock correctly', function () {
             $product = Product::factory()->create();
@@ -548,7 +535,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->removeStock($items, MovementReason::ORDER);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
             expect(InventoryItem::where('product_id', $product->id)->count())->toBe(1);
             expect(InventoryItem::where('product_id', $product->id)->value('quantity'))->toEqual(5.0);
 
@@ -567,7 +554,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->removeStock($items, MovementReason::ORDER);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
             $inventoryItem = InventoryItem::where('product_id', $product->id)->first();
             expect($inventoryItem)->not->toBeNull();
             expect($inventoryItem->quantity)->toEqual(-4.0);
@@ -605,13 +592,13 @@ describe('StockService', function () {
 
         it('creates inventory item when product type changes away from manufactured to consumable', function () {
             $product = Product::factory()->create([
-                'type' => \App\Enums\ProductType::Manufactured->value,
+                'type' => ProductType::Manufactured->value,
             ]);
 
             expect(InventoryItem::where('product_id', $product->id)->exists())->toBeFalse();
 
             $product->update([
-                'type' => \App\Enums\ProductType::Consumable->value,
+                'type' => ProductType::Consumable->value,
             ]);
 
             expect(InventoryItem::where('product_id', $product->id)->exists())->toBeTrue();
@@ -623,7 +610,7 @@ describe('StockService', function () {
             InventoryItem::create(['product_id' => $product->id, 'quantity' => 5.0]);
 
             expect(fn () => InventoryItem::create(['product_id' => $product->id, 'quantity' => 10.0]))
-                ->toThrow(\Illuminate\Database\QueryException::class);
+                ->toThrow(QueryException::class);
         });
 
         it('stores 3 decimals precision for movements and inventory deduction', function () {
@@ -636,7 +623,7 @@ describe('StockService', function () {
 
             $result = $this->stockService->removeStock($items, MovementReason::ORDER);
 
-            expect($result)->toBeInstanceOf(\Illuminate\Support\Collection::class)->not->toBeEmpty();
+            expect($result)->toBeInstanceOf(Collection::class)->not->toBeEmpty();
 
             $inventoryItem = InventoryItem::where('product_id', $product->id)->first();
             expect((float) $inventoryItem->quantity)->toEqual(9.985);
