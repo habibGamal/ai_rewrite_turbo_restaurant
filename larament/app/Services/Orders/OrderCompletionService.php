@@ -19,7 +19,11 @@ class OrderCompletionService
         private readonly OrderExtensions $extensions,
     ) {}
 
-    public function complete(Order $order, array $paymentsData, bool $shouldPrint = false): Order
+    /**
+     * @param  array<string, mixed>  $paymentsData
+     * @param  list<string>  $ignoreOrderTypeMethods
+     */
+    public function complete(Order $order, array $paymentsData, bool $shouldPrint = false, array $ignoreOrderTypeMethods = []): Order
     {
         $order->load('items');
 
@@ -42,7 +46,7 @@ class OrderCompletionService
             }
         }
 
-        $order = $this->orderPaymentService->pay($order, $tenders, $order->shift_id);
+        $order = $this->orderPaymentService->pay($order, $tenders, $order->shift_id, $ignoreOrderTypeMethods);
         foreach ($afterPayment as $callback) {
             $callback($order);
         }

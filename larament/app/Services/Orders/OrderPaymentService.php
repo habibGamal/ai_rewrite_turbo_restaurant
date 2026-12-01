@@ -19,7 +19,10 @@ class OrderPaymentService
         private readonly PaymentMethodCatalog $paymentMethods,
     ) {}
 
-    public function pay(Order $order, Tenders $tenders, int $shiftId): Order
+    /**
+     * @param  list<string>  $ignoreOrderTypeMethods
+     */
+    public function pay(Order $order, Tenders $tenders, int $shiftId, array $ignoreOrderTypeMethods = []): Order
     {
         if ($tenders->isEmpty()) {
             $this->updateOrderPaymentStatus($order);
@@ -27,7 +30,7 @@ class OrderPaymentService
             return $order->refresh();
         }
 
-        $this->assertTendersAllowedForOrder($order, $tenders);
+        $this->assertTendersAllowedForOrder($order, $tenders, $ignoreOrderTypeMethods);
 
         $totalPaid = $this->paymentRepository->getTotalPaidForOrder($order->id);
         $remaining = $order->total - $totalPaid;
@@ -63,12 +66,16 @@ class OrderPaymentService
         return $order->refresh();
     }
 
-    private function assertTendersAllowedForOrder(Order $order, Tenders $tenders): void
+    /**
+     * @param  list<string>  $ignoreOrderTypeMethods
+     */
+    private function assertTendersAllowedForOrder(Order $order, Tenders $tenders, array $ignoreOrderTypeMethods = []): void
     {
         $orderTypeCode = (string) $order->type;
 
         foreach (array_keys($tenders->amounts()) as $code) {
-            $reason = $this->paymentMethods->rejectionReason($code, $orderTypeCode);
+            $effectiveOrderType = in_array($code, $ignoreOrderTypeMethods, true) ? null : $orderTypeCode;
+            $reason = $this->paymentMethods->rejectionReason($code, $effectiveOrderType);
 
             if ($reason !== null) {
                 throw new OrderException($reason);

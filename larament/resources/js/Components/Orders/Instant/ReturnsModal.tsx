@@ -1,4 +1,5 @@
-import React, { useMemo, useReducer, useRef, useState } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { usePage } from "@inertiajs/react";
 import {
     Alert,
     Button,
@@ -19,9 +20,9 @@ import {
 import type { InputRef } from "antd";
 import { BarcodeOutlined, SearchOutlined } from "@ant-design/icons";
 import axios from "axios";
-import type { Product, User } from "@/types";
+import type { PageProps, PaymentMethodOption, Product, User } from "@/types";
 import { orderItemsReducer } from "@/utils/orderItemsReducer";
-import { formatCurrency } from "@/utils/orderCalculations";
+import { filterPaymentMethodsForOrderType, formatCurrency } from "@/utils/orderCalculations";
 import OrderItem from "@/Components/Orders/OrderItem";
 import {
     Tenders,
@@ -110,16 +111,41 @@ interface ReturnsModalProps {
     /** Big catalogues: fetches a scanned product the screen has not loaded yet. */
     resolveProduct?: (productId: number) => Promise<Product | null>;
     typeCode: string;
+    paymentMethods?: PaymentMethodOption[];
     user: User;
     /** order.return_without_restock: may mark a line as damaged (not back to stock). */
     canSkipRestock?: boolean;
     onDone: (result: ReturnResult) => void;
 }
 
+const FALLBACK_PAYMENT_METHODS: PaymentMethodOption[] = [
+    { code: "cash", label: "كاش", sort_order: 1, is_cash: true, order_type_codes: [] },
+    { code: "card", label: "فيزا", sort_order: 2, is_cash: false, order_type_codes: [] },
+];
+
 const formatDate = (value: string) =>
     new Date(value).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
 
-export default function ReturnsModal({ open, onClose, products, resolveProduct, typeCode, user, canSkipRestock = false, onDone }: ReturnsModalProps) {
+export default function ReturnsModal({ open, onClose, products, resolveProduct, typeCode, paymentMethods: paymentMethodsProp, user, canSkipRestock = false, onDone }: ReturnsModalProps) {
+    const pagePaymentMethods = usePage<PageProps>().props.paymentMethods;
+    const configuredMethods = paymentMethodsProp ?? pagePaymentMethods ?? FALLBACK_PAYMENT_METHODS;
+    const refundMethods = useMemo(
+        () => [...configuredMethods].sort((a, b) => a.sort_order - b.sort_order),
+        [configuredMethods]
+    );
+    const exchangePayMethods = useMemo(
+        () => filterPaymentMethodsForOrderType(configuredMethods, typeCode),
+        [configuredMethods, typeCode]
+    );
+    const defaultRefundMethodCode = useMemo(
+        () => refundMethods.find((m) => m.code === "cash")?.code ?? refundMethods[0]?.code ?? "",
+        [refundMethods]
+    );
+    const defaultPayMethodCode = useMemo(
+        () => exchangePayMethods.find((m) => m.code === "cash")?.code ?? exchangePayMethods[0]?.code ?? "",
+        [exchangePayMethods]
+    );
+
     const [number, setNumber] = useState("");
     const [order, setOrder] = useState<ReturnOrder | null>(null);
     const [candidates, setCandidates] = useState<ReturnCandidate[]>([]);
@@ -128,12 +154,24 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
     const [reason, setReason] = useState("");
     const [exchangeItems, dispatchExchange] = useReducer(orderItemsReducer, []);
     const [scan, setScan] = useState("");
-    const [payMethod, setPayMethod] = useState<string>("cash");
-    const [refundMethod, setRefundMethod] = useState<"cash" | "card">("cash");
+    const [payMethod, setPayMethod] = useState<string>(defaultPayMethodCode);
+    const [refundMethod, setRefundMethod] = useState<string>(defaultRefundMethodCode);
     const [looking, setLooking] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const exchangeUuid = useRef<string>(newClientUuid());
     const numberRef = useRef<InputRef>(null);
+
+    useEffect(() => {
+        if (!open) return;
+
+        if (!exchangePayMethods.some((m) => m.code === payMethod)) {
+            setPayMethod(defaultPayMethodCode);
+        }
+
+        if (!refundMethods.some((m) => m.code === refundMethod)) {
+            setRefundMethod(defaultRefundMethodCode);
+        }
+    }, [open, exchangePayMethods, refundMethods, payMethod, refundMethod, defaultPayMethodCode, defaultRefundMethodCode]);
 
     const reset = () => {
         setNumber("");
@@ -144,8 +182,8 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
         setReason("");
         dispatchExchange({ type: "init", orderItems: [], user });
         setScan("");
-        setPayMethod("cash");
-        setRefundMethod("cash");
+        setPayMethod(defaultPayMethodCode);
+        setRefundMethod(defaultRefundMethodCode);
         exchangeUuid.current = newClientUuid();
     };
 
@@ -216,8 +254,17 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
         }
         const tenders: Tenders = { ...ZERO_TENDERS };
         if (net > 0) {
-            // Cash rounds up (change is given back); a card pays the exact difference.
-            tenders[payMethod] = payMethod === "cash" ? Math.ceil(net) : Math.round(net * 100) / 100;
+            if (!payMethod || !exchangePayMethods.some((m) => m.code === payMethod)) {
+                message.error("لا توجد طرق دفع متاحة لهذا النوع من الطلبات");
+                return;
+            }
+            const selectedMethod = exchangePayMethods.find((m) => m.code === payMethod);
+            // Cash rounds up (change is given back); non-cash methods pay the exact difference.
+            tenders[payMethod] = selectedMethod?.is_cash || payMethod === "cash" ? Math.ceil(net) : Math.round(net * 100) / 100;
+        }
+        if (net < 0 && (!refundMethod || !refundMethods.some((m) => m.code === refundMethod))) {
+            message.error("اختر طريقة الرد");
+            return;
         }
         setSubmitting(true);
         try {
@@ -266,7 +313,15 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
             okText="تأكيد"
             cancelText="إلغاء"
             onOk={submit}
-            okButtonProps={{ loading: submitting, disabled: !order || order.age_blocked || returnedLines.length === 0 }}
+            okButtonProps={{
+                loading: submitting,
+                disabled:
+                    !order ||
+                    order.age_blocked ||
+                    returnedLines.length === 0 ||
+                    (net > 0 && exchangePayMethods.length === 0) ||
+                    (net < 0 && refundMethods.length === 0),
+            }}
         >
             <div className="flex gap-2 mb-4">
                 <Input
@@ -491,19 +546,33 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
                     {net > 0 && (
                         <div className="mt-4">
                             <Typography.Text className="ml-2">طريقة الدفع:</Typography.Text>
-                            <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-                                <Radio value="cash">نقدي</Radio>
-                                <Radio value="card">فيزا</Radio>
-                                <Radio value="talabat_card">فيزا طلبات</Radio>
-                            </Radio.Group>
+                            {exchangePayMethods.length === 0 ? (
+                                <Alert
+                                    type="warning"
+                                    showIcon
+                                    className="mt-2"
+                                    message="لا توجد طرق دفع متاحة لهذا النوع من الطلبات"
+                                />
+                            ) : (
+                                <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                                    {exchangePayMethods.map((method) => (
+                                        <Radio key={method.code} value={method.code}>
+                                            {method.label}
+                                        </Radio>
+                                    ))}
+                                </Radio.Group>
+                            )}
                         </div>
                     )}
                     {net < 0 && (
                         <div className="mt-4">
                             <Typography.Text className="ml-2">طريقة الرد:</Typography.Text>
                             <Radio.Group value={refundMethod} onChange={(e) => setRefundMethod(e.target.value)}>
-                                <Radio value="cash">نقدي</Radio>
-                                <Radio value="card">فيزا</Radio>
+                                {refundMethods.map((method) => (
+                                    <Radio key={method.code} value={method.code}>
+                                        {method.label}
+                                    </Radio>
+                                ))}
                             </Radio.Group>
                         </div>
                     )}

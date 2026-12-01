@@ -8,15 +8,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\InstantSaleRequest;
 use App\Models\Order;
 use App\Models\User;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use App\Services\Orders\Instant\InstantReturnService;
 use App\Services\Orders\ReturnRules;
 use App\Services\PrintService;
 use App\Services\ShiftService;
 use App\Terminals\TerminalSeparation;
+use Illuminate\Contracts\Validation\Validator as ValidationValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Throwable;
 
 /**
@@ -66,7 +69,7 @@ class InstantReturnController extends Controller
     {
         app(FeatureService::class)->abortUnlessEnabled(OptionalFeature::RETURNS, 404);
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'order_id' => ['required', 'integer', 'exists:orders,id'],
             'reason' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
@@ -78,9 +81,33 @@ class InstantReturnController extends Controller
             'exchange.type' => ['required_with:exchange', 'string', 'exists:order_types,code'],
             ...InstantSaleRequest::itemRules('exchange.items', 'required_with:exchange'),
             ...InstantSaleRequest::tenderRules(),
-            'refund_method' => ['nullable', 'in:cash,card'],
+            'refund_method' => ['nullable', 'string'],
             'print' => ['nullable', 'boolean'],
+        ], [
+            'tenders.*.numeric' => 'مبلغ الدفع يجب أن يكون رقمًا',
+            'tenders.*.min' => 'مبلغ الدفع يجب أن يكون أكبر من أو يساوي صفر',
         ]);
+
+        $validator->after(function (ValidationValidator $validator) use ($request): void {
+            $catalog = app(PaymentMethodCatalog::class);
+
+            $refundMethod = $request->input('refund_method');
+            if (is_string($refundMethod) && trim($refundMethod) !== '') {
+                $reason = $catalog->rejectionReason(trim($refundMethod), null);
+                if ($reason !== null) {
+                    $validator->errors()->add('refund_method', $reason);
+                }
+            }
+
+            $tenders = $request->input('tenders');
+            if (is_array($tenders)) {
+                $exchangeType = data_get($request->input('exchange'), 'type');
+                $orderTypeCode = is_string($exchangeType) ? $exchangeType : null;
+                $catalog->validateTenderAmounts($validator, $tenders, $orderTypeCode, 'tenders.');
+            }
+        });
+
+        $validated = $validator->validate();
 
         $user = $this->authorizeReturns($request);
 
@@ -115,7 +142,7 @@ class InstantReturnController extends Controller
             userId: $user->id,
             tenders: InstantSaleRequest::tenders($validated['tenders'] ?? []),
             exchange: $exchange,
-            refundMethod: $validated['refund_method'] ?? 'cash',
+            refundMethod: filled($validated['refund_method'] ?? null) ? trim((string) $validated['refund_method']) : 'cash',
         );
 
         // The exchange is a new sale: print its receipt like any instant sale.
