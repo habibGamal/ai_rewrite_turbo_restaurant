@@ -11,7 +11,9 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
 use App\Models\Refund;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
+use BackedEnum;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +24,7 @@ class OrderReturnService
     public function __construct(
         private readonly OrderStockConversionService $stockConversionService,
         private readonly ReturnRefundCalculator $refunds,
+        private readonly PaymentMethodCatalog $paymentMethods,
     ) {}
 
     /**
@@ -340,8 +343,16 @@ class OrderReturnService
         }
 
         foreach ($refundDistribution as $refund) {
-            if ($refund['amount'] <= 0) {
+            if (($refund['amount'] ?? 0) <= 0) {
                 throw new Exception('مبلغ الاسترجاع يجب أن يكون أكبر من صفر');
+            }
+
+            $rawMethod = $refund['method'] ?? '';
+            $methodCode = trim($rawMethod instanceof BackedEnum ? (string) $rawMethod->value : (string) $rawMethod);
+            $reason = $this->paymentMethods->rejectionReason($methodCode, null);
+
+            if ($reason !== null) {
+                throw new Exception($reason);
             }
         }
     }

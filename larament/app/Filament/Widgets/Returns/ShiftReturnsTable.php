@@ -9,6 +9,7 @@ use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
 use App\Models\Refund;
 use App\Models\User;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -101,9 +102,16 @@ class ShiftReturnsTable extends BaseWidget
 
                 TextColumn::make('refund_method')
                     ->label('طريقة الرد')
-                    ->state(fn (OrderReturn $record) => $record->refunds
-                        ->map(fn ($refund) => ! $refund instanceof Refund ? '' : $refund->method->getLabel().' '.number_format((float) $refund->amount, 2))
-                        ->implode('، ') ?: '-'),
+                    ->state(function (OrderReturn $record): string {
+                        $catalog = app(PaymentMethodCatalog::class);
+
+                        return $record->refunds
+                            ->map(fn ($refund): string => ! $refund instanceof Refund
+                                ? ''
+                                : $catalog->labelFor((string) $refund->method).' '.number_format((float) $refund->amount, 2))
+                            ->filter()
+                            ->implode('، ') ?: '-';
+                    }),
 
                 TextColumn::make('user.name')
                     ->label('الكاشير')

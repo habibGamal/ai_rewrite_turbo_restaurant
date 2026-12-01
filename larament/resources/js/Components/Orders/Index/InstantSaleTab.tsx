@@ -969,6 +969,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                 products={scannableProducts}
                 resolveProduct={resolveProduct}
                 typeCode={typeCode}
+                paymentMethods={pageProps.paymentMethods}
                 user={user}
                 canSkipRestock={Boolean(can.returnWithoutRestock)}
                 onDone={onReturnDone}
