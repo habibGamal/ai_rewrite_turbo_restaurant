@@ -3,6 +3,7 @@
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Shift;
 use App\Modules\WebOrders\Events\WebOrderReceived;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -51,12 +52,12 @@ describe('WebOrderReceived Event', function () {
 
         expect($data['order']['id'])->toBe($order->id);
         expect($data['order']['order_number'])->toBe('WEB001');
-        expect($data['order']['type'])->toBe('ويب دليفري');
-        expect($data['order']['typeString'])->toBe('ويب دليفري');
+        expect($data['order']['type'])->toBe('اونلاين دليفري');
+        expect($data['order']['typeString'])->toBe('اونلاين دليفري');
         expect($data['order']['customer_name'])->toBe('أحمد محمد');
         expect($data['order']['customer_phone'])->toBe('01234567890');
         expect($data['order']['customer_address'])->toBe('القاهرة، مصر');
-        expect($data['order']['total'])->toBe(150.50);
+        expect($data['order']['total'])->toBe('150.50');
         expect($data['order']['status'])->toBe('في الإنتظار');
         expect($data['order']['order_notes'])->toBe('بدون بصل');
         expect($data['order'])->toHaveKey('created_at');
@@ -71,7 +72,11 @@ describe('WebOrderReceived Event', function () {
     });
 
     it('handles order with items', function () {
-        $order = Order::factory()->hasItems(3)->create();
+        $customer = Customer::factory()->create();
+        $product = Product::factory()->create();
+        $order = Order::factory()->hasItems(3, ['product_id' => $product->id])->create([
+            'customer_id' => $customer->id,
+        ]);
         $event = new WebOrderReceived($order);
 
         $data = $event->broadcastWith();

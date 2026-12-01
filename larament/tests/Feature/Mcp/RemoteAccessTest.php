@@ -23,6 +23,12 @@ function enableAssistant(): void
     app(FeatureService::class)->enable(OptionalFeature::AI_ASSISTANT);
 }
 
+beforeEach(function () {
+    if (! file_exists(storage_path('oauth-private.key'))) {
+        Artisan::call('passport:keys', ['--force' => true]);
+    }
+});
+
 describe('MCP endpoint', function () {
     it('answers 401 with WWW-Authenticate for any Accept header, never a redirect', function (string $accept) {
         $response = $this->call('POST', '/mcp/pos', [], [], [], [

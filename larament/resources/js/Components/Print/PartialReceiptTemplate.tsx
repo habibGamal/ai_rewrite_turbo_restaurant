@@ -1,7 +1,7 @@
 import { Order, OrderItemData } from "@/types";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
-import { useTerms } from "@/lib/wording";
+import { useReceiptOrderTitle, useTerms } from "@/lib/wording";
 
 export enum PartType {
     Header,
@@ -23,6 +23,7 @@ export default function PartialReceiptTemplate({
     index: number;
 }) {
     const terms = useTerms();
+    const orderTitle = useReceiptOrderTitle(order.order_number);
     return (
         <div
             id={`receipt_${index}`}
@@ -36,7 +37,7 @@ export default function PartialReceiptTemplate({
                         alt=""
                     />
                     <p className="text-5xl text-center">
-                        Order #{order.order_number}
+                        {orderTitle}
                     </p>
                     <p>الكاشير : {order.user?.email}</p>
                     <p>

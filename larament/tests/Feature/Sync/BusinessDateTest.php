@@ -10,6 +10,7 @@ use App\Models\ReturnPurchaseInvoiceItem;
 use App\Models\Stocktaking;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Models\Waste;
 use App\Services\PurchaseService;
 use App\Services\ShiftService;
@@ -119,6 +120,8 @@ it('backfills business_date from start_at / closed_at for existing rows', functi
     $user = User::factory()->create();
     $supplier = Supplier::factory()->create();
 
+    $warehouseId = Warehouse::default()->id;
+
     $shiftId = DB::table('shifts')->insertGetId([
         'user_id' => $user->id,
         'start_at' => '2026-10-15 14:00:00',
@@ -130,6 +133,7 @@ it('backfills business_date from start_at / closed_at for existing rows', functi
 
     $wasteId = DB::table('wastes')->insertGetId([
         'user_id' => $user->id,
+        'warehouse_id' => $warehouseId,
         'total' => 50,
         'closed_at' => '2026-10-16 18:30:00',
         'created_at' => now(),
@@ -139,6 +143,7 @@ it('backfills business_date from start_at / closed_at for existing rows', functi
     $purchaseId = DB::table('purchase_invoices')->insertGetId([
         'user_id' => $user->id,
         'supplier_id' => $supplier->id,
+        'warehouse_id' => $warehouseId,
         'total' => 200,
         'closed_at' => '2026-10-17 11:15:00',
         'created_at' => now(),
@@ -148,6 +153,7 @@ it('backfills business_date from start_at / closed_at for existing rows', functi
     $returnId = DB::table('return_purchase_invoices')->insertGetId([
         'user_id' => $user->id,
         'supplier_id' => $supplier->id,
+        'warehouse_id' => $warehouseId,
         'total' => 80,
         'closed_at' => '2026-10-18 09:45:00',
         'created_at' => now(),
@@ -156,6 +162,7 @@ it('backfills business_date from start_at / closed_at for existing rows', functi
 
     $stocktakingId = DB::table('stocktakings')->insertGetId([
         'user_id' => $user->id,
+        'warehouse_id' => $warehouseId,
         'total' => 0,
         'closed_at' => '2026-10-19 22:00:00',
         'created_at' => now(),

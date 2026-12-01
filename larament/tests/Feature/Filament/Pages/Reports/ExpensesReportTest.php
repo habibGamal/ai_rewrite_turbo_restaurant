@@ -26,16 +26,16 @@ it('can render the expenses report page', function () {
 it('can load the page with default filters', function () {
     livewire(ExpensesReport::class)
         ->assertSuccessful()
-        ->assertFormExists();
+        ->assertSchemaExists('filtersForm');
 });
 
 // Filter Form Tests
 it('has filter form with required fields', function () {
     livewire(ExpensesReport::class)
-        ->assertSchemaComponentExists('filterType', form: 'filtersForm')
-        ->assertSchemaComponentExists('presetPeriod', form: 'filtersForm')
-        ->assertSchemaComponentExists('startDate', form: 'filtersForm')
-        ->assertSchemaComponentExists('endDate', form: 'filtersForm');
+        ->assertSchemaComponentExists('filterType', 'filtersForm')
+        ->assertSchemaComponentExists('presetPeriod', 'filtersForm')
+        ->assertSchemaComponentExists('startDate', 'filtersForm')
+        ->assertSchemaComponentExists('endDate', 'filtersForm');
 });
 
 it('can switch between period and shifts filter types', function () {
@@ -316,7 +316,7 @@ it('has the correct navigation icon', function () {
 
 it('has the correct navigation sort order', function () {
     expect(ExpensesReport::getNavigationSort())
-        ->toBe(4);
+        ->toBe(5);
 });
 
 // Integration Tests
