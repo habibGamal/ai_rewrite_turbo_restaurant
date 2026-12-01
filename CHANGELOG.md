@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Website sync queue (ADR 0002): a web order status change on the POS always commits; the update to the website is queued (`website_sync_items`, `website-sync:send` every minute), reads the current website URL and token at every send, retries 1/5/15 minutes then hourly for 24 hours, and pauses with a red banner on a wrong URL or token. Saving the website settings runs «اختبار الاتصال» and resumes the queue; a dashboard widget shows waiting and failed updates with «إعادة المحاولة الآن». Card-paid web orders can only be accepted or refused (ADR 0001). e2e S7/S8 now check the new behaviour. See `docs/dev/website-integration.md`.
 - Removed the unused Cypress E2E/component test setup (`larament/cypress/`, `larament/cypress.config.ts`, `larament/.github/workflows/cypress.yml`, and Cypress npm scripts/packages) in favor of the `e2e/` stack.
 
 - Added `pos:import-history` Artisan command and `App\Services\HistoryImport` pipeline to validate, dry-run, import, roll back, and platform-push historical POS orders from Excel workbooks without firing model observers or altering stock. See `docs/dev/ops/history-import.md`.

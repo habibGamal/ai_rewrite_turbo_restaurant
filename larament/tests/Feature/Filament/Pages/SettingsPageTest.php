@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Contracts\WebsiteLink;
 use App\Enums\SettingKey;
 use App\Filament\Pages\Settings;
 use App\Models\Setting;
@@ -35,7 +36,31 @@ beforeEach(function () {
 
     // A restaurant that takes web orders: the defaults leave that module off.
     app(FeatureService::class)->enableModule(Module::WEB_ORDERS);
+
+    // Saving runs a connection test against the website; these tests are about the form,
+    // so the website link always answers "OK" unless a test says otherwise.
+    app()->instance(WebsiteLink::class, fakeWebsiteLink(null));
 });
+
+function fakeWebsiteLink(?string $problem): WebsiteLink
+{
+    return new class($problem) implements WebsiteLink
+    {
+        public int $saved = 0;
+
+        public function __construct(private ?string $problem) {}
+
+        public function verify(string $websiteUrl, string $token): ?string
+        {
+            return $this->problem;
+        }
+
+        public function settingsSaved(): void
+        {
+            $this->saved++;
+        }
+    };
+}
 
 // ===== Page Rendering Tests =====
 it('can render the settings page', function () {
@@ -70,6 +95,30 @@ it('saves settings from the first and last tabs together', function () {
 
     expect(Setting::where('key', SettingKey::WEBSITE_URL->value)->first()->value)->toBe('https://tabs.example.com');
     expect(Setting::where('key', SettingKey::KDS_WARNING_PERCENT->value)->first()->value)->toBe('65');
+});
+
+it('refuses to save a website link the website does not accept, and keeps the old one', function () {
+    app()->instance(WebsiteLink::class, fakeWebsiteLink(WebsiteLink::BAD_TOKEN));
+    $before = Setting::where('key', SettingKey::WEBSITE_URL->value)->first()->value;
+
+    livewire(Settings::class)
+        ->fillForm([SettingKey::WEBSITE_URL->value => 'https://typo.example.com'])
+        ->call('save')
+        ->assertHasErrors(['data.'.SettingKey::WEBSITE_INTEGRATION_TOKEN->value]);
+
+    expect(Setting::where('key', SettingKey::WEBSITE_URL->value)->first()->value)->toBe($before);
+});
+
+it('tells the web orders module after a new website link is saved', function () {
+    $link = fakeWebsiteLink(null);
+    app()->instance(WebsiteLink::class, $link);
+
+    livewire(Settings::class)
+        ->fillForm([SettingKey::WEBSITE_URL->value => 'https://fixed.example.com'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($link->saved)->toBe(1);
 });
 
 it('indicates validation errors on the affected tab', function () {

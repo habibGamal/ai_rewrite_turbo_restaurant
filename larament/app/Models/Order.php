@@ -102,6 +102,19 @@ class Order extends Model
         return app(OrderTypeCatalog::class)->display((string) $this->type);
     }
 
+    /**
+     * A web order the customer already paid online (card or wallet) on the
+     * website. Such an order is accepted or refused as a whole: the POS cannot
+     * change what the gateway charged (ADR 0001).
+     */
+    public function isPaidOnlineWebOrder(): bool
+    {
+        $preferences = $this->web_preferences;
+        $method = is_array($preferences) ? ($preferences['payment_method'] ?? null) : null;
+
+        return is_string($method) && in_array($method, ['card', 'wallet'], true);
+    }
+
     public function getOrderTypeLabel(): string
     {
         return $this->display()->label;

@@ -8,6 +8,7 @@
 use App\Enums\SettingKey;
 use App\Models\Order;
 use App\Modules\WebOrders\Services\WebApiService;
+use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 use App\Services\SettingsService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -33,6 +34,7 @@ it('sends the website integration token as a bearer token on status updates', fu
     app(SettingsService::class)->set(SettingKey::WEBSITE_INTEGRATION_TOKEN->value, 'site-integration-token-123456');
 
     app(WebApiService::class)->acceptOrder(Order::sole()->id);
+    app(WebsiteSyncQueue::class)->sendDue();
 
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://site.test/api/order-status'
         && $request->hasHeader('Authorization', 'Bearer site-integration-token-123456')
@@ -42,6 +44,7 @@ it('sends the website integration token as a bearer token on status updates', fu
 
 it('sends no authorization header when no token is saved', function () {
     app(WebApiService::class)->acceptOrder(Order::sole()->id);
+    app(WebsiteSyncQueue::class)->sendDue();
 
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://site.test/api/order-status'
         && ! $request->hasHeader('Authorization'));

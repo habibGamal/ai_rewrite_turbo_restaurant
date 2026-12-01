@@ -117,6 +117,33 @@ function ctlFormatOrder(Order $order): array
     ];
 }
 
+/**
+ * The POS website sync queue (ADR 0002), or null on a POS build without it.
+ */
+function ctlWebsiteSyncQueue(): ?object
+{
+    $class = 'App\\Modules\\WebOrders\\Services\\WebsiteSyncQueue';
+
+    return class_exists($class) ? app($class) : null;
+}
+
+function ctlWebsiteSyncState(): array
+{
+    $sync = ctlWebsiteSyncQueue();
+    if ($sync === null) {
+        return ['available' => false];
+    }
+
+    return [
+        'available' => true,
+        'paused' => $sync->isPaused(),
+        'paused_reason' => $sync->pausedReason(),
+        'pending' => $sync->pendingCount(),
+        'failed' => $sync->failedCount(),
+        'last_error' => $sync->lastError(),
+    ];
+}
+
 function ctlShiftDayState(): array
 {
     $shifts = app(ShiftService::class);
@@ -315,13 +342,46 @@ try {
                 default => throw new InvalidArgumentException("Unsupported status: {$status}"),
             };
 
+            // The cashier UI sends queued website updates after the response
+            // (ADR 0002); this CLI hook has no response, so send them now.
+            $sync = ctlWebsiteSyncQueue();
+            if ($sync !== null) {
+                $sync->sendDue();
+            }
+
             $order->refresh();
 
             return [
                 'id' => (int) $order->id,
                 'order_number' => $order->order_number,
                 'status' => ctlEnumValue($order->status),
+                'website_sync' => ctlWebsiteSyncState(),
             ];
+        })(),
+
+        'website-sync' => ctlWebsiteSyncState(),
+
+        'website-sync-run' => (function () use ($args): array {
+            $sync = ctlWebsiteSyncQueue();
+            if ($sync === null) {
+                throw new RuntimeException('This POS build has no website sync queue');
+            }
+            // --probe: re-test a paused queue now instead of waiting 15 minutes.
+            $sent = $sync->sendDue(in_array('--probe', $args, true));
+
+            return ['sent' => $sent] + ctlWebsiteSyncState();
+        })(),
+
+        'website-sync-resume' => (function (): array {
+            $sync = ctlWebsiteSyncQueue();
+            if ($sync === null) {
+                throw new RuntimeException('This POS build has no website sync queue');
+            }
+            // Same as saving the website settings in the admin panel.
+            $sync->resume();
+            $sent = $sync->sendDue();
+
+            return ['sent' => $sent] + ctlWebsiteSyncState();
         })(),
 
         'can-accept-order' => (function (): array {

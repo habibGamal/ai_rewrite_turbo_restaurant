@@ -17,7 +17,7 @@ sequenceDiagram
   P-)C: web-order.received (Reverb)
   C->>P: Accept / Out for delivery / Complete / Reject
   P->>W: POST {website_url}/api/order-status (Bearer token)
-  W-->>P: 2xx (otherwise the POS rolls the change back)
+  W-->>P: 2xx (otherwise the update waits in the website sync queue)
 ```
 
 ## Setup
@@ -170,10 +170,26 @@ Content-Type: application/json
 Delivery web orders go `processing → out_for_delivery → completed`. Takeaway web orders have no out-for-delivery step: the cashier completes them straight from `processing`.
 
 ::: danger Known mismatch (Nov 2026)
-The website only accepts `pending → processing | cancelled`, `processing → out_for_delivery | cancelled` and `out_for_delivery → completed`, and answers **409** to `processing → completed`. Because the POS rolls back when the callback fails, completing a **takeaway** web order is currently refused on the POS. One side needs to change: the website should accept `processing → completed` for takeaway orders (or the POS should send `out_for_delivery` first).
+The website only accepts `pending → processing | cancelled`, `processing → out_for_delivery | cancelled` and `out_for_delivery → completed`, and answers **409** to `processing → completed`. Because of this, completing a **takeaway** web order used to be refused on the POS; with the website sync queue the POS keeps the change and the website rejects that update (409, row marked failed). One side needs to change: the website should accept `processing → completed` for takeaway orders (or the POS should send `out_for_delivery` first).
 :::
 
-The status change and the callback run in **one transaction with the order row locked**. If the website does not answer 2xx within 3 s connect / 5 s total, the status change is rolled back and the cashier sees «فشل في إرسال تحديث الطلب إلى العميل». This keeps the two sides in sync.
+### Website sync queue (ADR 0002)
+
+The status change commits on the POS first. The callback is then queued in `website_sync_items` (`AppModulesWebOrdersServicesWebsiteSyncQueue`) and sent right after the response, with `website-sync:send` (scheduled every minute) as a backstop. A website that is down or misconfigured never rolls the cashier's change back.
+
+- A queued row stores only the order and the status. Every send reads the **current** `website_url` and `website_integration_token`, so fixing a typo in the URL redirects everything still waiting.
+- Updates of one order go out in order; a later status waits for the earlier one.
+- Network errors and 5xx answers are retried after 1, 5 and 15 minutes, then hourly; after 24 hours the row is marked failed («تعذر إرسال التحديث إلى الموقع خلال 24 ساعة.»).
+- Configuration errors (unknown host, 401/403, a non-JSON 404) do not use up retries: they pause the whole queue and every admin page shows «مزامنة الموقع متوقفة – راجع رابط الموقع ورمز الربط». Saving the settings resumes it at once; a paused queue also re-tests the settings every 15 minutes and resumes by itself when the website answers again.
+- The website's own JSON answers that cannot succeed later (404 «الطلب غير موجود», 409, 422) mark that row failed without pausing.
+- Saving a changed URL or token runs «اختبار الاتصال» first (`WebsiteLink` contract, implemented by `WebsiteConnectionTester`) and refuses to save on «تعذر الوصول للموقع.» or «رمز الربط غير صحيح.». The same test has a button next to the URL field.
+- The dashboard widget **مزامنة حالات الطلبات مع الموقع** shows waiting and failed updates, the last error, and **إعادة المحاولة الآن**.
+
+Deploy: the Laravel scheduler must run (`* * * * * php artisan schedule:run`).
+
+### Card-paid web orders (ADR 0001)
+
+A web order paid online on the website (`web_preferences.payment_method` = `card` or `wallet`) can only be accepted or refused. Discounts and line edits are refused with «لا يمكن تعديل طلب مدفوع إلكترونياً.» (`Order::isPaidOnlineWebOrder()`, checked in `OrderService` and `WebApiService::applyDiscount`).
 
 Accepting dispatches `OrderItemsChanged` (so restaurant installs print and show the kitchen ticket). Rejecting deletes the payments and dispatches `OrderCancelled`.
 

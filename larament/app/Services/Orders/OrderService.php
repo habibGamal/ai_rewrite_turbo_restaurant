@@ -31,6 +31,8 @@ use Illuminate\Support\Facades\DB;
 
 class OrderService
 {
+    public const PAID_ONLINE_LOCKED = 'لا يمكن تعديل طلب مدفوع إلكترونياً.';
+
     public function __construct(
         private readonly OrderRepository $orderRepository,
         private readonly OrderOpeningService $orderOpeningService,
@@ -71,6 +73,7 @@ class OrderService
     public function updateOrderItems(int $orderId, array $itemsData): Order
     {
         return $this->locked($orderId, 'لا يمكن تعديل الطلب في هذه المرحلة', function (Order $order) use ($itemsData) {
+            $this->assertNotPaidOnlineWebOrder($order);
             $this->assertNewItemsAllowed($order, $itemsData);
             $oldItems = $this->itemLines($order);
 
@@ -159,8 +162,21 @@ class OrderService
     public function applyDiscount(int $orderId, float $discount, string $discountType): Order
     {
         return $this->locked($orderId, 'لا يمكن تطبيق الخصم في هذه المرحلة', function (Order $order) use ($discount, $discountType) {
+            $this->assertNotPaidOnlineWebOrder($order);
+
             return $this->orderCalculationService->applyDiscount($order, $discount, $discountType);
         });
+    }
+
+    /**
+     * ADR 0001: a web order the customer already paid online is accepted or
+     * refused as a whole; the POS cannot change what the gateway charged.
+     */
+    private function assertNotPaidOnlineWebOrder(Order $order): void
+    {
+        if ($order->isPaidOnlineWebOrder()) {
+            throw new OrderException(self::PAID_ONLINE_LOCKED);
+        }
     }
 
     public function completeOrder(int $orderId, array $paymentsData, bool $shouldPrint = false): Order
