@@ -48,8 +48,8 @@ class OrderRepository
     public function getShiftOrders(int $shiftId): Collection
     {
         return Order::where('shift_id', $shiftId)
-            // payments: the cashier screen shows paid / remaining for every order.
-            ->with(['customer', 'driver', 'table', 'items.product', 'kitchenTicket.items', 'payments'])
+            // payments & externalOrders.collections: the cashier screen shows paid / remaining / methods for every order.
+            ->with(['customer', 'driver', 'table', 'items.product', 'kitchenTicket.items', 'payments', 'externalOrders.collections'])
             ->orderBy('created_at', 'asc')
             ->get();
     }
