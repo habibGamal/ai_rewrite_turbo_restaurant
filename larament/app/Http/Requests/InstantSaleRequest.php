@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Orders\PaymentMethodCatalog;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class InstantSaleRequest extends FormRequest
@@ -32,6 +34,38 @@ class InstantSaleRequest extends FormRequest
     }
 
     /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $tenders = $this->input('tenders');
+
+                if (! is_array($tenders)) {
+                    return;
+                }
+
+                $type = $this->input('type');
+                $orderTypeCode = is_string($type) ? $type : null;
+
+                app(PaymentMethodCatalog::class)->validateTenderAmounts($validator, $tenders, $orderTypeCode, 'tenders.');
+            },
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'tenders.*.numeric' => 'مبلغ الدفع يجب أن يكون رقمًا',
+            'tenders.*.min' => 'مبلغ الدفع يجب أن يكون أكبر من أو يساوي صفر',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function itemRules(string $key, string $presence = 'required'): array
@@ -54,9 +88,7 @@ class InstantSaleRequest extends FormRequest
     {
         return [
             'tenders' => ['present', 'array'],
-            'tenders.cash' => ['nullable', 'numeric', 'min:0'],
-            'tenders.card' => ['nullable', 'numeric', 'min:0'],
-            'tenders.talabat_card' => ['nullable', 'numeric', 'min:0'],
+            'tenders.*' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -77,10 +109,10 @@ class InstantSaleRequest extends FormRequest
     public static function tenders(?array $tenders): array
     {
         $kept = [];
-        foreach (['cash', 'card', 'talabat_card'] as $method) {
-            $amount = (float) ($tenders[$method] ?? 0);
+        foreach ($tenders ?? [] as $method => $rawAmount) {
+            $amount = (float) $rawAmount;
             if ($amount > 0) {
-                $kept[$method] = $amount;
+                $kept[(string) $method] = $amount;
             }
         }
 

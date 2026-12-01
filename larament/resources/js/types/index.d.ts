@@ -10,8 +10,16 @@ export interface User {
 
 export type OrderStatus = 'processing' | 'completed' | 'cancelled';
 export type OrderType = string;
-export type PaymentMethod = 'cash' | 'card' | 'talabat_card';
+export type PaymentMethod = string;
 export type PaymentStatus = 'pending' | 'partial_paid' | 'full_paid';
+
+export interface PaymentMethodOption {
+    code: string;
+    label: string;
+    sort_order: number;
+    is_cash: boolean;
+    order_type_codes: string[];
+}
 
 export interface Category {
     id: number;
@@ -271,6 +279,7 @@ export interface PageProps {
     receiptFooter: string;
     scaleBarcodePrefix?: string;
     tabsOrientation?: 'horizontal' | 'vertical';
+    paymentMethods?: PaymentMethodOption[];
     [key: string]: unknown;
 }
 

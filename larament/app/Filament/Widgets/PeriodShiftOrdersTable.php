@@ -9,6 +9,7 @@ use App\Filament\Widgets\Concerns\ScopedOrderPayments;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Order;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use App\Services\PrintService;
 use App\Services\ShiftsReportService;
@@ -167,7 +168,7 @@ class PeriodShiftOrdersTable extends BaseWidget
                     ->state(function ($record) {
                         $methods = $record->payments
                             ->pluck('method')
-                            ->map(fn ($method) => $method->label())
+                            ->map(fn ($method) => PaymentMethod::tryFrom((string) $method)?->label() ?? app(PaymentMethodCatalog::class)->labelFor((string) $method))
                             ->unique()
                             ->implode(', ');
 
@@ -180,7 +181,7 @@ class PeriodShiftOrdersTable extends BaseWidget
                     ->label('مدفوع كاش')
                     ->state(function ($record) {
                         $amount = $record->payments
-                            ->where('method', PaymentMethod::CASH)
+                            ->filter(fn ($payment) => (string) $payment->method === 'cash')
                             ->sum('amount');
 
                         return $amount > 0 ? number_format($amount, 2) : 'غير محدد';
@@ -192,7 +193,7 @@ class PeriodShiftOrdersTable extends BaseWidget
                     ->label('مدفوع فيزا')
                     ->state(function ($record) {
                         $amount = $record->payments
-                            ->where('method', PaymentMethod::CARD)
+                            ->filter(fn ($payment) => (string) $payment->method === 'card')
                             ->sum('amount');
 
                         return $amount > 0 ? number_format($amount, 2) : 'غير محدد';
@@ -204,7 +205,7 @@ class PeriodShiftOrdersTable extends BaseWidget
                     ->label('مدفوع بطاقة طلبات')
                     ->state(function ($record) {
                         $amount = $record->payments
-                            ->where('method', PaymentMethod::TALABAT_CARD)
+                            ->filter(fn ($payment) => (string) $payment->method === 'talabat_card')
                             ->sum('amount');
 
                         return $amount > 0 ? number_format($amount, 2) : 'غير محدد';

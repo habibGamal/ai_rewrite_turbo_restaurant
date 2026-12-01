@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Core\Orders\GuestStats;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shift;
@@ -166,11 +165,12 @@ class ShiftsReportService
         $talabatCardPayments = 0;
 
         foreach ($this->terminal()->money(Payment::query()->where('shift_id', $shift->id))->get() as $payment) {
-            if ($payment->method === PaymentMethod::CASH) {
+            $methodCode = (string) $payment->method;
+            if ($methodCode === 'cash') {
                 $cashPayments += $payment->amount;
-            } elseif ($payment->method === PaymentMethod::CARD) {
+            } elseif ($methodCode === 'card') {
                 $cardPayments += $payment->amount;
-            } elseif ($payment->method === PaymentMethod::TALABAT_CARD) {
+            } elseif ($methodCode === 'talabat_card') {
                 $talabatCardPayments += $payment->amount;
             }
         }

@@ -28,6 +28,7 @@ use App\Orders\CashierTabLayout;
 use App\Orders\GuestBill;
 use App\Orders\OrderOpening;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Orders\ReceiptPayment;
 use App\Orders\ReceiptView;
 use App\Orders\Tenders;
@@ -95,6 +96,7 @@ class OrderController extends Controller
             'defaultTab' => fn (): ?string => $this->defaultTab($tabsPayload()),
             'tabsOrientation' => fn () => app(SettingsService::class)->getCashierTabsOrientation(),
             'receivables' => fn (): array => $this->deskReceivables($user),
+            'paymentMethods' => fn (): array => app(PaymentMethodCatalog::class)->toPosProps(),
             'currentShift' => $currentShift,
             'expenses' => fn () => $this->deskExpenses($currentShift, $user),
             'expenseTypes' => fn () => $user->canSeeTab('system:expenses') ? ExpenceType::all() : [],
@@ -380,6 +382,7 @@ class OrderController extends Controller
         return Inertia::render('Orders/ManageOrder', [
             'order' => $this->orderPayload($order, true),
             'credit' => $order->typeRow()->creditFlags(),
+            'paymentMethods' => app(PaymentMethodCatalog::class)->toPosProps(),
             'orderDisplay' => $order->display()->toArray(),
             'changeTypeOptions' => $this->changeTypeOptions(),
             'categories' => $categories,

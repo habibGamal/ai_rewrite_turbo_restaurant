@@ -112,11 +112,35 @@ export const getOrderStatusConfig = (status: string) => {
   }
 };
 
-export const getPaymentMethodLabel = (method: string): string => {
+export const getPaymentMethodLabel = (
+  method: string,
+  methods?: { code: string; label: string }[]
+): string => {
+  const configured = methods?.find((item) => item.code === method);
+  if (configured) {
+    return configured.label;
+  }
+
   const labels: Record<string, string> = {
-    cash: 'نقدي',
-    card: 'بطاقة',
-    talabat_card: 'بطاقة طلبات',
+    cash: 'كاش',
+    card: 'فيزا',
+    talabat_card: 'فيزا طلبات',
   };
   return labels[method] || method;
+};
+
+export const filterPaymentMethodsForOrderType = <
+  T extends { sort_order: number; order_type_codes: string[] }
+>(
+  methods: T[],
+  orderTypeCode?: string | null
+): T[] => {
+  return [...methods]
+    .filter(
+      (method) =>
+        !orderTypeCode ||
+        method.order_type_codes.length === 0 ||
+        method.order_type_codes.includes(orderTypeCode)
+    )
+    .sort((a, b) => a.sort_order - b.sort_order);
 };

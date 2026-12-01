@@ -60,7 +60,7 @@ class OrderBuilder implements DocumentBuilder
             $paymentShiftUuid = $paymentShift ? $paymentShift->getAttribute('uuid') : $shiftUuid;
 
             $payments[] = [
-                'method' => $payment->method->value,
+                'method' => (string) $payment->method,
                 'amount' => Payload::money($payment->amount),
                 'shift_uuid' => $paymentShiftUuid,
                 'paid_at' => Payload::ts($payment->created_at),

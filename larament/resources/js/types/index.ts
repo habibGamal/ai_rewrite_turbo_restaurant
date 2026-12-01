@@ -108,10 +108,18 @@ export interface OrderItem {
   product: Product;
 }
 
+export interface PaymentMethodOption {
+  code: string;
+  label: string;
+  sort_order: number;
+  is_cash: boolean;
+  order_type_codes: string[];
+}
+
 export interface Payment {
   id: number;
   order_id: number;
-  method: 'cash' | 'card' | 'talabat_card';
+  method: string;
   amount: number;
   user_id: number;
 }
@@ -435,6 +443,7 @@ export type PageProps<T = {}> = T & {
   receiptFooter?: string;
   scaleBarcodePrefix?: string;
   tabsOrientation?: 'horizontal' | 'vertical';
+  paymentMethods?: PaymentMethodOption[];
   [key: string]: unknown;
 };
 
@@ -454,6 +463,7 @@ export interface ManageOrderProps extends PageProps {
   /** Fee names used before on this install, most used first. */
   feeSuggestions?: string[];
   credit?: OrderCreditFlags;
+  paymentMethods?: PaymentMethodOption[];
   equipmentLines?: OrderEquipmentLine[];
   equipmentOptions?: EquipmentOption[];
 }

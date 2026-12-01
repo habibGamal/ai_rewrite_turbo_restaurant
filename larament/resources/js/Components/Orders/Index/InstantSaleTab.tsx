@@ -37,13 +37,14 @@ import type {
     InstantLastSale,
     OrderItemAction,
     OrderItemData,
+    PaymentMethodOption,
     Product,
     ProductGroupTile,
     User,
     VariantSku,
 } from "@/types";
 import { orderItemsReducer } from "@/utils/orderItemsReducer";
-import { formatCurrency } from "@/utils/orderCalculations";
+import { filterPaymentMethodsForOrderType, formatCurrency } from "@/utils/orderCalculations";
 import Categories, { productsForOrder } from "@/Components/Orders/Categories";
 import VariantPickerModal from "@/Components/Orders/VariantPickerModal";
 import OrderItem from "@/Components/Orders/OrderItem";
@@ -73,7 +74,7 @@ import {
     saveCart,
 } from "@/Components/Orders/Instant/instantCart";
 import { fetchProductsByIds, mergeProducts } from "@/Components/Orders/Instant/remoteCatalog";
-import { publishCustomerDisplay } from "@/lib/customerDisplay";
+import { CustomerDisplayPayment, publishCustomerDisplay } from "@/lib/customerDisplay";
 import { printReceipt } from "@/helpers/printTemplate";
 
 interface InstantSaleTabProps {
@@ -90,6 +91,7 @@ interface SaleResult {
     total: number;
     paid: number;
     change: number;
+    payments?: CustomerDisplayPayment[];
 }
 
 interface InstantSaleResponse {
@@ -113,10 +115,18 @@ const KeyHint = ({ action }: { action: InstantAction }) => (
 );
 
 export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, active = true }) => {
-    const user = (usePage().props as unknown as { auth: { user: User } }).auth.user;
+    const pageProps = usePage().props as unknown as {
+        auth: { user: User };
+        paymentMethods?: PaymentMethodOption[];
+    };
+    const user = pageProps.auth.user;
     const { modal } = App.useApp();
     const instant = tab.instant!;
     const typeCode = tab.code ?? "";
+    const availablePaymentMethods = useMemo(
+        () => filterPaymentMethodsForOrderType(pageProps.paymentMethods ?? [], typeCode),
+        [pageProps.paymentMethods, typeCode]
+    );
     const categories = instant.categories ?? [];
     const can = instant.can ?? { discount: false, changeItems: false, returns: false };
     const canReturn = Boolean(can.returns);
@@ -434,7 +444,14 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
     };
 
     const confirmPayment = async (tenders: PaymentTenders, print: boolean): Promise<boolean> => {
-        const paid = tenders.cash + tenders.card + tenders.talabat_card;
+        const paid = Object.values(tenders).reduce((sum, amount) => sum + Number(amount || 0), 0);
+        const paymentsBreakdown: CustomerDisplayPayment[] = availablePaymentMethods
+            .map((method) => ({
+                code: method.code,
+                label: method.label,
+                amount: Number(tenders[method.code] || 0),
+            }))
+            .filter((item) => item.amount > 0);
         if (paid < totals.total && instant.credit?.require_customer_for_credit && !customer) {
             message.error("يجب اختيار العميل للبيع الآجل");
             return false;
@@ -469,6 +486,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                     total: Number(order.total),
                     paid: Number(order.paid),
                     change: Number(order.change),
+                    payments: paymentsBreakdown,
                 });
                 if (heldSaleId) setHeldCount((count) => Math.max(0, count - 1));
                 resetCart();
@@ -640,6 +658,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
         if (items.length > 0) {
             publishCustomerDisplay({
                 status: "cart",
+                orderType: typeCode,
                 lines: items.map((item) => ({
                     name: item.name,
                     quantity: Number(item.quantity),
@@ -653,15 +672,17 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
         } else if (lastResult) {
             publishCustomerDisplay({
                 status: "paid",
+                orderType: typeCode,
                 orderNumber: Number(lastResult.order_number),
                 total: lastResult.total,
                 paid: lastResult.paid,
                 change: lastResult.change,
+                payments: lastResult.payments,
             });
         } else {
             publishCustomerDisplay({ status: "idle" });
         }
-    }, [active, items, totals.subTotal, totals.discount, totals.total, lastResult]);
+    }, [active, typeCode, items, totals.subTotal, totals.discount, totals.total, lastResult]);
 
     const openCustomerDisplay = () => {
         window.open(route("pos.customer-display"), "pos-customer-display", "popup,width=1024,height=768");
@@ -919,7 +940,10 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                     setPaymentOpen(false);
                     focusScan();
                 }}
+                paymentMethods={pageProps.paymentMethods}
+                orderTypeCode={typeCode}
                 cart={{
+                    typeCode,
                     total: totals.total,
                     subTotal: totals.subTotal,
                     discount: Number(totals.discount),

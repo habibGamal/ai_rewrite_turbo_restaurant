@@ -1,5 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+    Alert,
     Modal,
     Form,
     InputNumber,
@@ -10,22 +11,25 @@ import {
     Checkbox,
     message,
 } from "antd";
-import { router } from "@inertiajs/react";
-import { Order, OrderItemData } from "@/types";
+import { router, usePage } from "@inertiajs/react";
+import { Order, OrderItemData, PageProps, PaymentMethodOption } from "@/types";
 import {
     calculateOrderTotals,
+    filterPaymentMethodsForOrderType,
     formatCurrency,
 } from "@/utils/orderCalculations";
 import useLoading from "@/hooks/useLoading";
 
-export interface PaymentTenders {
-    cash: number;
-    card: number;
-    talabat_card: number;
-}
+export type PaymentTenders = Record<string, number>;
+
+const FALLBACK_PAYMENT_METHODS: PaymentMethodOption[] = [
+    { code: "cash", label: "كاش", sort_order: 1, is_cash: true, order_type_codes: [] },
+    { code: "card", label: "فيزا", sort_order: 2, is_cash: false, order_type_codes: [] },
+];
 
 /** Cart mode: pay a client-side cart (instant sale) instead of a saved order. */
 export interface PaymentCart {
+    typeCode?: string;
     total: number;
     subTotal?: number;
     discount?: number;
@@ -41,6 +45,8 @@ interface PaymentModalProps {
     onCancel: () => void;
     order?: Order;
     orderItems?: OrderItemData[];
+    orderTypeCode?: string;
+    paymentMethods?: PaymentMethodOption[];
     /** Cart mode: when set, nothing is posted here; onConfirm receives the tenders. */
     cart?: PaymentCart;
     /** Cart mode: resolve true to close the modal, false to keep it open (e.g. on 422). */
@@ -61,6 +67,8 @@ export default function PaymentModal({
     onCancel,
     order,
     orderItems,
+    orderTypeCode,
+    paymentMethods: paymentMethodsProp,
     mode = "complete",
     paidAmount = 0,
     remainingAmount = 0,
@@ -70,6 +78,18 @@ export default function PaymentModal({
     onConfirm,
 }: PaymentModalProps) {
     const isCart = Boolean(cart);
+    const pagePaymentMethods = usePage<PageProps>().props.paymentMethods;
+    const configuredMethods = paymentMethodsProp ?? pagePaymentMethods ?? FALLBACK_PAYMENT_METHODS;
+    const effectiveOrderType = orderTypeCode ?? cart?.typeCode ?? order?.type;
+    const availableMethods = useMemo(
+        () => filterPaymentMethodsForOrderType(configuredMethods, effectiveOrderType),
+        [configuredMethods, effectiveOrderType]
+    );
+    const defaultMethodCode = useMemo(
+        () => availableMethods.find((m) => m.code === "cash")?.code ?? availableMethods[0]?.code ?? "",
+        [availableMethods]
+    );
+
     const paidInputRef = useRef<HTMLInputElement>(null);
     const [printReceipt, setPrintReceipt] = useState<boolean>(true);
     const [onePaymentForm] = Form.useForm();
@@ -98,6 +118,23 @@ export default function PaymentModal({
 
     const { loading, finish, start } = useLoading();
 
+    useEffect(() => {
+        if (!open) return;
+
+        const currentSelected = onePaymentForm.getFieldValue("payment_method");
+        const stillAllowed = availableMethods.some((m) => m.code === currentSelected);
+        if (!stillAllowed) {
+            onePaymentForm.setFieldValue("payment_method", defaultMethodCode || undefined);
+        }
+
+        const currentMulti = multiPaymentForm.getFieldsValue();
+        const nextMulti: Record<string, number> = {};
+        availableMethods.forEach((m) => {
+            nextMulti[m.code] = Number(currentMulti[m.code] ?? 0);
+        });
+        multiPaymentForm.setFieldsValue(nextMulti);
+    }, [open, availableMethods, defaultMethodCode, onePaymentForm, multiPaymentForm]);
+
     const confirmCart = async (tenders: PaymentTenders, print: boolean) => {
         if (!onConfirm) return;
         start();
@@ -113,16 +150,21 @@ export default function PaymentModal({
         }
     };
 
-    // Cart mode opens with cash preselected for the exact amount, ready for Enter.
+    // Cart mode opens with the default method preselected for the exact amount, ready for Enter.
     const handleAfterOpenChange = (visible: boolean) => {
-        if (!visible || !isCart) return;
-        setPaymentMethod("one_payment");
-        onePaymentForm.setFieldsValue({ payment_method: "cash", paid: due });
-        setRemaining(0);
-        setTimeout(() => {
-            paidInputRef.current?.focus();
-            paidInputRef.current?.select();
-        }, 0);
+        if (!visible) return;
+        if (isCart) {
+            setPaymentMethod("one_payment");
+            onePaymentForm.setFieldsValue({
+                payment_method: defaultMethodCode || undefined,
+                paid: due,
+            });
+            setRemaining(0);
+            setTimeout(() => {
+                paidInputRef.current?.focus();
+                paidInputRef.current?.select();
+            }, 0);
+        }
     };
 
     const handlePayLater = () => {
@@ -133,15 +175,12 @@ export default function PaymentModal({
             cancelText: "إلغاء",
             onOk: () => {
                 if (isCart) {
-                    return confirmCart({ cash: 0, card: 0, talabat_card: 0 }, printReceipt);
+                    return confirmCart({}, printReceipt);
                 }
                 start();
                 router.post(
                     `/orders/complete-order/${order!.id}`,
                     {
-                        cash: 0,
-                        card: 0,
-                        talabat_card: 0,
                         print: false,
                     },
                     {
@@ -164,6 +203,16 @@ export default function PaymentModal({
     };
 
     const onFinish = (values: any) => {
+        if (availableMethods.length === 0) {
+            message.error("لا توجد طرق دفع متاحة لهذا النوع من الطلبات");
+            return;
+        }
+
+        const multiSum = availableMethods.reduce(
+            (sum, method) => sum + Number(values[method.code] || 0),
+            0
+        );
+
         if (mode === "complete") {
             if (!allowPartial) {
                 if (paymentMethod === "one_payment") {
@@ -172,8 +221,7 @@ export default function PaymentModal({
                         return;
                     }
                 } else {
-                    const sum = Number(values.cash || 0) + Number(values.card || 0) + Number(values.talabat_card || 0);
-                    if (isCart ? sum < due : sum !== due) {
+                    if (isCart ? multiSum < due : multiSum !== due) {
                         message.error("يجب أن يكون مجموع المبالغ المدفوعة مساويًا للإجمالي");
                         return;
                     }
@@ -185,49 +233,47 @@ export default function PaymentModal({
                         return;
                     }
                 } else {
-                    const sum = Number(values.cash || 0) + Number(values.card || 0) + Number(values.talabat_card || 0);
-                    if (sum > due) {
+                    if (multiSum > due) {
                         message.error("مجموع المبالغ المدفوعة يتجاوز الإجمالي");
                         return;
                     }
-                    if (sum <= 0 && !allowPayLater) {
+                    if (multiSum <= 0 && !allowPayLater) {
                         message.error("يجب إدخال المبلغ المدفوع");
                         return;
                     }
                 }
             }
         } else if (paymentMethod === "multi_payment") {
-            const sum = Number(values.cash || 0) + Number(values.card || 0) + Number(values.talabat_card || 0);
-            if (sum > due) {
+            if (multiSum > due) {
                 message.error("مجموع المبالغ المدفوعة يتجاوز المتبقي");
                 return;
             }
         }
-        if (isCart) {
-            const tenders: PaymentTenders = { cash: 0, card: 0, talabat_card: 0 };
-            if (paymentMethod === "one_payment") {
-                tenders[values.payment_method as keyof PaymentTenders] = Number(values.paid || 0);
-            } else {
-                tenders.cash = Number(values.cash || 0);
-                tenders.card = Number(values.card || 0);
-                tenders.talabat_card = Number(values.talabat_card || 0);
+
+        const tenders: PaymentTenders = {};
+        if (paymentMethod === "one_payment") {
+            const selectedCode = (values.payment_method as string | undefined) || defaultMethodCode;
+            if (!selectedCode || !availableMethods.some((m) => m.code === selectedCode)) {
+                message.error("طريقة الدفع المحددة غير متاحة لهذا النوع من الطلبات");
+                return;
             }
+            availableMethods.forEach((method) => {
+                tenders[method.code] = 0;
+            });
+            tenders[selectedCode] = Number(values.paid || 0);
+        } else {
+            availableMethods.forEach((method) => {
+                tenders[method.code] = Number(values[method.code] || 0);
+            });
+        }
+
+        if (isCart) {
             confirmCart(tenders, printReceipt);
             return;
         }
         start();
         const print = mode === "collect" && printCollection;
-        let finalValues = { ...values, print };
-
-        if (paymentMethod === "one_payment") {
-            finalValues = {
-                cash: 0,
-                card: 0,
-                talabat_card: 0,
-                print,
-            };
-            finalValues[values.payment_method] = values.paid;
-        }
+        const finalValues = { ...tenders, print };
 
         const url = mode === "collect"
             ? route("orders.collectRemaining", order!.id)
@@ -242,8 +288,9 @@ export default function PaymentModal({
             onFinish: () => {
                 finish();
             },
-            onError: () => {
-                message.error("حدث خطأ أثناء إنهاء الطلب");
+            onError: (errors: Record<string, string>) => {
+                const firstError = Object.values(errors ?? {})[0];
+                message.error(firstError || "حدث خطأ أثناء إنهاء الطلب");
             },
         });
     };
@@ -337,6 +384,15 @@ export default function PaymentModal({
                         </div>
                     )}
 
+                    {availableMethods.length === 0 && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            className="mb-4"
+                            message="لا توجد طرق دفع متاحة لهذا النوع من الطلبات"
+                        />
+                    )}
+
                     <Radio.Group
                         onChange={(e) => setPaymentMethod(e.target.value)}
                         value={paymentMethod}
@@ -353,7 +409,7 @@ export default function PaymentModal({
                             form={onePaymentForm}
                             onFinish={onFinish}
                             initialValues={{
-                                payment_method: "cash",
+                                payment_method: defaultMethodCode || undefined,
                                 paid: 0,
                             }}
                             layout="vertical"
@@ -387,18 +443,31 @@ export default function PaymentModal({
                                     ? <>الباقي للعميل : {formatCurrency(-remaining)}</>
                                     : <>المبلغ المتبقي : {formatCurrency(remaining)}</>}
                             </Typography.Text>
-                            <Form.Item name="payment_method">
+                            <Form.Item
+                                name="payment_method"
+                                rules={[
+                                    {
+                                        required: true,
+                                        message: "اختر طريقة الدفع",
+                                    },
+                                ]}
+                            >
                                 <Radio.Group>
-                                    <Radio value="cash">نقدي</Radio>
-                                    <Radio value="card">فيزا</Radio>
-                                    <Radio value="talabat_card">
-                                        فيزا طلبات
-                                    </Radio>
+                                    {availableMethods.map((method) => (
+                                        <Radio key={method.code} value={method.code}>
+                                            {method.label}
+                                        </Radio>
+                                    ))}
                                 </Radio.Group>
                             </Form.Item>
                             <Form.Item>
                                 <div className="flex items-center gap-2">
-                                    <Button loading={loading} disabled={loading} htmlType="submit" type="primary">
+                                    <Button
+                                        loading={loading}
+                                        disabled={loading || availableMethods.length === 0}
+                                        htmlType="submit"
+                                        type="primary"
+                                    >
                                         تم
                                     </Button>
                                     {mode === "collect" && (
@@ -436,28 +505,26 @@ export default function PaymentModal({
                         <Form
                             form={multiPaymentForm}
                             onFinish={onFinish}
-                            initialValues={{
-                                cash: 0,
-                                card: 0,
-                                talabat_card: 0,
-                            }}
                             layout="vertical"
                         >
-                            <Form.Item name="cash" label="المبلغ المدفوع كاش">
-                                <InputNumber className="w-full" min={0} />
-                            </Form.Item>
-                            <Form.Item name="card" label="المبلغ المدفوع فيزا">
-                                <InputNumber className="w-full" min={0} />
-                            </Form.Item>
-                            <Form.Item
-                                name="talabat_card"
-                                label="المبلغ المدفوع فيزا طلبات"
-                            >
-                                <InputNumber className="w-full" min={0} />
-                            </Form.Item>
+                            {availableMethods.map((method) => (
+                                <Form.Item
+                                    key={method.code}
+                                    name={method.code}
+                                    initialValue={0}
+                                    label={`المبلغ المدفوع ${method.label}`}
+                                >
+                                    <InputNumber className="w-full" min={0} />
+                                </Form.Item>
+                            ))}
                             <Form.Item>
                                 <div className="flex items-center gap-2">
-                                    <Button loading={loading} disabled={loading} htmlType="submit" type="primary">
+                                    <Button
+                                        loading={loading}
+                                        disabled={loading || availableMethods.length === 0}
+                                        htmlType="submit"
+                                        type="primary"
+                                    >
                                         تم
                                     </Button>
                                     {mode === "collect" && (

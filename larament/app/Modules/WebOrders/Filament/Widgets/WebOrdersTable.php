@@ -5,9 +5,10 @@ namespace App\Modules\WebOrders\Filament\Widgets;
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
-use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Models\Order;
+use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\PrintService;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
@@ -195,7 +196,7 @@ class WebOrdersTable extends BaseWidget
                     ->state(function ($record) {
                         $methods = $record->payments
                             ->pluck('method')
-                            ->map(fn ($method) => $method->label())
+                            ->map(fn ($method) => PaymentMethod::tryFrom((string) $method)?->label() ?? app(PaymentMethodCatalog::class)->labelFor((string) $method))
                             ->unique()
                             ->implode(', ');
 
@@ -208,7 +209,7 @@ class WebOrdersTable extends BaseWidget
                     ->label('مدفوع كاش')
                     ->state(function ($record) {
                         $amount = $record->payments
-                            ->where('method', PaymentMethod::CASH)
+                            ->filter(fn ($payment) => (string) $payment->method === 'cash')
                             ->sum('amount');
 
                         return $amount > 0 ? number_format($amount, 2).' جنيه' : 'غير محدد';
@@ -220,7 +221,7 @@ class WebOrdersTable extends BaseWidget
                     ->label('مدفوع فيزا')
                     ->state(function ($record) {
                         $amount = $record->payments
-                            ->where('method', PaymentMethod::CARD)
+                            ->filter(fn ($payment) => (string) $payment->method === 'card')
                             ->sum('amount');
 
                         return $amount > 0 ? number_format($amount, 2).' جنيه' : 'غير محدد';

@@ -2,7 +2,6 @@
 
 namespace App\Orders;
 
-use App\Enums\PaymentMethod;
 use InvalidArgumentException;
 
 final class Tenders
@@ -16,17 +15,20 @@ final class Tenders
     public function __construct(array $amounts)
     {
         $kept = [];
+        $catalog = app(PaymentMethodCatalog::class);
 
         foreach ($amounts as $method => $amount) {
-            $method = (string) $method;
+            $method = trim((string) $method);
 
-            if (PaymentMethod::tryFrom($method) === null) {
+            if ($amount <= 0) {
+                continue;
+            }
+
+            if ($method === '' || $catalog->findByCode($method) === null) {
                 throw new InvalidArgumentException("Unknown payment method [{$method}].");
             }
 
-            if ($amount > 0) {
-                $kept[$method] = (float) $amount;
-            }
+            $kept[$method] = (float) $amount;
         }
 
         $this->amounts = $kept;

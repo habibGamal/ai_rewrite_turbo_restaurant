@@ -3,6 +3,7 @@
 namespace App\Orders;
 
 use App\Models\PaymentMethod;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 
@@ -83,6 +84,61 @@ final class PaymentMethodCatalog
     public function isCash(string $code): bool
     {
         return $code === PaymentMethod::CODE_CASH;
+    }
+
+    public function rejectionReason(string $code, ?string $orderTypeCode): ?string
+    {
+        $method = $this->findByCode($code);
+
+        if ($method === null) {
+            return "طريقة الدفع ({$code}) غير معروفة";
+        }
+
+        if (! $method->is_active) {
+            return "طريقة الدفع «{$method->label}» غير مفعلة";
+        }
+
+        if ($orderTypeCode !== null && ! $method->isAvailableForOrderType($orderTypeCode)) {
+            return "طريقة الدفع «{$method->label}» غير متاحة لهذا النوع من الطلبات";
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $tenders
+     */
+    public function validateTenderAmounts(Validator $validator, array $tenders, ?string $orderTypeCode, string $keyPrefix = ''): void
+    {
+        foreach ($tenders as $code => $rawAmount) {
+            if (! is_numeric($rawAmount) || (float) $rawAmount <= 0) {
+                continue;
+            }
+
+            $methodCode = (string) $code;
+            $reason = $this->rejectionReason($methodCode, $orderTypeCode);
+
+            if ($reason !== null) {
+                $validator->errors()->add($keyPrefix.$methodCode, $reason);
+            }
+        }
+    }
+
+    /**
+     * @return list<array{code: string, label: string, sort_order: int, is_cash: bool, order_type_codes: list<string>}>
+     */
+    public function toPosProps(): array
+    {
+        return $this->active()
+            ->map(fn (PaymentMethod $method): array => [
+                'code' => $method->code,
+                'label' => $method->label,
+                'sort_order' => (int) $method->sort_order,
+                'is_cash' => $method->isCash(),
+                'order_type_codes' => $method->orderTypes->pluck('code')->map(fn (mixed $code): string => (string) $code)->values()->all(),
+            ])
+            ->values()
+            ->all();
     }
 
     public function flush(): void
