@@ -1,13 +1,15 @@
 <?php
 
 use App\Enums\OptionalFeature;
-use App\Filament\Pages\OutsourceProductImport;
+use App\Filament\Pages\ExcelImport;
 use App\Models\ExternalProduct;
 use App\Models\ExternalSeller;
 use App\Models\User;
 use App\Modules\ExternalSellers\Filament\Resources\ExternalSellers\Pages\EditExternalSeller;
 use App\Modules\ExternalSellers\Filament\Resources\ExternalSellers\RelationManagers\ProductsRelationManager;
 use App\Services\FeatureService;
+use App\Services\ImportStrategies\ImportStrategyManager;
+use App\Services\ImportStrategies\OutsourceProductImportStrategy;
 use App\Services\OutsourceProductImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -121,7 +123,18 @@ it('supports importing for a specific existing seller', function () {
     @unlink($tempJson);
 });
 
-it('renders OutsourceProductImport page and executes analyze and import actions', function () {
+it('registers outsource strategy in ImportStrategyManager without a separate page', function () {
+    expect(file_exists(app_path('Filament/Pages/OutsourceProductImport.php')))->toBeFalse()
+        ->and(class_exists('App\\Filament\\Pages\\OutsourceProductImport'))->toBeFalse();
+
+    $manager = app(ImportStrategyManager::class);
+
+    expect($manager->getAvailableStrategies())->toHaveKey(OutsourceProductImportStrategy::KEY)
+        ->and($manager->getStrategy(OutsourceProductImportStrategy::KEY))->toBeInstanceOf(OutsourceProductImportStrategy::class)
+        ->and($manager->getStrategyOptions())->toHaveKey(OutsourceProductImportStrategy::KEY);
+});
+
+it('shows outsource special options on ExcelImport page and executes analyze and import actions', function () {
     Storage::fake('local');
 
     $jsonContent = json_encode([
@@ -136,23 +149,103 @@ it('renders OutsourceProductImport page and executes analyze and import actions'
     ], JSON_UNESCAPED_UNICODE);
 
     $uploadedFile = UploadedFile::fake()->createWithContent('outsource.json', $jsonContent);
-    $path = $uploadedFile->store('outsource-imports', 'local');
+    $path = $uploadedFile->store('excel-imports', 'local');
 
-    livewire(OutsourceProductImport::class)
+    livewire(ExcelImport::class)
         ->assertSuccessful()
-        ->assertSee('استيراد أصناف البائعين الخارجيين')
-        ->set('data.import_file', [$path])
+        ->assertFormFieldIsHidden('seller_id')
+        ->set('data.import_type', OutsourceProductImportStrategy::KEY)
+        ->assertFormFieldIsVisible('seller_id')
+        ->set('data.excel_file', [$path])
         ->call('analyzeFile')
         ->assertHasNoErrors()
         ->assertSet('analysisResult.success', true)
+        ->assertSet('analysisResult.strategy', OutsourceProductImportStrategy::KEY)
         ->assertSet('analysisResult.total_products', 2)
+        ->assertSee('بائع تجريبي')
         ->call('importData')
         ->assertHasNoErrors()
         ->assertSet('importResult.success', true)
-        ->assertSet('importResult.imported_count', 2);
+        ->assertSet('importResult.strategy', OutsourceProductImportStrategy::KEY)
+        ->assertSet('importResult.imported_count', 2)
+        ->assertSee('اكتملت عملية الاستيراد بنجاح');
 
     expect(ExternalSeller::where('name', 'بائع تجريبي')->exists())->toBeTrue()
         ->and(ExternalProduct::where('name', 'صنف تجريبي 1')->exists())->toBeTrue();
+});
+
+it('imports outsource products into a selected existing seller from ExcelImport page', function () {
+    Storage::fake('local');
+
+    $seller = ExternalSeller::create([
+        'name' => 'بائع مختار من القائمة',
+        'phone' => '01222222222',
+        'is_active' => true,
+    ]);
+
+    $jsonContent = json_encode([
+        'products' => [
+            ['name' => 'صنف مرتبط ببائع', 'price' => 88.0],
+        ],
+    ], JSON_UNESCAPED_UNICODE);
+
+    $uploadedFile = UploadedFile::fake()->createWithContent('seller-products.json', $jsonContent);
+    $path = $uploadedFile->store('excel-imports', 'local');
+
+    livewire(ExcelImport::class)
+        ->assertSuccessful()
+        ->set('data.import_type', OutsourceProductImportStrategy::KEY)
+        ->set('data.seller_id', $seller->id)
+        ->set('data.excel_file', [$path])
+        ->call('analyzeFile')
+        ->assertHasNoErrors()
+        ->assertSet('analysisResult.success', true)
+        ->assertSet('analysisResult.seller.id', $seller->id)
+        ->assertSet('analysisResult.seller.name', 'بائع مختار من القائمة')
+        ->call('importData')
+        ->assertHasNoErrors()
+        ->assertSet('importResult.success', true)
+        ->assertSet('importResult.seller.id', $seller->id)
+        ->assertSet('importResult.imported_count', 1);
+
+    expect($seller->products()->where('name', 'صنف مرتبط ببائع')->exists())->toBeTrue();
+});
+
+it('auto-detects outsource json format on ExcelImport page and displays feature notice when disabled', function () {
+    Storage::fake('local');
+    app(FeatureService::class)->disable(OptionalFeature::OUTSOURCED_ORDERS);
+
+    $jsonContent = json_encode([
+        'seller' => [
+            'name' => 'بائع كشف تلقائي',
+            'phone' => '01555555555',
+        ],
+        'products' => [
+            ['name' => 'صنف تلقائي', 'price' => 40.0],
+        ],
+    ], JSON_UNESCAPED_UNICODE);
+
+    $uploadedFile = UploadedFile::fake()->createWithContent('auto-outsource.json', $jsonContent);
+    $path = $uploadedFile->store('excel-imports', 'local');
+
+    livewire(ExcelImport::class)
+        ->assertSuccessful()
+        ->set('data.import_type', OutsourceProductImportStrategy::KEY)
+        ->assertSee('ميزة البائعين الخارجيين (Outsourced Orders) غير مفعلة حالياً')
+        ->set('data.import_type', 'auto')
+        ->assertFormFieldIsHidden('seller_id')
+        ->set('data.excel_file', [$path])
+        ->call('analyzeFile')
+        ->assertHasNoErrors()
+        ->assertSet('analysisResult.success', true)
+        ->assertSet('analysisResult.strategy', OutsourceProductImportStrategy::KEY)
+        ->call('importData')
+        ->assertHasNoErrors()
+        ->assertSet('importResult.success', true)
+        ->assertSet('importResult.imported_count', 1);
+
+    expect(ExternalSeller::where('name', 'بائع كشف تلقائي')->exists())->toBeTrue()
+        ->and(ExternalProduct::where('name', 'صنف تلقائي')->exists())->toBeTrue();
 });
 
 it('can import products via ProductsRelationManager action', function () {

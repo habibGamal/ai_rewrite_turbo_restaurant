@@ -13,3 +13,4 @@ Schedule::command('platform:sync')->everyMinute()->withoutOverlapping(5)->runInB
 Schedule::command('platform:heartbeat')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('platform:prune')->dailyAt('04:00');
 Schedule::command('model:prune', ['--model' => [McpToolCall::class]])->dailyAt('04:15');
+Schedule::command('website-sync:send')->everyMinute()->withoutOverlapping(5);

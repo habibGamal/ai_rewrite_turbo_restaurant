@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MovementReason;
+use App\Enums\OptionalFeature;
 use App\Enums\OrderStatus;
 use App\Filament\Actions\ConfirmStockIssueAction;
 use App\Filament\Exports\ItemLedgerReportExporter;
@@ -25,6 +26,7 @@ use App\Models\Warehouse;
 use App\Models\Waste;
 use App\Modules\Manufacturing\Services\ManufacturingOrderService;
 use App\Modules\Manufacturing\Services\ManufacturingRecipeService;
+use App\Services\FeatureService;
 use App\Services\InventoryDailyAggregationService;
 use App\Services\Orders\OrderReturnService;
 use App\Services\Orders\OrderService;
@@ -118,6 +120,7 @@ it('rejects a stale second close before posting stock again', function (string $
 })->with(['purchase', 'return', 'waste', 'stocktaking']);
 
 it('restores only outstanding sale stock when cancelling after a partial return', function () {
+    app(FeatureService::class)->enable(OptionalFeature::RETURNS);
     $grill = Warehouse::factory()->create();
     $product = mergedStock(20, 10, $grill);
     $order = mergedOrder($product);

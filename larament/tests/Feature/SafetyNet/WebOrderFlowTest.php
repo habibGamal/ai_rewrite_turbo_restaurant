@@ -17,6 +17,8 @@ use App\Models\Customer;
 use App\Models\KitchenTicket;
 use App\Models\Order;
 use App\Modules\WebOrders\Events\WebOrderReceived;
+use App\Modules\WebOrders\Models\WebsiteSyncItem;
+use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 use App\Services\SettingsService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
@@ -179,30 +181,38 @@ it('rejects a web order: cancels it, cancels the kitchen ticket and tells the we
     Http::assertSent(fn (Request $request): bool => $request['status'] === 'cancelled');
 });
 
-it('rolls back an accept when the website does not answer', function () {
+it('keeps an accept and queues the website update when the website does not answer', function () {
     $this->siteUp = false;
     safetyNetPlaceWebOrder(safetyNetWebOrder($this->shift->id))->assertOk();
     $order = Order::sole();
     $this->actingAs($this->user);
 
-    $this->post(route('web-orders.accept', $order))->assertRedirect()->assertSessionHasErrors();
+    // ADR 0002: the cashier's change never rolls back because of the website.
+    $this->post(route('web-orders.accept', $order))->assertRedirect()->assertSessionHas('success');
 
-    expect($order->fresh()->status)->toBe(OrderStatus::PENDING)
-        ->and(KitchenTicket::count())->toBe(0);
+    expect($order->fresh()->status)->toBe(OrderStatus::PROCESSING)
+        ->and(KitchenTicket::count())->toBe(1)
+        ->and(WebsiteSyncItem::query()->where('state', WebsiteSyncItem::STATE_PENDING)->count())->toBe(1);
+
+    // The website comes back: the next run sends the waiting update.
+    $this->siteUp = true;
+    $this->travel(2)->minutes();
+    app(WebsiteSyncQueue::class)->sendDue();
+
+    expect(WebsiteSyncItem::query()->where('state', WebsiteSyncItem::STATE_SENT)->count())->toBe(1);
 });
 
-it('rolls back a completion when the website does not answer', function () {
+it('keeps a completion and queues the website update when the website does not answer', function () {
     safetyNetPlaceWebOrder(safetyNetWebOrder($this->shift->id))->assertOk();
     $order = Order::sole();
     $this->actingAs($this->user);
     $this->post(route('web-orders.accept', $order))->assertRedirect();
     $this->siteUp = false;
 
-    $this->post(route('web-orders.complete', $order), ['cash' => 210])->assertRedirect()->assertSessionHas('error');
+    $this->post(route('web-orders.complete', $order), ['cash' => 210])->assertRedirect()->assertSessionHas('success');
 
     $order->refresh();
-    expect($order->status)->toBe(OrderStatus::PROCESSING)
-        ->and($order->payments()->count())->toBe(0)
-        ->and(SafetyNet::stock($this->burger))->toBe(20.0)
-        ->and($order->kitchenTicket->status)->toBe(KitchenTicketStatus::ACTIVE);
+    expect($order->status)->toBe(OrderStatus::COMPLETED)
+        ->and((float) $order->payments()->sum('amount'))->toBe(210.0)
+        ->and(WebsiteSyncItem::query()->where('state', WebsiteSyncItem::STATE_PENDING)->count())->toBe(1);
 });

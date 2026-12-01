@@ -13,7 +13,7 @@ class DriverFactory extends Factory
     {
         return [
             'name' => $this->faker->name,
-            'phone' => $this->faker->phoneNumber,
+            'phone' => $this->faker->numerify('010########'),
         ];
     }
 }

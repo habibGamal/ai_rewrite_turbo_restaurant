@@ -10,6 +10,7 @@ use App\Filament\Resources\Printers\Pages\ViewPrinter;
 use App\Models\Category;
 use App\Models\Printer;
 use App\Models\Product;
+use App\Modules\Wording;
 use App\PrintAgent\PrintAgentQueue;
 use App\Services\PrinterScanService;
 use App\Services\PrintService;
@@ -77,7 +78,7 @@ class PrinterResource extends Resource
                                 Printer::PRINT_VIA_SERVER => 'الخادم (IP أو طابعة مشتركة)',
                                 Printer::PRINT_VIA_AGENT => 'برنامج Turbo Label',
                             ])
-                            ->helperText('إذا كان النظام على خادم بعيد عن المطعم (VPS)، فاختر برنامج Turbo Label ليطبع طلبات المطبخ عبر الجهاز المتصل بالطابعة.')
+                            ->helperText(fn (): string => Wording::text('إذا كان النظام على خادم بعيد عن المطعم (VPS)، فاختر برنامج Turbo Label ليطبع طلبات المطبخ عبر الجهاز المتصل بالطابعة.'))
                             ->default(Printer::PRINT_VIA_SERVER)
                             ->inline()
                             ->live()

@@ -5,6 +5,7 @@ use App\Filament\Pages\Reports\StockReport;
 use App\Filament\Widgets\StockReportTable;
 use App\Models\Category;
 use App\Models\InventoryItem;
+use App\Models\InventoryItemMovementDaily;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,70 +51,70 @@ it('displays stock report table widget', function () {
 // Filter Form Tests
 it('has filters form', function () {
     livewire(StockReport::class)
-        ->assertFormExists();
+        ->assertSchemaExists('filtersForm');
 });
 
 it('has preset period filter', function () {
     livewire(StockReport::class)
-        ->assertSchemaComponentExists('presetPeriod');
+        ->assertSchemaComponentExists('presetPeriod', 'filtersForm');
 });
 
 it('has start date filter', function () {
     livewire(StockReport::class)
-        ->assertSchemaComponentExists('startDate');
+        ->assertSchemaComponentExists('startDate', 'filtersForm');
 });
 
 it('has end date filter', function () {
     livewire(StockReport::class)
-        ->assertSchemaComponentExists('endDate');
+        ->assertSchemaComponentExists('endDate', 'filtersForm');
 });
 
 it('can change preset period to today', function () {
     livewire(StockReport::class)
         ->fillForm([
             'presetPeriod' => 'today',
-        ])
+        ], 'filtersForm')
         ->assertSchemaStateSet([
             'presetPeriod' => 'today',
-        ]);
+        ], 'filtersForm');
 });
 
 it('can change preset period to last 7 days', function () {
     livewire(StockReport::class)
         ->fillForm([
             'presetPeriod' => 'last_7_days',
-        ])
+        ], 'filtersForm')
         ->assertSchemaStateSet([
             'presetPeriod' => 'last_7_days',
-        ]);
+        ], 'filtersForm');
 });
 
 it('can change preset period to custom', function () {
     livewire(StockReport::class)
         ->fillForm([
             'presetPeriod' => 'custom',
-        ])
+        ], 'filtersForm')
         ->assertSchemaStateSet([
             'presetPeriod' => 'custom',
-        ]);
+        ], 'filtersForm');
 });
 
 it('start and end date are disabled when not using custom period', function () {
     livewire(StockReport::class)
         ->fillForm([
             'presetPeriod' => 'last_30_days',
-        ])
-        ->assertFormFieldDisabled('startDate')
-        ->assertFormFieldDisabled('endDate');
+        ], 'filtersForm')
+        ->assertFormFieldDisabled('startDate', 'filtersForm')
+        ->assertFormFieldDisabled('endDate', 'filtersForm');
 });
 
 it('start and end date are enabled when using custom period', function () {
     livewire(StockReport::class)
         ->fillForm([
             'presetPeriod' => 'custom',
-        ])
-        ->assertFormFieldEnabled('startDate')
-        ->assertFormFieldEnabled('endDate');
+        ], 'filtersForm')
+        ->assertFormFieldEnabled('startDate', 'filtersForm')
+        ->assertFormFieldEnabled('endDate', 'filtersForm');
 });
 
 // Table Widget - Column Tests
@@ -282,7 +283,7 @@ it('displays daily movement end quantity as actual remaining quantity when endDa
 
     $pastDate = now()->subDays(5)->toDateString();
 
-    $movement = \App\Models\InventoryItemMovementDaily::factory()->create([
+    $movement = InventoryItemMovementDaily::factory()->create([
         'product_id' => $product->id,
         'date' => $pastDate,
         'end_quantity' => 35,
@@ -599,8 +600,10 @@ it('shows correct record count', function () {
         InventoryItem::updateOrCreate(['product_id' => $product->id]);
     });
 
-    livewire(StockReportTable::class)
-        ->assertCountTableRecords(3);
+    $report = livewire(StockReportTable::class)
+        ->assertCanSeeTableRecords($products);
+
+    expect($report->instance()->getTableRecords())->toHaveCount(3);
 });
 
 it('shows empty state when no products exist', function () {

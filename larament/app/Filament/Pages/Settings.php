@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Core\Contracts\WebsiteLink;
 use App\Costing\CostingMethod;
 use App\Costing\CostingMethodSwitcher;
 use App\Enums\KdsSound;
@@ -157,7 +158,14 @@ class Settings extends Page implements HasForms
                                                     ->helperText(SettingKey::WEBSITE_URL->helperText())
                                                     ->url()
                                                     ->required()
-                                                    ->placeholder(SettingKey::WEBSITE_URL->placeholder()),
+                                                    ->placeholder(SettingKey::WEBSITE_URL->placeholder())
+                                                    ->suffixAction(
+                                                        Action::make('testWebsiteConnection')
+                                                            ->label('اختبار الاتصال')
+                                                            ->tooltip('اختبار رابط الموقع ورمز الربط دون حفظ')
+                                                            ->icon('heroicon-m-signal')
+                                                            ->action(fn () => $this->testWebsiteConnection()),
+                                                    ),
 
                                                 TextInput::make(SettingKey::CASHIER_PRINTER_IP->value)
                                                     ->label(SettingKey::CASHIER_PRINTER_IP->label())
@@ -689,6 +697,8 @@ class Settings extends Page implements HasForms
                     : '{}';
             }
 
+            $this->verifyWebsiteLink($cleanData);
+
             DB::transaction(function () use ($cashierTabs, $cleanData) {
                 try {
                     app(CashierTabLayout::class)->save($cashierTabs);
@@ -702,6 +712,11 @@ class Settings extends Page implements HasForms
                 unset($cleanData[SettingKey::COSTING_METHOD->value]);
                 app(SettingsService::class)->setMultiple($cleanData);
             });
+
+            // A paused website sync resumes as soon as the settings are saved (ADR 0002).
+            if (app()->bound(WebsiteLink::class)) {
+                app(WebsiteLink::class)->settingsSaved();
+            }
 
             Notification::make()
                 ->title('تم حفظ الإعدادات بنجاح')
@@ -722,6 +737,65 @@ class Settings extends Page implements HasForms
                 ->iconColor('danger')
                 ->send();
         }
+    }
+
+    /**
+     * «اختبار الاتصال» on save: a changed website URL or integration token is
+     * tested against the website first, and a failing one is not saved
+     * (ADR 0002), so a typo in the URL never reaches the sync queue.
+     *
+     * @param  array<string, string>  $cleanData
+     *
+     * @throws ValidationException
+     */
+    private function verifyWebsiteLink(array $cleanData): void
+    {
+        $urlKey = SettingKey::WEBSITE_URL->value;
+        $tokenKey = SettingKey::WEBSITE_INTEGRATION_TOKEN->value;
+
+        if (! array_key_exists($urlKey, $cleanData) && ! array_key_exists($tokenKey, $cleanData)) {
+            return;
+        }
+
+        $url = trim($cleanData[$urlKey] ?? (string) setting(SettingKey::WEBSITE_URL));
+        $token = trim($cleanData[$tokenKey] ?? (string) setting(SettingKey::WEBSITE_INTEGRATION_TOKEN));
+
+        $unchanged = $url === trim((string) setting(SettingKey::WEBSITE_URL))
+            && $token === trim((string) setting(SettingKey::WEBSITE_INTEGRATION_TOKEN));
+
+        if ($unchanged || $url === '' || ! app()->bound(WebsiteLink::class)) {
+            return;
+        }
+
+        $error = app(WebsiteLink::class)->verify($url, $token);
+        if ($error === null) {
+            return;
+        }
+
+        $field = $error === WebsiteLink::BAD_TOKEN ? $tokenKey : $urlKey;
+
+        throw ValidationException::withMessages(['data.'.$field => $error]);
+    }
+
+    /**
+     * Run «اختبار الاتصال» from the settings page without saving.
+     */
+    public function testWebsiteConnection(): void
+    {
+        $url = trim((string) ($this->data[SettingKey::WEBSITE_URL->value] ?? ''));
+        $token = trim((string) ($this->data[SettingKey::WEBSITE_INTEGRATION_TOKEN->value] ?? ''));
+
+        $error = app()->bound(WebsiteLink::class)
+            ? app(WebsiteLink::class)->verify($url, $token)
+            : WebsiteLink::UNREACHABLE;
+
+        if ($error === null) {
+            Notification::make()->title('تم الاتصال بالموقع بنجاح')->success()->send();
+
+            return;
+        }
+
+        Notification::make()->title($error)->danger()->send();
     }
 
     /**

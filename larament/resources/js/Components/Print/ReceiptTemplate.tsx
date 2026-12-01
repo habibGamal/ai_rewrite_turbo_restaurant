@@ -2,7 +2,7 @@ import { FeatureFlags, Order, OrderItemData } from "@/types";
 import { Code128Barcode } from "@/utils/code128";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
-import { useTerms } from "@/lib/wording";
+import { useReceiptOrderTitle, useTerms } from "@/lib/wording";
 
 export default function ReceiptTemplate({
     order,
@@ -14,6 +14,7 @@ export default function ReceiptTemplate({
     receiptFooter: string;
 }) {
     const terms = useTerms();
+    const orderTitle = useReceiptOrderTitle(order.order_number);
     // The scannable reference only serves the returns screen.
     const returnsEnabled = Boolean((usePage().props as { features?: FeatureFlags }).features?.returns);
     return (
@@ -23,7 +24,7 @@ export default function ReceiptTemplate({
                 src="/images/logo.png"
                 alt=""
             />
-            <p className="text-5xl text-center">Order #{order.order_number}</p>
+            <p className="text-5xl text-center">{orderTitle}</p>
 
             <p>الكاشير : {order.user?.email}</p>
             <p>

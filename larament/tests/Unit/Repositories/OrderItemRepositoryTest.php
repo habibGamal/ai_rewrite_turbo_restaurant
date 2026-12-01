@@ -5,8 +5,9 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Repositories\OrderItemRepository;
+use Tests\Unit\TestCase;
 
-uses(Tests\Unit\TestCase::class);
+uses(TestCase::class);
 
 describe('OrderItemRepository', function () {
     beforeEach(function () {
@@ -38,7 +39,7 @@ describe('OrderItemRepository', function () {
 
             $orderItems = $this->repository->createManyForOrder($this->order, $itemDTOs);
 
-            expect($orderItems->first()->total)->toBe(30.00);
+            expect($orderItems->first()->total)->toBe('30.00');
         });
     });
 

@@ -7,11 +7,11 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\InventoryItem;
 use App\Models\Order;
-use App\Models\Printer;
 use App\Models\Product;
 use App\Models\ProductComponent;
 use App\Models\Shift;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Orders\OrderOpening;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\OrderStockConversionService;
@@ -30,10 +30,10 @@ describe('Order Stock Conversion Feature Integration', function () {
 
         // Create test data
         $this->user = User::factory()->create();
-        $this->shift = Shift::factory()->create();
+        $this->shift = Shift::factory()->active()->create();
         $this->customer = Customer::factory()->create();
         $this->category = Category::factory()->create();
-        $this->printer = Printer::factory()->create();
+        openInventoryDay();
     });
 
     describe('Stock Management Integration with Order Lifecycle', function () {
@@ -45,12 +45,13 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 25.00,
                 'cost' => 15.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create inventory for the product
-            $inventoryItem = InventoryItem::factory()->create([
+            $inventoryItem = InventoryItem::updateOrCreate([
                 'product_id' => $burger->id,
+                'warehouse_id' => Warehouse::default()->id,
+            ], [
                 'quantity' => 100,
             ]);
 
@@ -108,21 +109,18 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Flour',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $sugar = Product::factory()->create([
                 'name' => 'Sugar',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $eggs = Product::factory()->create([
                 'name' => 'Eggs',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create manufactured product (cake)
@@ -132,7 +130,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 50.00,
                 'cost' => 25.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Set up product components (recipe)
@@ -155,20 +152,20 @@ describe('Order Stock Conversion Feature Integration', function () {
             ]);
 
             // Create inventory for raw materials
-            InventoryItem::factory()->create([
-                'product_id' => $flour->id,
-                'quantity' => 50,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $flour->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 50]
+            );
 
-            InventoryItem::factory()->create([
-                'product_id' => $sugar->id,
-                'quantity' => 30,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $sugar->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 30]
+            );
 
-            InventoryItem::factory()->create([
-                'product_id' => $eggs->id,
-                'quantity' => 100,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $eggs->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 100]
+            );
 
             // Verify initial stock levels
             expect($this->stockService->getCurrentStock($flour->id))->toBe(50.0);
@@ -227,14 +224,12 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Flour',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $milk = Product::factory()->create([
                 'name' => 'Milk',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create intermediate manufactured product (dough)
@@ -242,7 +237,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Bread Dough',
                 'type' => ProductType::Manufactured,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Dough recipe: 3 flour + 1 milk
@@ -265,7 +259,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 15.00,
                 'cost' => 8.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Bread recipe: 2 dough
@@ -276,15 +269,15 @@ describe('Order Stock Conversion Feature Integration', function () {
             ]);
 
             // Create inventory for raw materials
-            InventoryItem::factory()->create([
-                'product_id' => $flour->id,
-                'quantity' => 100,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $flour->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 100]
+            );
 
-            InventoryItem::factory()->create([
-                'product_id' => $milk->id,
-                'quantity' => 50,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $milk->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 50]
+            );
 
             // Test stock conversion without completing order
             $order = Order::factory()->create();
@@ -344,14 +337,13 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 30.00,
                 'cost' => 18.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create inventory with only 2 items
-            InventoryItem::factory()->create([
-                'product_id' => $limitedProduct->id,
-                'quantity' => 2,
-            ]);
+            InventoryItem::updateOrCreate(
+                ['product_id' => $limitedProduct->id, 'warehouse_id' => Warehouse::default()->id],
+                ['quantity' => 2]
+            );
 
             // Create order trying to buy 5 items
             $createOrderDTO = new CreateOrderDTO(
@@ -384,14 +376,12 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Flour',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $sugar = Product::factory()->create([
                 'name' => 'Sugar',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create two different manufactured products that use the same components
@@ -401,7 +391,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 25.00,
                 'cost' => 12.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $cookies = Product::factory()->create([
@@ -410,7 +399,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 15.00,
                 'cost' => 8.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Cake recipe: 3 flour + 2 sugar
@@ -422,8 +410,8 @@ describe('Order Stock Conversion Feature Integration', function () {
             ProductComponent::create(['product_id' => $cookies->id, 'component_id' => $sugar->id, 'quantity' => 1.0]);
 
             // Create inventory
-            InventoryItem::factory()->create(['product_id' => $flour->id, 'quantity' => 100]);
-            InventoryItem::factory()->create(['product_id' => $sugar->id, 'quantity' => 80]);
+            InventoryItem::updateOrCreate(['product_id' => $flour->id, 'warehouse_id' => Warehouse::default()->id], ['quantity' => 100]);
+            InventoryItem::updateOrCreate(['product_id' => $sugar->id, 'warehouse_id' => Warehouse::default()->id], ['quantity' => 80]);
 
             // Create order with multiple items
             $createOrderDTO = new CreateOrderDTO(
@@ -485,7 +473,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 5.00,
                 'cost' => 2.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create raw material (should not affect stock directly)
@@ -493,7 +480,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Raw Ingredient',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Create manufactured product with components
@@ -503,23 +489,21 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'price' => 20.00,
                 'cost' => 10.00,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $bread = Product::factory()->create([
                 'name' => 'Bread',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             // Sandwich recipe
             ProductComponent::create(['product_id' => $sandwich->id, 'component_id' => $bread->id, 'quantity' => 2.0]);
 
             // Create inventory
-            InventoryItem::factory()->create(['product_id' => $drink->id, 'quantity' => 50]);
-            InventoryItem::factory()->create(['product_id' => $rawMaterial->id, 'quantity' => 30]);
-            InventoryItem::factory()->create(['product_id' => $bread->id, 'quantity' => 40]);
+            InventoryItem::updateOrCreate(['product_id' => $drink->id, 'warehouse_id' => Warehouse::default()->id], ['quantity' => 50]);
+            InventoryItem::updateOrCreate(['product_id' => $rawMaterial->id, 'warehouse_id' => Warehouse::default()->id], ['quantity' => 30]);
+            InventoryItem::updateOrCreate(['product_id' => $bread->id, 'warehouse_id' => Warehouse::default()->id], ['quantity' => 40]);
 
             // Create order with mixed product types
             $createOrderDTO = new CreateOrderDTO(
@@ -590,7 +574,7 @@ describe('Order Stock Conversion Feature Integration', function () {
         it('logs warnings for problematic scenarios', function () {
             Log::shouldReceive('warning')
                 ->once()
-                ->with('Raw material found in order items', \Mockery::on(function ($context) {
+                ->with('Raw material found in order items', Mockery::on(function ($context) {
                     return isset($context['order_id']) && isset($context['product_id']) && isset($context['product_name']);
                 }));
 
@@ -598,7 +582,6 @@ describe('Order Stock Conversion Feature Integration', function () {
                 'name' => 'Raw Material',
                 'type' => ProductType::RawMaterial,
                 'category_id' => $this->category->id,
-                'printer_id' => $this->printer->id,
             ]);
 
             $order = Order::factory()->create();

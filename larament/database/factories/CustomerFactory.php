@@ -13,7 +13,7 @@ class CustomerFactory extends Factory
     {
         return [
             'name' => $this->faker->name,
-            'phone' => $this->faker->phoneNumber,
+            'phone' => $this->faker->numerify('010########'),
             'has_whatsapp' => $this->faker->boolean,
             'address' => $this->faker->address,
             'region' => $this->faker->city,

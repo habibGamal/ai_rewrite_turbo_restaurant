@@ -13,7 +13,7 @@ describe('OrderItemDTO', function () {
         );
 
         expect($dto->productId)->toBe(1)
-            ->and($dto->quantity)->toBe(2)
+            ->and($dto->quantity)->toBe(2.0)
             ->and($dto->price)->toBe(25.50)
             ->and($dto->cost)->toBe(15.00)
             ->and($dto->notes)->toBe('Extra cheese');
@@ -31,7 +31,7 @@ describe('OrderItemDTO', function () {
         $dto = OrderItemDTO::fromArray($data);
 
         expect($dto->productId)->toBe(1)
-            ->and($dto->quantity)->toBe(3)
+            ->and($dto->quantity)->toBe(3.0)
             ->and($dto->price)->toBe(20.00)
             ->and($dto->cost)->toBe(12.00)
             ->and($dto->notes)->toBe('No onions');
@@ -49,11 +49,14 @@ describe('OrderItemDTO', function () {
 
         expect($array)->toBe([
             'product_id' => 1,
-            'quantity' => 2,
+            'quantity' => 2.0,
             'price' => 25.50,
             'cost' => 15.00,
             'total' => 51.00,
             'notes' => null,
+            'item_discount' => 0.0,
+            'item_discount_type' => null,
+            'item_discount_percent' => null,
         ]);
     });
 

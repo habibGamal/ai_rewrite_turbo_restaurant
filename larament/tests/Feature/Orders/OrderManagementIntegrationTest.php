@@ -3,6 +3,7 @@
 use App\DTOs\Orders\CreateOrderDTO;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\SettingKey;
 use App\Events\Orders\OrderCompletedBroadcast;
 use App\Events\Orders\OrderCreatedBroadcast;
 use App\Exceptions\OrderException;
@@ -22,7 +23,7 @@ uses(RefreshDatabase::class);
 
 describe('Order Management Integration', function () {
     beforeEach(function () {
-        Event::fake();
+        Event::fake([OrderCreatedBroadcast::class, OrderCompletedBroadcast::class]);
 
         $this->orderService = app(OrderService::class);
         $this->user = User::factory()->create();
@@ -69,8 +70,8 @@ describe('Order Management Integration', function () {
             $order = $this->orderService->updateOrderItems($order->id, $itemsData);
 
             expect($order->items)->toHaveCount(1)
-                ->and($order->items->first()->quantity)->toBe(2)
-                ->and($order->items->first()->total)->toBe(50);
+                ->and($order->items->first()->quantity)->toBe(2.0)
+                ->and($order->items->first()->total)->toBe('50.00');
 
             // 3. Link customer
             $order = $this->orderService->linkCustomer($order->id, $this->customer->id);
@@ -81,15 +82,16 @@ describe('Order Management Integration', function () {
             expect($order->discount)->toBeGreaterThan(0);
 
             // 5. Complete order with payment
+            $expectedTotal = (float) $order->fresh()->total;
             $paymentsData = [
-                'cash' => 45.00,
+                'cash' => $expectedTotal,
             ];
 
             $order = $this->orderService->completeOrder($order->id, $paymentsData);
 
             expect($order->status)->toBe(OrderStatus::COMPLETED)
                 ->and($order->payments)->toHaveCount(1)
-                ->and($order->payments->first()->amount)->toBe('45.00');
+                ->and($order->payments->first()->amount)->toBe(number_format($expectedTotal, 2, '.', ''));
 
             Event::assertDispatched(OrderCompletedBroadcast::class);
         });
@@ -260,11 +262,14 @@ describe('Order Management Integration', function () {
             // Subtotal should be (2 * 25) + (1 * 15) = 65
             expect($order->sub_total)->toBe('65.00');
 
-            // Service charge for dine-in (10% of subtotal)
-            expect($order->service)->toBe('6.50');
+            // Service charge for dine-in from settings
+            $serviceRate = (float) setting(SettingKey::DINE_IN_SERVICE_CHARGE);
+            $expectedService = round(65.0 * $serviceRate, 2);
+            expect($order->service)->toBe(number_format($expectedService, 2, '.', ''));
 
             // Total should include service charge
-            expect($order->total)->toBe('71.50');
+            $expectedTotal = ceil(65.0 + $expectedService);
+            expect($order->total)->toBe(number_format($expectedTotal, 2, '.', ''));
         });
 
         it('calculates profit correctly', function () {

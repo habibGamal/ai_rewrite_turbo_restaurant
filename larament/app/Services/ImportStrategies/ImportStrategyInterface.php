@@ -27,38 +27,16 @@ interface ImportStrategyInterface
     public function supports(UploadedFile|string $file): bool;
 
     /**
-     * Analyze file structure and return sheet/column metadata for UI preview.
+     * Analyze file structure and return metadata for UI preview.
      *
-     * @return array{
-     *     success: bool,
-     *     total_sheets: int,
-     *     sheets: array<string, array{
-     *         headers: array<int, string>,
-     *         sample_data: array<int, array<int, mixed>>,
-     *         total_rows: int,
-     *         total_columns: int,
-     *         estimated_data_rows: int
-     *     }>,
-     *     error?: string
-     * }
+     * @return array<string, mixed>
      */
     public function analyzeStructure(UploadedFile|string $file): array;
 
     /**
      * Execute the import process.
      *
-     * @return array{
-     *     success: bool,
-     *     imported_count: int,
-     *     error_count: int,
-     *     errors: array<int, string>,
-     *     sheet_results?: array<string, array{
-     *         success_count: int,
-     *         error_count: int,
-     *         errors: array<int, string>
-     *     }>,
-     *     error?: string
-     * }
+     * @return array<string, mixed>
      */
     public function import(UploadedFile|string $file): array;
 }
