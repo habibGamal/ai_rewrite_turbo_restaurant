@@ -147,6 +147,18 @@ function ctlFormatOrder(Order $order): array
                 'source' => $e->source,
             ])->values()->all(),
         'order_pos_delivery' => ctlFormatDelivery($delivery),
+        // Returns and cash-order edits the POS sent after accept (website with order_pos_changes).
+        'pos_changes' => Schema::connection('tenant')->hasTable('order_pos_changes')
+            ? DB::connection('tenant')->table('order_pos_changes')
+                ->where('order_id', $order->id)
+                ->orderBy('id')
+                ->get(['kind', 'amount', 'payload'])
+                ->map(fn (object $c): array => [
+                    'kind' => (string) $c->kind,
+                    'amount' => (float) $c->amount,
+                    'payload' => json_decode((string) $c->payload, true),
+                ])->values()->all()
+            : [],
     ];
 }
 
@@ -418,6 +430,18 @@ $tenant->run(function () use ($argv): void {
 
     try {
         $result = match ($action) {
+            // A website product's price and on/off (catalog push checks, ADR 0003).
+            'product' => (function () use ($args): array {
+                $product = Product::query()->findOrFail((int) ctlRequireArg($args, 0, 'product_id'));
+
+                return [
+                    'id' => (int) $product->id,
+                    'base_price' => (float) $product->base_price,
+                    'price_after_discount' => (float) $product->price_after_discount,
+                    'is_active' => (bool) $product->is_active,
+                ];
+            })(),
+
             'order' => (function () use ($args): array {
                 $orderNumber = ctlRequireArg($args, 0, 'order_number');
                 $order = Order::where('order_number', $orderNumber)->firstOrFail();

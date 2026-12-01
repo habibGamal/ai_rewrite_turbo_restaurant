@@ -106,6 +106,7 @@ The app code is bind-mounted from the host. On Docker Desktop each file read cro
 | `paymob-webhook block\|unblock` | Website | Swaps the Paymob HMAC secret so real webhooks fail the signature check (a lost webhook); `unblock` restores it |
 | `backdate-order <order_number> [minutes]` | Website | Moves the order's `created_at` back (default 15 minutes) so `payments:reconcile` picks it up |
 | `reconcile-payments` | Website | Runs `payments:reconcile --tenant=e2e` |
+| `product <site_product_id>` | Website | A website product's `base_price`, `price_after_discount` and `is_active` (catalog push checks) |
 | `payment-events <order_number>` | Website | Lists `payment_events` rows (`merchant_order_id`) and current `payment_status` |
 | `refund-order <order_number>` | Website | Marks a completed order `refunded` via `PaymentStateMachine` and returns `OrderDeliveryEligibility` status |
 | `cancel-order <order_number>` | Website | Marks a website order `cancelled` and returns `OrderDeliveryEligibility` status |
@@ -228,8 +229,8 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `P4b` | Expired coupon (`E2E-OLD`) displays localized Arabic error (`انتهت صلاحية هذا الكوبون.`) in `[data-testid="coupon-error-message"]` at `/checkout` | Pass |
 | `P4c` | Used-up (`E2E-USED`) and below-minimum (`E2E-MIN500`) coupon messages show in Arabic at `/checkout` (fixed in turbo_tenant PR #19) | Pass |
 | `P5` | `E2E-PCT10` + 20 EGP delivery + 12 EGP `cod_fee` yields website total 181.40 and POS `service = 32` with matching total | Pass |
-| `P6` | Cashier applies 30 EGP discount via `ctl pos-discount` (`186` → `156`); website order stays `186` with `discount = 0` today | Recorded open |
-| `P7` | Changing `E2E-ESPRESSO` to 199 on POS appears in `ctl catalog-diff`, POS keeps line price `199`, website total `186` wins, and `web_pos_diff = -33` | Pass |
+| `P6` | After accept, a 30 EGP cashier discount (`ctl pos-discount`) reaches the website total (ADR 0001, `/api/order-update`) | Pass |
+| `P7` | Changing `E2E-ESPRESSO` to 199 on the POS is pushed to the website (`ctl product` shows 199, `catalog-diff` empty); the next order has `web_pos_diff = 0`; setting it back to 166 pushes again (ADR 0003) | Pass |
 
 ### Phase 2 exposed bugs (expected-fail)
 
@@ -263,7 +264,7 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `M1` | Fully mapped multi-item order (`espresso`, `juice Large`) sends expected POS refs with matching total | Pass |
 | `M2` | A product with no POS link is refused at add-to-cart (`422`, «هذا المنتج غير متاح حالياً.»), and an order whose product lost its link before checkout is refused (ADR 0003, turbo_tenant PR #19) | Pass |
 | `M3` | Nonexistent `pos_item_id` (`E2E-MISSING-REF-999`) fails permanently in 1 attempt with missing-product Arabic reason | Pass |
-| `M4` | Inactive POS product (`product-deactivate E2E-WATER`) is still accepted by POS today (`WebApiService::fillOrderItems` does not filter `is_active`) | Pass |
+| `M4` | Switching `E2E-WATER` off on the POS switches it off on the website (add-to-cart refused); switching it on brings it back (ADR 0003) | Pass |
 | `M5` | Branch-specific `ProductPosMapping` overrides general mapping for orders routed to `E2E Second Branch` | Pass |
 | `M6` | `PosProductImporter::importProducts()` imports a new POS product, creates category/mapping, and clears it from `findNewProducts()` | Pass |
 | `M7` | Non-sellable POS type (`raw_material`) is excluded from `PosCatalogDiff::findNewProducts()` and not imported | Pass |
@@ -277,17 +278,18 @@ acp({ command: 'agy', args: ['acp', '--process-per-session'], model: process.env
 | `S3` | Completing COD delivery order marks website `completed` and `payment_status = 'completed'` | Pass |
 | `S4` | Takeaway order completes directly from `processing` without `409` | Pass |
 | `S5` | POS cancel (`rejectOrder`) transitions website order to `cancelled` | Pass |
-| `S6` | Editing items via `OrderService::updateOrderItems` (`ctl pos-edit-items`) updates POS totals while website order stays unchanged today | Recorded open |
+| `S6` | Editing items after accept (`ctl pos-edit-items`) updates the website total and records an `update` in `pos_changes` (ADR 0001) | Pass |
 | `S7` | Wrong POS `website_integration_token` gets HTTP `401` and rolls back POS status to `pending` inside transaction | Pass |
 | `S8` | Stopped `site` container causes callback failure and POS rollback (`pending`); website catches up only when cashier retries after `site-up` | Pass |
-| `S9` | POS return via `OrderReturnService::processReturn()` completes locally without notifying website (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`) | Expected fail |
+| `S9` | A full return on the POS (`ctl pos-return`) makes the website order `returned` with payment `refunded` | Pass |
+| `S11` | A partial return keeps the website order `completed` and records the refund (`pos_changes`, type `partial`) | Pass |
 | `S10` | `ctl resend` after POS advanced status gets `already_received: true` and `OrderPOSService::catchUpStatus()` steps website through `pending → processing → out_for_delivery` | Pass |
 
 ### Phase 3 exposed bugs (expected-fail & skips)
 
 - *(not a live bug)* `WebApiService.php:58-60` checks `DailySnapshot`, which nothing in the POS writes any more; the fallback is dead code. No test.
 - **`A7b`** *(fixed in turbo_tenant PR #19)*: a wrong branch API key used to be retried for 24 hours.
-- **`S9`** (`OrderReturnService.php:132`, `WebApiService.php:544`, `OrderStatusController.php:39`): Processing a return on the POS fires an internal `OrderReturned` event with no listener or website API webhook/status, leaving the website order `completed`.
+- **`S9`** *(fixed, batch 5)*: a POS return used to never reach the website.
 - **`A5`** *(skipped)* (`POSApiClient.php:21`, `SendOrderToPosJob.php:45`): `tc` is absent from `turbo-e2e-php:2`, and pausing single-process `artisan serve` right between the POS DB commit and HTTP response flush cannot be done deterministically without modifying read-only POS code.
 
 ### Payments suite (`tests/payments.e2e.ts`)

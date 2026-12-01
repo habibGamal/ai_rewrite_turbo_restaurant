@@ -418,7 +418,7 @@ cmd_ctl() {
     website-sync|website-sync-run|website-sync-resume|shift-close|shift-open|day-close|day-open|can-accept-order|daily-snapshot|pos-integration-token|product-deactivate|product-activate|product-price|pos-product-create|pos-product-delete|pos-discount|pos-edit-items|pos-return|last-web-order|web-order|web-order-count|status)
       run_ctl_php pos /e2e-ctl/pos.php "$action" "$@"
       ;;
-    order|last-order|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|callback-url|payment-events|refund-order|cancel-order|delivery-eligibility|payment-recovery-check|branch-columns|token|paymob-webhook|backdate-order|reconcile-payments)
+    order|last-order|product|guest-order|branch-key|set-mapping|clear-mapping|find-new-products|import-products|delete-imported-product|reset-order-sync|site-setting|catalog-diff|retry-due|pos-payload|resend|meta-contents|webhook-replay|callback-url|payment-events|refund-order|cancel-order|delivery-eligibility|payment-recovery-check|branch-columns|token|paymob-webhook|backdate-order|reconcile-payments)
       run_ctl_php site /e2e-ctl/site.php "$action" "$@"
       ;;
     *)
