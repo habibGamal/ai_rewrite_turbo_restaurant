@@ -150,14 +150,10 @@ describe('pricing P1-P7', () => {
     expect(message).toBe('انتهت صلاحية هذا الكوبون.');
   });
 
-  // Bug: CouponForm.tsx:59 / CouponCodeSection.tsx:69 translate backend coupon rule messages
-  // via localizeErrorMessage() in D:\turbo_tenant\resources\js\lib\validationErrors.ts:21-24.
-  // MaxUsageCouponRule.php:15 returns "This coupon has reached its maximum usage limit" while
-  // validationErrors.ts:23 maps "Coupon usage limit reached" (mismatch); and
-  // MinOrderTotalCouponRule.php:20 returns "Minimum order total of {$conditions['min_order_total']} required"
-  // which has no entry in ARABIC_ERROR_MAP at all.
-  test.fail(
-    'P4c [expected-fail: used-up and below-minimum coupon messages are not translated] checkout shows Arabic message',
+  // Fixed in turbo_tenant PR #19: coupon rule messages come from translation files and the
+  // storefront API answers in Arabic (Accept-Language).
+  test(
+    'P4c used-up and below-minimum coupon messages show in Arabic at checkout',
     async ({ app, browser, screen }) => {
       const s = seed();
       await ensureLoggedIn(app, browser);

@@ -177,13 +177,9 @@ describe('items I1-I10', () => {
     assertPosTotalsMatch(siteOrder, posOrder);
   });
 
-  // Bug: StoreCartItemRequest.php:28 accepts `notes`, and CartService::buildCartLine
-  // (CartService.php:348) / OrderRepository.php:157 / POSProductResolver.php:263 forward
-  // item notes, but CartEngineApiController.php:55-63 and CartService::addItem
-  // (CartService.php:73-94) never pass `notes` for regular `'product'` lines. The storefront
-  // does not send item notes for regular products today, so this is an API gap rather than
-  // a visible storefront bug.
-  test.fail('I7b [expected-fail: cart API drops notes on regular products]', async ({ app, browser }) => {
+  // Fixed in turbo_tenant PR #19: the cart API keeps `notes` on regular product lines and
+  // they reach the POS line notes.
+  test('I7b cart API keeps item notes on regular products and the POS shows them', async ({ app, browser }) => {
     const s = seed();
     const itemNote = 'سكر خفيف بدون رغوة';
 

@@ -22,6 +22,11 @@ import {
   runLostWebhookRecoveryProbe,
   siteFetch,
 } from './support/site-api.js';
+import {
+  PAYMOB_CARD_SKIP_REASON,
+  payWithPaymobTestCard,
+  paymobCardTestsEnabled,
+} from './support/paymob-card.js';
 
 describe('payments Y1-Y11 (Paymob via ngrok + COD)', () => {
   test('Y1 COD order sends to POS immediately and marks payment completed when POS completes it', async ({
@@ -57,16 +62,10 @@ describe('payments Y1-Y11 (Paymob via ngrok + COD)', () => {
     screen,
     agent,
   }) => {
-    if (process.env.E2E_PAYMOB_CARD_TESTS !== '1') {
-      test.skip(true, 'card entry runs only when the owner sets E2E_PAYMOB_CARD_TESTS=1');
+    if (!paymobCardTestsEnabled()) {
+      test.skip(true, PAYMOB_CARD_SKIP_REASON);
       return;
     }
-
-    const cardNumber = process.env.E2E_PAYMOB_TEST_CARD_NUMBER ?? '';
-    const cardExpiry = process.env.E2E_PAYMOB_TEST_CARD_EXPIRY ?? '';
-    const cardCvv = process.env.E2E_PAYMOB_TEST_CARD_CVV ?? '';
-    const cardHolder = process.env.E2E_PAYMOB_TEST_CARDHOLDER ?? '';
-    expect(Boolean(cardNumber && cardExpiry && cardCvv && cardHolder)).toBe(true);
 
     const s = seed();
     const placed = await placeOrder(app, browser, {
@@ -79,55 +78,7 @@ describe('payments Y1-Y11 (Paymob via ngrok + COD)', () => {
     expect(placed.requiresPayment).toBe(true);
     expect(placed.checkoutUrl).toBeTruthy();
 
-    await browser.goto(placed.checkoutUrl!, { waitUntil: 'domcontentloaded' });
-    await browser.waitForURL(/paymob\.com/, { timeout: 30_000 });
-
-    // Hosted checkout selectors documented in D:\turbo_tenant\tests\e2e\plugins\order-management\19-paymob-sandbox.live.spec.ts:52-56.
-    const setCardField = async (selector: string, val: string): Promise<boolean> =>
-      browser.evaluate<boolean, { selector: string; val: string }>(
-        ({ selector: sel, val: value }) => {
-          const el = document.querySelector<HTMLInputElement>(sel);
-          if (!el) return false;
-          const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-          if (proto?.set) {
-            proto.set.call(el, value);
-          } else {
-            el.value = value;
-          }
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        },
-        { selector, val },
-      );
-
-    await waitFor(() => setCardField('#number', cardNumber), 20_000, 500);
-    await setCardField('#expiry', cardExpiry);
-    await setCardField('input[placeholder="CVV"]', cardCvv);
-    await setCardField('input[placeholder="ex. Abdullah Adel"]', cardHolder);
-    const clickedPay = await waitFor(
-      () =>
-        browser.evaluate<boolean>(() => {
-          const btn = document.querySelector<HTMLButtonElement>('#pay-button');
-          if (!btn || btn.disabled) return false;
-          btn.click();
-          return true;
-        }),
-      10_000,
-      250,
-    );
-    expect(clickedPay).toBe(true);
-
-    // If Paymob sandbox displays a 3-D Secure confirmation screen, let agy complete the challenge button.
-    const publicHost = new URL(process.env.SITE_PUBLIC_URL!).hostname;
-    try {
-      await browser.waitForURL(new RegExp(publicHost.replace(/\./g, '\\.')), { timeout: 30_000 });
-    } catch {
-      await agent.act(
-        'If a 3-D Secure sandbox verification screen is open, submit or continue the verification without entering card details, until redirected back to the shop.',
-      );
-      await browser.waitForURL(new RegExp(publicHost.replace(/\./g, '\\.')), { timeout: 60_000 });
-    }
+    await payWithPaymobTestCard(browser, agent, placed.checkoutUrl!);
 
     await expect(browser).toHaveURL(new RegExp(`/orders/${placed.orderId}/payment/callback`));
     const paidOrder = await waitFor(async () => {
@@ -316,17 +267,102 @@ describe('payments Y1-Y11 (Paymob via ngrok + COD)', () => {
     expect((await ctl<{ count: number }>('web-order-count', placed.orderNumber)).count).toBe(0);
   });
 
-  // Bug (order 168 case): PaymobService.php has no transaction inquiry method,
-  // PaymentCallbackService::handleCallback() (PaymentCallbackService.php:19-32) is read-only,
-  // ViewOrder.php:31-67 has no payment verification action, and routes/console.php:14
-  // schedules no payment recovery task.
-  test.fail(
-    'Y8 [expected-fail: no Paymob transaction inquiry or webhook recovery path exists] (R11) lost webhook order is never recovered automatically',
-    async ({ app, browser }) => {
-      const { after } = await runLostWebhookRecoveryProbe(app, browser, { viaPublicUrl: true });
-      expect(after.payment_status).toBe('completed');
-    },
-  );
+  // turbo_tenant PR #20: the return page never trusts the redirect query string. A signed
+  // success redirect for an order that was never paid leaves it pending (Paymob says "intended").
+  test('Y8 signed success redirect without a real payment does not mark the order paid', async ({ app, browser }) => {
+    const { after } = await runLostWebhookRecoveryProbe(app, browser, { viaPublicUrl: true });
+    expect(after.payment_status).toBe('pending');
+    expect(after.pos_status).toBe('not_ready');
+    expect((await ctl<{ count: number }>('web-order-count', after.order_number)).count).toBe(0);
+  });
+
+  // turbo_tenant PR #20: the webhook is lost (here: rejected by a wrong HMAC secret), the
+  // customer comes back, and the return page asks Paymob, which says paid.
+  test('Y8b lost webhook: the return page asks Paymob and marks the card-paid order paid', async ({
+    app,
+    browser,
+    agent,
+  }) => {
+    if (!paymobCardTestsEnabled()) {
+      test.skip(true, PAYMOB_CARD_SKIP_REASON);
+      return;
+    }
+
+    const s = seed();
+    const placed = await placeOrder(app, browser, {
+      payment_method: 'paymob',
+      viaPublicUrl: true,
+      type: 'web_takeaway',
+      items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
+    });
+
+    try {
+      await ctl('paymob-webhook', 'block');
+      await payWithPaymobTestCard(browser, agent, placed.checkoutUrl!);
+      await expect(browser).toHaveURL(new RegExp(`/orders/${placed.orderId}/payment/callback`));
+
+      const paid = await waitFor(async () => {
+        const order = await ctl<SiteOrder>('order', placed.orderNumber);
+        return order.payment_status === 'completed' ? order : null;
+      }, 60_000);
+      expect(paid.payment_status).toBe('completed');
+    } finally {
+      await ctl('paymob-webhook', 'unblock');
+    }
+
+    const events = await ctl<PaymentEventsResult>('payment-events', placed.orderNumber);
+    expect(events.events.some((e) => e.event_type === 'INQUIRY')).toBe(true);
+
+    const sent = await waitForOrderSent(placed.orderNumber);
+    expect((await ctl<{ count: number }>('web-order-count', placed.orderNumber)).count).toBe(1);
+    assertPosTotalsMatch(sent, await ctl<PosOrder>('web-order', placed.orderNumber));
+  });
+
+  // turbo_tenant PR #20: the webhook is lost and the customer never comes back (the return page
+  // is blocked here); the scheduled payments:reconcile asks Paymob and marks the order paid.
+  test('Y8c lost webhook and no return: payments:reconcile marks the card-paid order paid', async ({
+    app,
+    browser,
+    agent,
+  }) => {
+    if (!paymobCardTestsEnabled()) {
+      test.skip(true, PAYMOB_CARD_SKIP_REASON);
+      return;
+    }
+
+    const s = seed();
+    const placed = await placeOrder(app, browser, {
+      payment_method: 'paymob',
+      viaPublicUrl: true,
+      type: 'web_takeaway',
+      items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
+    });
+
+    const callbackPattern = new RegExp(`/orders/${placed.orderId}/payment/callback`);
+    await browser.route(callbackPattern, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>return page blocked by the test</p>' });
+    });
+
+    try {
+      await ctl('paymob-webhook', 'block');
+      await payWithPaymobTestCard(browser, agent, placed.checkoutUrl!);
+      // Give a lost webhook time to arrive (it must be rejected) before checking.
+      await new Promise((r) => setTimeout(r, 5_000));
+      expect((await ctl<SiteOrder>('order', placed.orderNumber)).payment_status).toBe('pending');
+    } finally {
+      await ctl('paymob-webhook', 'unblock');
+      await browser.unroute(callbackPattern);
+    }
+
+    await ctl('backdate-order', placed.orderNumber, '15');
+    await ctl('reconcile-payments');
+
+    const paid = await ctl<SiteOrder>('order', placed.orderNumber);
+    expect(paid.payment_status).toBe('completed');
+    const sent = await waitForOrderSent(placed.orderNumber);
+    expect((await ctl<{ count: number }>('web-order-count', placed.orderNumber)).count).toBe(1);
+    assertPosTotalsMatch(sent, await ctl<PosOrder>('web-order', placed.orderNumber));
+  });
 
   test('Y9 paid order while POS is down keeps completed payment and follows retry schedule until POS recovers', async ({
     app,
