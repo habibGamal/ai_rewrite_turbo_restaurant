@@ -46,6 +46,7 @@ use App\Orders\Behaviors\CounterBehavior;
 use App\Orders\Behaviors\InstantSaleBehavior;
 use App\Orders\OrderBehaviorRegistry;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Policies\RolePolicy;
 use App\Services\FeatureService;
 use App\Services\Reports\ReportTerminalScope;
@@ -98,6 +99,7 @@ class AppServiceProvider extends ServiceProvider
             return $registry;
         });
         $this->app->scoped(OrderTypeCatalog::class);
+        $this->app->scoped(PaymentMethodCatalog::class);
         $this->app->scoped(CostHistoryRecorder::class);
         $this->app->scoped(TerminalSessionResolver::class);
         $this->app->scoped(ReportTerminalScope::class);

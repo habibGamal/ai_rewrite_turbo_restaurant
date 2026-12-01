@@ -50,6 +50,16 @@ class OrderTypeRow extends Model
     }
 
     /**
+     * Payment methods explicitly restricted to this order type.
+     *
+     * @return BelongsToMany<PaymentMethod, $this>
+     */
+    public function paymentMethods(): BelongsToMany
+    {
+        return $this->belongsToMany(PaymentMethod::class, 'order_type_payment_method', 'order_type_id', 'payment_method_id');
+    }
+
+    /**
      * The credit switches below are what the cashier and the server obey:
      * while the vendor keeps deferred payment off, every type behaves as
      * "pay in full", whatever its stored columns say.

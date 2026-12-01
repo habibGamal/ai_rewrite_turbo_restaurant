@@ -10,6 +10,7 @@ use App\Modules\BusinessType;
 use App\Modules\Module;
 use App\Services\FeatureService;
 use App\Services\SettingsService;
+use Database\Seeders\PaymentMethodSeeder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -76,6 +77,8 @@ class BusinessProfileService
         if (in_array(Module::RESTAURANT, $type->defaultModules(), true) && ! TableType::query()->exists()) {
             TableType::query()->create(['name' => 'صالة']);
         }
+
+        PaymentMethodSeeder::seedForBusinessType($type);
     }
 
     public function completed(): bool
