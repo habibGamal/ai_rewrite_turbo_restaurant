@@ -119,7 +119,7 @@ class OrderController extends Controller
 
             $payload = $this->orderPayload($order);
             // Loaded for receiptPayment only; the order cards never read the rows.
-            unset($payload['payments']);
+            unset($payload['payments'], $payload['external_orders']);
             $orders[] = $payload;
         }
 
@@ -646,7 +646,7 @@ class OrderController extends Controller
 
             if ($request->boolean('print')) {
                 try {
-                    $this->printService->printOrderReceipt($collected->fresh(['payments', 'items', 'customer']));
+                    $this->printService->printOrderReceipt($collected->fresh(['payments', 'items', 'customer', 'externalOrders.collections']));
                 } catch (Exception $printError) {
                     // The money is already recorded; a printer problem must not undo or hide that.
                     $this->loggingService->logAction('فشل في طباعة إيصال التحصيل', [

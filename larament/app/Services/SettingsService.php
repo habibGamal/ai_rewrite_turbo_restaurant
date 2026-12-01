@@ -84,6 +84,11 @@ class SettingsService
         return $this->get(SettingKey::RECEIPT_FOOTER->value, SettingKey::RECEIPT_FOOTER->defaultValue());
     }
 
+    public function showPaymentMethodsOnReceipt(): bool
+    {
+        return $this->getBoolean(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT);
+    }
+
     /**
      * Get dine-in service charge from settings
      */

@@ -338,10 +338,19 @@ export interface ExternalOrder {
   items: { id: number; external_product_id: number | null; name: string; quantity: number; price: number; total: number }[];
 }
 
+export interface ReceiptPaymentMethod {
+  code: string;
+  label: string;
+  amount: number;
+}
+
 export interface ReceiptPayment {
   paid: number;
   remaining: number;
   partial: boolean;
+  unpaid?: boolean;
+  showPaymentMethods?: boolean;
+  methods?: ReceiptPaymentMethod[];
 }
 
 export interface Receivable {
@@ -441,6 +450,7 @@ export type PageProps<T = {}> = T & {
     error?: string;
   };
   receiptFooter?: string;
+  showPaymentMethodsOnReceipt?: boolean;
   scaleBarcodePrefix?: string;
   tabsOrientation?: 'horizontal' | 'vertical';
   paymentMethods?: PaymentMethodOption[];

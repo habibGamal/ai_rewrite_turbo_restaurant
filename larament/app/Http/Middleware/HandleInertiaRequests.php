@@ -67,6 +67,7 @@ class HandleInertiaRequests extends Middleware
             'modules' => $moduleProps['modules'],
             'businessType' => $moduleProps['business_type'],
             'receiptFooter' => $settingsService->getReceiptFooter(),
+            'showPaymentMethodsOnReceipt' => $settingsService->showPaymentMethodsOnReceipt(),
             'scaleBarcodePrefix' => $settingsService->getScaleBarcodePrefix(),
             'tabsOrientation' => $settingsService->getCashierTabsOrientation(),
             'terminal' => $this->terminalProps($featureService),

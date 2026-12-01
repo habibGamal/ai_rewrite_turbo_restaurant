@@ -95,6 +95,21 @@ export interface ItemChange {
     updated_at: string;
 }
 
+export interface ReceiptPaymentMethod {
+    code: string;
+    label: string;
+    amount: number;
+}
+
+export interface ReceiptPayment {
+    paid: number;
+    remaining: number;
+    partial: boolean;
+    unpaid?: boolean;
+    showPaymentMethods?: boolean;
+    methods?: ReceiptPaymentMethod[];
+}
+
 export interface Order {
     id: number;
     terminal_id?: number | null;
@@ -122,6 +137,8 @@ export interface Order {
         status: 'ready' | 'in_progress';
     } | null;
     shift_id?: number;
+    payment_status?: PaymentStatus;
+    receiptPayment?: ReceiptPayment;
     credit?: {
         allow_partial_payment: boolean;
         allow_pay_later: boolean;
@@ -277,6 +294,7 @@ export interface PageProps {
     modules?: ModuleKey[];
     businessType?: BusinessType;
     receiptFooter: string;
+    showPaymentMethodsOnReceipt?: boolean;
     scaleBarcodePrefix?: string;
     tabsOrientation?: 'horizontal' | 'vertical';
     paymentMethods?: PaymentMethodOption[];
