@@ -25,6 +25,23 @@ class WebsiteSyncItem extends Model
 {
     public const KIND_STATUS = 'status';
 
+    /** A return processed on the POS (full or partial). */
+    public const KIND_RETURN = 'return';
+
+    /** The cashier changed an accepted cash order's lines or totals (ADR 0001). */
+    public const KIND_UPDATE = 'update';
+
+    /** Price or on/off of a POS item, from the products-source POS (ADR 0003). */
+    public const KIND_CATALOG = 'catalog';
+
+    /** Website path each kind is sent to. */
+    public const PATHS = [
+        self::KIND_STATUS => '/api/order-status',
+        self::KIND_RETURN => '/api/order-return',
+        self::KIND_UPDATE => '/api/order-update',
+        self::KIND_CATALOG => '/api/pos-catalog',
+    ];
+
     public const STATE_PENDING = 'pending';
 
     public const STATE_SENT = 'sent';

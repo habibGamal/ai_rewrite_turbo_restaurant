@@ -59,8 +59,16 @@ class WebOrderController extends Controller
         // Get all regions for the dropdown
         $regions = Region::orderBy('name')->get();
 
+        // Lines whose product is switched off on the POS: warn before accepting (e2e M4).
+        $inactiveProducts = $order->items
+            ->filter(fn ($item): bool => $item->product !== null && ! $item->product->is_active)
+            ->map(fn ($item): string => (string) $item->product->name)
+            ->unique()
+            ->values();
+
         return Inertia::render('Orders/ManageWebOrder', [
             'order' => $order,
+            'inactiveProducts' => $inactiveProducts,
             'orderDisplay' => $order->display()->toArray(),
             'categories' => $categories,
             'drivers' => $drivers,

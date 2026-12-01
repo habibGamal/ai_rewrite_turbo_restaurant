@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Website sync, batch 5: returns of web orders (full → «مرتجع» on the website, partial → returned lines and amount), edits of accepted cash web orders (new totals) and catalog changes from the products-source POS (price and on/off, to every linked website product) go to the website through the sync queue. `web_pos_diff` is now the real price gap (a coupon alone is 0), shown as «فرق سعر بين الموقع ونقطة البيع» on the web order screen; a pending web order with a switched-off product shows a warning before accept. See `docs/dev/website-integration.md`.
 - Website sync queue (ADR 0002): a web order status change on the POS always commits; the update to the website is queued (`website_sync_items`, `website-sync:send` every minute), reads the current website URL and token at every send, retries 1/5/15 minutes then hourly for 24 hours, and pauses with a red banner on a wrong URL or token. Saving the website settings runs «اختبار الاتصال» and resumes the queue; a dashboard widget shows waiting and failed updates with «إعادة المحاولة الآن». Card-paid web orders can only be accepted or refused (ADR 0001). e2e S7/S8 now check the new behaviour. See `docs/dev/website-integration.md`.
 - Added `pos:import-history` Artisan command and `App\Services\HistoryImport` pipeline to validate, dry-run, import, roll back, and platform-push historical POS orders from Excel workbooks without firing model observers or altering stock. See `docs/dev/ops/history-import.md`.
 
