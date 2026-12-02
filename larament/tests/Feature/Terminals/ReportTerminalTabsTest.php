@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\SettingKey;
 use App\Filament\Pages\Reports\CurrentShiftReport;
 use App\Filament\Pages\Reports\PeriodShiftReport;
@@ -59,7 +58,7 @@ function sellOn(TerminalSession $session, float $total): Order
         'order_id' => $order->id,
         'shift_id' => $session->shift_id,
         'amount' => $total,
-        'method' => PaymentMethod::CASH->value,
+        'method' => 'cash',
         'paid_at' => now(),
     ]);
     $resolver->setCurrent(null);

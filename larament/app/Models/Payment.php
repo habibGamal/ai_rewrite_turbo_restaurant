@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTerminalSession;
-use BackedEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,9 +23,9 @@ class Payment extends Model
         'amount' => 'decimal:2',
     ];
 
-    protected function setMethodAttribute(BackedEnum|string $value): void
+    protected function setMethodAttribute(string $value): void
     {
-        $this->attributes['method'] = $value instanceof BackedEnum ? (string) $value->value : $value;
+        $this->attributes['method'] = $value;
     }
 
     public function order(): BelongsTo

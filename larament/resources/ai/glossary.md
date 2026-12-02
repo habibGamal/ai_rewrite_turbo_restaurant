@@ -43,6 +43,7 @@ Every metric the tools return, in English and Arabic. Each tool result also carr
 | Term | المصطلح | Meaning |
 |---|---|---|
 | expected cash | النقدية المتوقعة | Start cash + cash payments + cash revenues − expenses − cash refunds (and the other cash flows the shift records). |
+| payment methods | طرق الدفع | Configurable tender methods (e.g. `cash` كاش, `card` فيزا, or custom methods). Only `cash` affects physical drawer cash; all other methods are non-cash. |
 | counted cash | النقدية الفعلية | Cash the cashier counted at close. |
 | cash difference | فرق النقدية | Counted − expected. Negative is a shortage (عجز), positive a surplus (زيادة). |
 | net (expenses report) | الصافي | Order revenue net + other revenues − expenses. |

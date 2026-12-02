@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Filament\Widgets\CurrentShiftCreditCollectionsTable;
 use App\Filament\Widgets\CurrentShiftExpensesDetailsTable;
@@ -251,6 +250,6 @@ describe('shift close expected cash', function () {
             ->and((float) $closed->losses_amount)->toBe(-20.0)
             ->and($closed->has_deficit)->toBeFalse();
 
-        expect(Payment::query()->where('method', PaymentMethod::CASH)->count())->toBe(0);
+        expect(Payment::query()->where('method', 'cash')->count())->toBe(0);
     });
 });

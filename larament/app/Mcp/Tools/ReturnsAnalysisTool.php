@@ -80,8 +80,16 @@ class ReturnsAnalysisTool extends BusinessTool
             'refunded' => $summary['returnsAmount'],
             'profit_lost' => $summary['returnsProfitImpact'],
             'cash_refunds' => $summary['cashRefunds'],
-            'card_refunds' => $summary['cardRefunds'],
-            'talabat_card_refunds' => $summary['talabatCardRefunds'],
+            'refunds_by_method' => array_map(
+                fn (array $method): array => [
+                    'code' => (string) $method['code'],
+                    'label' => (string) $method['label'],
+                    'amount' => round((float) $method['amount'], 2),
+                    'is_cash' => (bool) $method['is_cash'],
+                    'is_active' => (bool) $method['is_active'],
+                ],
+                $summary['refundMethods'],
+            ),
             'restocked_quantity' => $summary['restockedQuantity'],
             'damaged_quantity' => $summary['damagedQuantity'],
             'damaged_amount' => $summary['damagedAmount'],

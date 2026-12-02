@@ -76,7 +76,17 @@ final class AiViews
             'ai_payments' => [
                 'description' => 'Payments received against orders. المدفوعات.',
                 'sql' => 'SELECT id, order_id, shift_id, method, amount, created_at FROM payments',
-                'columns' => ['method' => 'cash, card, talabat_card.'],
+                'columns' => ['method' => 'Configured payment method code (for example cash, card, or custom codes in ai_payment_methods). Only cash affects physical drawer cash.'],
+            ],
+            'ai_payment_methods' => [
+                'description' => 'Configured payment methods and their Arabic labels. طرق الدفع.',
+                'sql' => 'SELECT id, code, label, sort_order, is_active, is_protected FROM payment_methods',
+                'columns' => [
+                    'code' => 'Immutable method code stored in ai_payments.method.',
+                    'label' => 'Arabic display label.',
+                    'is_active' => '1 = active for new payments, 0 = archived.',
+                    'is_protected' => '1 = built-in protected method (cash, card).',
+                ],
             ],
             'ai_shifts' => [
                 'description' => 'Cashier shifts with their cash count. الورديات.',

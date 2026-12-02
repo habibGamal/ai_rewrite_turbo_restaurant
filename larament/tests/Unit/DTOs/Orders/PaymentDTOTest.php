@@ -1,7 +1,6 @@
 <?php
 
 use App\DTOs\Orders\PaymentDTO;
-use App\Enums\PaymentMethod;
 
 describe('PaymentDTO', function () {
     it('can be created with valid data', function () {
@@ -34,10 +33,10 @@ describe('PaymentDTO', function () {
             ->and($dto->shiftId)->toBe(1);
     });
 
-    it('normalizes legacy enum values to string code', function () {
+    it('trims payment method codes and serializes to array', function () {
         $dto = new PaymentDTO(
             amount: 50.00,
-            method: PaymentMethod::TALABAT_CARD,
+            method: ' talabat_card ',
             orderId: 3,
             shiftId: 2
         );
