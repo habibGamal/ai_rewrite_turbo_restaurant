@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Orders\RelationManagers;
 
-use App\Enums\PaymentMethod;
+use App\Orders\PaymentMethodCatalog;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -45,6 +45,8 @@ class PaymentsRelationManager extends RelationManager
                 TextColumn::make('method')
                     ->label('طريقة الدفع')
                     ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => $state !== null ? app(PaymentMethodCatalog::class)->labelFor((string) $state) : '-')
+                    ->color(fn (mixed $state): string => $state !== null ? app(PaymentMethodCatalog::class)->badgeColorFor((string) $state) : 'gray')
                     ->sortable(),
 
                 TextColumn::make('shift.id')
@@ -66,7 +68,7 @@ class PaymentsRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('method')
                     ->label('طريقة الدفع')
-                    ->options(PaymentMethod::class),
+                    ->options(fn (): array => app(PaymentMethodCatalog::class)->options()),
 
                 Filter::make('amount')
                     ->label('المبلغ')

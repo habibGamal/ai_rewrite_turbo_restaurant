@@ -421,8 +421,9 @@ describe('details', function () {
         expect($mix['delivery'])->toBe(['total' => 300.0, 'methods' => ['cash' => 200.0, 'card' => 100.0]]);
 
         livewire(ChannelPaymentsWidget::class, ['pageFilters' => []])
-            ->assertSee('نقدي')
+            ->assertSee('كاش')
             ->assertSee('66.7%')
+            ->assertSee('فيزا طلبات')
             ->assertDontSee('بطاقة طلبات');
     });
 

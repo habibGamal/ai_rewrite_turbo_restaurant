@@ -66,6 +66,16 @@ final class PaymentMethodCatalog
         return $method instanceof PaymentMethod ? $method->label : $code;
     }
 
+    public function badgeColorFor(string $code): string
+    {
+        return match ($code) {
+            PaymentMethod::CODE_CASH => 'success',
+            PaymentMethod::CODE_CARD => 'info',
+            PaymentMethod::CODE_TALABAT_CARD => 'warning',
+            default => 'primary',
+        };
+    }
+
     /**
      * @return array<string, string>
      */

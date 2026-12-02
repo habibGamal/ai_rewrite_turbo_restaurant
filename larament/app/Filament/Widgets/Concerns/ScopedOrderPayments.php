@@ -13,6 +13,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Report order tables show only the money taken inside the report's shifts. Without this, an
@@ -45,6 +46,67 @@ trait ScopedOrderPayments
         }
 
         return max(0.0, round((float) $record->total - self::paidInScope($record), 2));
+    }
+
+    /**
+     * @return list<TextColumn>
+     */
+    protected function scopedPerMethodPaymentColumns(QueryBuilder $scope): array
+    {
+        $usedCodes = $this->reportTerminal()->money(
+            DB::table('payments')->whereIn('payments.shift_id', clone $scope),
+            'payments.terminal_session_id',
+        )
+            ->distinct()
+            ->pluck('payments.method')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->all();
+
+        $methods = app(PaymentMethodCatalog::class)->summarizeAmounts([], $usedCodes);
+        $reserved = [
+            'id', 'order_number', 'shift.start_at', 'status', 'type', 'customer.name',
+            'sub_total', 'tax', 'service', 'discount', 'total', 'profit', 'payments',
+            'payment_status', 'paid_in_scope', 'uncollected_in_scope', 'user.name',
+            'terminal.name', 'created_at',
+        ];
+
+        $columns = [];
+        foreach ($methods as $method) {
+            $code = (string) $method['code'];
+            $columnName = in_array($code, $reserved, true) ? 'payment_method_'.$code : $code;
+
+            $columns[] = TextColumn::make($columnName)
+                ->label('مدفوع '.$method['label'])
+                ->state(function (Order $record) use ($code): string {
+                    $amount = (float) $record->payments
+                        ->where('method', $code)
+                        ->sum('amount');
+
+                    return $amount > 0 ? number_format($amount, 2) : 'غير محدد';
+                })
+                ->color('primary')
+                ->toggleable();
+        }
+
+        return $columns;
+    }
+
+    protected function scopedPaymentMethodsSummaryColumn(): TextColumn
+    {
+        return TextColumn::make('payments')
+            ->label('طرق الدفع')
+            ->state(function (Order $record): string {
+                $catalog = app(PaymentMethodCatalog::class);
+                $methods = $record->payments
+                    ->pluck('method')
+                    ->map(fn (mixed $method): string => $catalog->labelFor((string) $method))
+                    ->unique()
+                    ->implode(', ');
+
+                return $methods ?: 'غير محدد';
+            })
+            ->color('primary')
+            ->toggleable();
     }
 
     /**
