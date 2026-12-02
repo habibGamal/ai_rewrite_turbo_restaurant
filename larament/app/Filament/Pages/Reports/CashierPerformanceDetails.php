@@ -2,16 +2,24 @@
 
 namespace App\Filament\Pages\Reports;
 
+use App\Filament\Components\ReportTerminalTabs;
 use App\Models\User;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\ShiftsReportService;
+use App\Terminals\UserTerminalLock;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 
-class CashierPerformanceDetails extends Page
+class CashierPerformanceDetails extends Page implements HasForms
 {
+    use InteractsWithForms;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user';
 
     protected static string|\UnitEnum|null $navigationGroup = 'التقارير';
@@ -37,6 +45,9 @@ class CashierPerformanceDetails extends Page
     public ?string $presetPeriod = null;
 
     public array $shifts = [];
+
+    /** @var array<string, mixed>|null */
+    public ?array $data = [];
 
     public static function canAccess(): bool
     {
@@ -84,6 +95,23 @@ class CashierPerformanceDetails extends Page
             $this->endDate ??= now()->endOfDay()->toDateString();
             $this->presetPeriod ??= 'last_7_days';
         }
+
+        $locked = UserTerminalLock::forUser();
+        $terminal = request()->query(ReportTerminalScope::FILTER);
+        $this->getForm('form')?->fill([
+            ReportTerminalScope::FILTER => $locked !== null
+                ? (string) $locked
+                : (filled($terminal) ? (string) $terminal : ReportTerminalScope::ALL),
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                ReportTerminalTabs::make(fn (): array => $this->getResolvedFilter()['shiftIds']),
+            ])
+            ->statePath('data');
     }
 
     public function getResolvedFilter(): array
@@ -104,11 +132,17 @@ class CashierPerformanceDetails extends Page
                 ->toArray();
         }
 
+        $locked = UserTerminalLock::forUser();
+        $terminal = $locked !== null
+            ? (string) $locked
+            : (string) ($this->data[ReportTerminalScope::FILTER] ?? ReportTerminalScope::ALL);
+
         return [
             'filterType' => $this->filterType,
             'shiftIds' => $shiftIds,
             'startDate' => $startDateCarbon?->toDateTimeString(),
             'endDate' => $endDateCarbon?->toDateTimeString(),
+            'terminal' => $terminal,
             'hasFilter' => true,
         ];
     }

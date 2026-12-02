@@ -48,6 +48,13 @@ class ShiftsReportService
     {
         $query = DB::table('shifts')->select('shifts.id');
 
+        if (($lockedId = $this->terminal()->lockedTerminalId()) !== null) {
+            $query->whereIn(
+                'shifts.id',
+                DB::table('terminal_sessions')->select('shift_id')->where('terminal_id', $lockedId),
+            );
+        }
+
         if ($shiftIds !== null && $shiftIds !== []) {
             return $query->whereIn('shifts.id', $shiftIds);
         }

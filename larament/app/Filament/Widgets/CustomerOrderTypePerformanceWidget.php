@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
@@ -14,6 +15,7 @@ class CustomerOrderTypePerformanceWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'أداء العملاء حسب نوع الطلب';
 
@@ -30,6 +32,8 @@ class CustomerOrderTypePerformanceWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $startDate = $this->pageFilters['startDate'] ?? $defaultStart;
         $endDate = $this->pageFilters['endDate'] ?? $defaultEnd;

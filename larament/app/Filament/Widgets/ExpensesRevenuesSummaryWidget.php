@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\Reports\ExpensesRevenuesReportService;
 use App\Services\ShiftsReportService;
@@ -17,6 +18,7 @@ use Filament\Widgets\Widget;
 class ExpensesRevenuesSummaryWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -36,6 +38,8 @@ class ExpensesRevenuesSummaryWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $shiftIds = app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->pageFilters);
 
         return [

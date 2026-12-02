@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use Filament\Widgets\ChartWidget;
@@ -15,6 +16,7 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 class ChannelChangeWidget extends ChartWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'التغير عن فترة المقارنة';
 
@@ -49,6 +51,8 @@ class ChannelChangeWidget extends ChartWidget
      */
     public function changes(): array
     {
+        $this->reportTerminal();
+
         $report = app(ChannelPerformanceReportService::class)->report(ChannelReportFilters::fromArray($this->pageFilters));
         $metric = in_array($this->filter, ['net_sales', 'orders', 'avg_order'], true) ? $this->filter : 'net_sales';
 

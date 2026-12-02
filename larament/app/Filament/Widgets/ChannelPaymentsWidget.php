@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
@@ -15,6 +16,7 @@ use Filament\Widgets\Widget;
 class ChannelPaymentsWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -49,6 +51,8 @@ class ChannelPaymentsWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $service = app(ChannelPerformanceReportService::class);
         $filters = ChannelReportFilters::fromArray($this->pageFilters);
         $mix = $service->paymentMix($filters);

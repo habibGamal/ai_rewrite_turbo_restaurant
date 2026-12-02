@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Exports\CashierCommissionTableExporter;
 use App\Filament\Pages\Reports\CashierPerformanceDetails;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\User;
 use App\Services\CashierCommissionReportService;
 use App\Services\ShiftsReportService;
@@ -23,6 +24,7 @@ class CashierCommissionTableWidget extends BaseWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ShiftsReportService $shiftsReportService;
 
@@ -45,6 +47,8 @@ class CashierCommissionTableWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $terminal = $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
         $shiftIds = [];
         $startDate = null;
@@ -180,11 +184,15 @@ class CashierCommissionTableWidget extends BaseWidget
                     ->label('تفاصيل الأداء')
                     ->icon('heroicon-o-chart-bar')
                     ->color('primary')
-                    ->url(function (User $record) use ($filterType, $startDate, $endDate): string {
+                    ->url(function (User $record) use ($filterType, $startDate, $endDate, $terminal): string {
                         $params = [
                             'record' => $record->id,
                             'filterType' => $filterType,
                         ];
+
+                        if (($terminalId = $terminal->id()) !== null) {
+                            $params['terminal'] = (string) $terminalId;
+                        }
 
                         if ($filterType === 'shifts') {
                             $params['shifts'] = $this->pageFilters['shifts'] ?? [];

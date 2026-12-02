@@ -2,9 +2,14 @@
 
 namespace App\Filament\Pages\Reports;
 
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
+use App\Models\Expense;
+use App\Models\Order;
 use App\Models\Shift;
+use App\Models\Terminal;
 use App\Orders\PaymentMethodCatalog;
+use App\Services\Reports\ReportTerminalScope;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -46,13 +51,20 @@ class ShiftLogsReport extends Page implements HasForms
     {
         return $schema
             ->components([
+                ReportTerminalTabs::make()
+                    ->afterStateUpdated(fn () => $this->loadLogs()),
                 Section::make('اختيار الوردية')
                     ->description('اختر الوردية لعرض سجل الأنشطة الخاص بها')
                     ->schema([
                         Select::make('shift_id')
                             ->label('الوردية')
                             ->options(function () {
+                                $scope = app(ReportTerminalScope::class);
+                                $scope->setFromFilters($this->data);
+                                $terminalId = $scope->id();
+
                                 return Shift::with('user')
+                                    ->when($terminalId !== null, fn ($query) => $query->whereHas('terminalSessions', fn ($sessions) => $sessions->where('terminal_id', $terminalId)))
                                     ->orderBy('start_at', 'desc')
                                     ->get()
                                     ->mapWithKeys(function ($shift) {
@@ -112,6 +124,10 @@ class ShiftLogsReport extends Page implements HasForms
 
     public function loadLogs(): void
     {
+        $scope = app(ReportTerminalScope::class);
+        $scope->setFromFilters($this->data);
+        $terminalId = $scope->id();
+
         $shiftId = $this->data['shift_id'] ?? null;
         $logLevel = $this->data['log_level'] ?? 'all';
         $actionFilter = $this->data['action_filter'] ?? 'all';
@@ -125,7 +141,7 @@ class ShiftLogsReport extends Page implements HasForms
         }
 
         $shift = Shift::with('user')->find($shiftId);
-        if (! $shift) {
+        if (! $shift || ($terminalId !== null && ! $shift->terminalSessions()->where('terminal_id', $terminalId)->exists())) {
             $this->logEntries = [];
             $this->selectedShiftInfo = null;
 
@@ -149,7 +165,79 @@ class ShiftLogsReport extends Page implements HasForms
         }
 
         $logContent = file_get_contents($logPath);
-        $this->logEntries = $this->parseLogContent($logContent, $logLevel, $actionFilter, $orderId);
+        $entries = $this->parseLogContent($logContent, $logLevel, $actionFilter, $orderId);
+
+        if ($terminalId !== null) {
+            $entries = $this->filterEntriesByTerminal($entries, $terminalId);
+        }
+
+        $this->logEntries = $entries;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $entries
+     * @return array<int, array<string, mixed>>
+     */
+    private function filterEntriesByTerminal(array $entries, int $terminalId): array
+    {
+        $orderIds = [];
+        $expenseIds = [];
+
+        foreach ($entries as $entry) {
+            $context = $entry['context'] ?? [];
+            if (isset($context['order_id']) && is_numeric($context['order_id'])) {
+                $orderIds[] = (int) $context['order_id'];
+            }
+            if (isset($context['expense_id']) && is_numeric($context['expense_id'])) {
+                $expenseIds[] = (int) $context['expense_id'];
+            }
+        }
+
+        $orderTerminals = $orderIds === []
+            ? []
+            : Order::query()
+                ->whereIn('id', array_values(array_unique($orderIds)))
+                ->pluck('terminal_id', 'id')
+                ->all();
+
+        $expenseTerminals = $expenseIds === []
+            ? []
+            : Expense::query()
+                ->whereIn('id', array_values(array_unique($expenseIds)))
+                ->with('terminalSession:id,terminal_id')
+                ->get()
+                ->mapWithKeys(fn (Expense $expense): array => [$expense->id => $expense->terminalSession?->terminal_id])
+                ->all();
+
+        $terminalName = Terminal::query()->whereKey($terminalId)->value('name');
+
+        return array_values(array_filter($entries, function (array $entry) use ($terminalId, $orderTerminals, $expenseTerminals, $terminalName): bool {
+            $context = $entry['context'] ?? [];
+
+            if (array_key_exists('terminal_id', $context) && $context['terminal_id'] !== null && (int) $context['terminal_id'] !== $terminalId) {
+                return false;
+            }
+
+            if (isset($context['order_id']) && is_numeric($context['order_id'])) {
+                $oid = (int) $context['order_id'];
+                if (array_key_exists($oid, $orderTerminals) && (int) $orderTerminals[$oid] !== $terminalId) {
+                    return false;
+                }
+            }
+
+            if (isset($context['expense_id']) && is_numeric($context['expense_id'])) {
+                $eid = (int) $context['expense_id'];
+                if (array_key_exists($eid, $expenseTerminals) && (int) $expenseTerminals[$eid] !== $terminalId) {
+                    return false;
+                }
+            }
+
+            if (isset($context['terminal']) && is_string($context['terminal']) && $terminalName !== null && $context['terminal'] !== $terminalName) {
+                return false;
+            }
+
+            return true;
+        }));
     }
 
     private function parseLogContent(string $content, string $logLevel, string $actionFilter = 'all', ?string $orderId = null): array

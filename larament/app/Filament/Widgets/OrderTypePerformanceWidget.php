@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ProductsSalesReportService;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -13,6 +14,7 @@ class OrderTypePerformanceWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'أداء المبيعات حسب نوع الطلب';
 
@@ -27,6 +29,8 @@ class OrderTypePerformanceWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         $performance = $this->getOrderTypePerformance();
         // dd($performance);
         $labels = [];

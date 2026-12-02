@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Services\Reports\CustomerReportThresholds;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,11 +25,14 @@ class CustomersPerformanceReportService
 
     public function getOrdersQuery(?string $startDate = null, ?string $endDate = null)
     {
-        return Order::query()
-            ->where('status', OrderStatus::COMPLETED)
-            ->whereNotNull('orders.customer_id')
-            ->when($startDate, fn ($query) => $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay()))
-            ->when($endDate, fn ($query) => $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay()));
+        return app(ReportTerminalScope::class)->orders(
+            Order::query()
+                ->where('status', OrderStatus::COMPLETED)
+                ->whereNotNull('orders.customer_id')
+                ->when($startDate, fn ($query) => $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay()))
+                ->when($endDate, fn ($query) => $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay())),
+            'orders.terminal_id',
+        );
     }
 
     /**
@@ -41,28 +45,36 @@ class CustomersPerformanceReportService
             ->selectRaw('SUM(quantity) as qty')
             ->groupBy('order_id');
 
-        $returns = DB::table('order_return_items as ori')
-            ->join('order_returns as orr', 'orr.id', '=', 'ori.order_return_id')
-            ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
-            ->select('orr.order_id')
-            ->selectRaw('SUM(ori.refund_amount) as refund')
-            ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL THEN ori.quantity ELSE 0 END) as qty')
-            ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 1 THEN ori.quantity * COALESCE(roi.cost, 0) ELSE 0 END) as cost_back')
-            ->groupBy('orr.order_id');
+        $terminalScope = app(ReportTerminalScope::class);
 
-        return DB::table('orders')
-            ->leftJoinSub($items, 'oi', 'oi.order_id', '=', 'orders.id')
-            ->leftJoinSub($returns, 'rt', 'rt.order_id', '=', 'orders.id')
-            ->where('orders.status', OrderStatus::COMPLETED->value)
-            ->when($startDate, fn ($query) => $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay()))
-            ->when($endDate, fn ($query) => $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay()))
-            ->select(['orders.id', 'orders.customer_id', 'orders.type', 'orders.created_at'])
-            ->selectRaw("CASE WHEN COALESCE(orders.return_status, 'none') = 'full_return' THEN 0 ELSE 1 END as counted")
-            ->selectRaw('COALESCE(orders.total, 0) - COALESCE(rt.refund, 0) as net_sales')
-            ->selectRaw('COALESCE(orders.profit, 0) - COALESCE(rt.refund, 0) + COALESCE(rt.cost_back, 0) as net_profit')
-            ->selectRaw('COALESCE(oi.qty, 0) - COALESCE(rt.qty, 0) as net_qty')
-            ->selectRaw('COALESCE(orders.discount, 0) as discount')
-            ->selectRaw('COALESCE(rt.refund, 0) as refund');
+        $returns = $terminalScope->money(
+            DB::table('order_return_items as ori')
+                ->join('order_returns as orr', 'orr.id', '=', 'ori.order_return_id')
+                ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
+                ->select('orr.order_id')
+                ->selectRaw('SUM(ori.refund_amount) as refund')
+                ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL THEN ori.quantity ELSE 0 END) as qty')
+                ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 1 THEN ori.quantity * COALESCE(roi.cost, 0) ELSE 0 END) as cost_back')
+                ->groupBy('orr.order_id'),
+            'orr.terminal_session_id',
+        );
+
+        return $terminalScope->orders(
+            DB::table('orders')
+                ->leftJoinSub($items, 'oi', 'oi.order_id', '=', 'orders.id')
+                ->leftJoinSub($returns, 'rt', 'rt.order_id', '=', 'orders.id')
+                ->where('orders.status', OrderStatus::COMPLETED->value)
+                ->when($startDate, fn ($query) => $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay()))
+                ->when($endDate, fn ($query) => $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay()))
+                ->select(['orders.id', 'orders.customer_id', 'orders.type', 'orders.created_at'])
+                ->selectRaw("CASE WHEN COALESCE(orders.return_status, 'none') = 'full_return' THEN 0 ELSE 1 END as counted")
+                ->selectRaw('COALESCE(orders.total, 0) - COALESCE(rt.refund, 0) as net_sales')
+                ->selectRaw('COALESCE(orders.profit, 0) - COALESCE(rt.refund, 0) + COALESCE(rt.cost_back, 0) as net_profit')
+                ->selectRaw('COALESCE(oi.qty, 0) - COALESCE(rt.qty, 0) as net_qty')
+                ->selectRaw('COALESCE(orders.discount, 0) as discount')
+                ->selectRaw('COALESCE(rt.refund, 0) as refund'),
+            'orders.terminal_id',
+        );
     }
 
     /** @return Builder<Customer> */
@@ -172,12 +184,15 @@ class CustomersPerformanceReportService
             ->selectRaw('COALESCE(SUM(CASE WHEN c.orders > 1 THEN 1 ELSE 0 END), 0) as returning_customers')
             ->first();
 
-        $firstOrders = DB::table('orders')
-            ->where('status', OrderStatus::COMPLETED->value)
-            ->whereNotNull('customer_id')
-            ->select('customer_id')
-            ->selectRaw('MIN(created_at) as first_at')
-            ->groupBy('customer_id');
+        $firstOrders = app(ReportTerminalScope::class)->orders(
+            DB::table('orders')
+                ->where('status', OrderStatus::COMPLETED->value)
+                ->whereNotNull('customer_id')
+                ->select('customer_id')
+                ->selectRaw('MIN(created_at) as first_at')
+                ->groupBy('customer_id'),
+            'orders.terminal_id',
+        );
 
         $newCustomers = DB::query()->fromSub($firstOrders, 'fo')
             ->where('fo.first_at', '>=', Carbon::parse($startDate)->startOfDay())

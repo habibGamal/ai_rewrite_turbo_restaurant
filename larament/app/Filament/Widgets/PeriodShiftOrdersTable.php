@@ -12,6 +12,7 @@ use App\Services\FeatureService;
 use App\Services\PrintService;
 use App\Services\ShiftsReportService;
 use App\Support\ReportVisibility;
+use App\Terminals\UserTerminalLock;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -201,7 +202,7 @@ class PeriodShiftOrdersTable extends BaseWidget
                 SelectFilter::make('terminal_id')
                     ->label('منفذ البيع')
                     ->relationship('terminal', 'name')
-                    ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled()),
+                    ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled() && UserTerminalLock::forUser() === null),
 
                 $this->scopedPaymentMethodFilter($scope),
 

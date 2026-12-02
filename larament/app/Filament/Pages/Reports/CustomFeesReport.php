@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodWithShiftFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\CustomFees\CustomFeesLinesTable;
 use App\Filament\Widgets\CustomFees\CustomFeesSummaryTable;
@@ -34,14 +35,15 @@ class CustomFeesReport extends BaseDashboard
 
     public function filtersForm(Schema $schema): Schema
     {
-        return $schema->components(
-            PeriodWithShiftFilterFormComponent::make(
+        return $schema->components([
+            ReportTerminalTabs::make(fn () => app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->filters)),
+            ...PeriodWithShiftFilterFormComponent::make(
                 'اختر الفترة الزمنية لعرض الرسوم الإضافية',
                 'اختر الشفتات المحددة',
                 'last_7_days',
                 6
-            )
-        );
+            ),
+        ]);
     }
 
     public function getWidgets(): array

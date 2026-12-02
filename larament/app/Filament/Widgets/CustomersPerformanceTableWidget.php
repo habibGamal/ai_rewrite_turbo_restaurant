@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Exports\CustomersPerformanceTableExporter;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\CustomerReportThresholds;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 class CustomersPerformanceTableWidget extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -29,6 +31,8 @@ class CustomersPerformanceTableWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $startDate = $this->pageFilters['startDate'] ?? $defaultStart;
         $endDate = $this->pageFilters['endDate'] ?? $defaultEnd;

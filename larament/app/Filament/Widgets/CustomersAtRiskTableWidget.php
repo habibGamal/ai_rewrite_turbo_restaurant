@@ -2,22 +2,29 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\Reports\CustomerReportThresholds;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
 
 class CustomersAtRiskTableWidget extends BaseWidget
 {
+    use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
+
     protected int|string|array $columnSpan = 'full';
 
     protected static bool $isLazy = false;
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         $t = app(CustomerReportThresholds::class)->all();
 
         return $table

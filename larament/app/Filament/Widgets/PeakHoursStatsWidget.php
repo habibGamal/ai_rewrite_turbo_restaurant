@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\PeakHoursPerformanceReportService;
 use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -15,6 +16,7 @@ class PeakHoursStatsWidget extends BaseWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected PeakHoursPerformanceReportService $peakHoursReportService;
 
@@ -25,6 +27,8 @@ class PeakHoursStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         $analysis = $this->getPeakAnalysis();
 
         $bestPeriod = $analysis['best_period'];

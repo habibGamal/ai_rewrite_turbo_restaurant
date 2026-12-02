@@ -17,7 +17,9 @@ use App\Filament\Widgets\PeriodShiftOrdersStats;
 use App\Filament\Widgets\PeriodShiftOrdersTable;
 use App\Filament\Widgets\Returns\ShiftReturnsTable;
 use App\Filament\Widgets\Terminals\PeriodShiftDrawersTable;
+use App\Models\TerminalSession;
 use App\Services\ShiftsReportService;
+use App\Terminals\UserTerminalLock;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -64,7 +66,17 @@ class PeriodShiftReport extends BaseDashboard
     {
         $shifts = array_values(array_filter((array) ($this->filters['shifts'] ?? [])));
 
-        return ($this->filters['filterType'] ?? 'period') === 'shifts' && count($shifts) === 1 ? (int) $shifts[0] : null;
+        if (($this->filters['filterType'] ?? 'period') !== 'shifts' || count($shifts) !== 1) {
+            return null;
+        }
+
+        $shiftId = (int) $shifts[0];
+        if (($lockedId = UserTerminalLock::forUser()) !== null
+            && ! TerminalSession::query()->where('shift_id', $shiftId)->where('terminal_id', $lockedId)->exists()) {
+            return null;
+        }
+
+        return $shiftId;
     }
 
     public function filtersForm(Schema $schema): Schema

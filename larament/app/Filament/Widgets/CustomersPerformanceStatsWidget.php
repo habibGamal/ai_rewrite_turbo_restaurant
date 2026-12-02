@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
@@ -12,6 +13,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class CustomersPerformanceStatsWidget extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -19,6 +21,8 @@ class CustomersPerformanceStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $kpis = app(CustomersPerformanceReportService::class)->getKpis(
             $this->pageFilters['startDate'] ?? $defaultStart,

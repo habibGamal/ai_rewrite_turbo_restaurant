@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Support\ReportVisibility;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
@@ -24,6 +25,9 @@ class CustomersPerformanceTableExporter extends Exporter
         $component = app('livewire')->current();
         $filters = $component instanceof CustomersPerformanceTableWidget ? ($component->pageFilters ?? []) : null;
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
+        if ($filters !== null) {
+            app(ReportTerminalScope::class)->setFromFilters($filters);
+        }
         $types = $filters === null
             ? app(ReportOrderTypesService::class)->forQuery(Order::query()->where('status', OrderStatus::COMPLETED))
             : app(CustomersPerformanceReportService::class)->getReportOrderTypes($filters['startDate'] ?? $defaultStart, $filters['endDate'] ?? $defaultEnd);

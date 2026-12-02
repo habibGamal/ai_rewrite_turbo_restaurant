@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\Reports\EquipmentReportService;
 use App\Services\ShiftsReportService;
@@ -14,6 +15,7 @@ use Filament\Widgets\TableWidget as BaseWidget;
 class EquipmentReportTable extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -23,6 +25,8 @@ class EquipmentReportTable extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         $scope = app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->pageFilters);
         $query = app(EquipmentReportService::class)->perEquipmentQuery($scope, $this->pageFilters['order_type'] ?? null);
 

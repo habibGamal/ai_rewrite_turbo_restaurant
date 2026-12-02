@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use App\Support\ReportVisibility;
@@ -17,6 +18,7 @@ use Filament\Widgets\Widget;
 class ChannelComparisonTableWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -53,6 +55,8 @@ class ChannelComparisonTableWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $report = app(ChannelPerformanceReportService::class)->report(ChannelReportFilters::fromArray($this->pageFilters));
 
         $showProfit = ReportVisibility::canViewProfit();

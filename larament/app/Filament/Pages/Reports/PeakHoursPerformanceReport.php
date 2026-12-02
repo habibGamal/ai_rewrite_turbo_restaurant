@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\DailyPerformanceChartWidget;
 use App\Filament\Widgets\HourlyPerformanceChartWidget;
@@ -10,6 +11,7 @@ use App\Filament\Widgets\HourlyPerformanceTableWidget;
 use App\Filament\Widgets\NoPeakHoursSalesInPeriodWidget;
 use App\Filament\Widgets\PeakHoursStatsWidget;
 use App\Services\PeakHoursPerformanceReportService;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Schemas\Schema;
@@ -41,6 +43,7 @@ class PeakHoursPerformanceReport extends BaseDashboard
     {
         return $schema
             ->components([
+                ReportTerminalTabs::make(),
                 PeriodFilterFormComponent::make(
                     'اختر الفترة الزمنية لتحليل أداء ساعات الذروة والأنماط الزمنية',
                     'last_30_days',
@@ -51,6 +54,8 @@ class PeakHoursPerformanceReport extends BaseDashboard
 
     public function getWidgets(): array
     {
+        app(ReportTerminalScope::class)->setFromFilters($this->filters);
+
         $startDate = $this->filters['startDate'] ?? now()->subDays(29)->startOfDay()->toDateString();
         $endDate = $this->filters['endDate'] ?? now()->endOfDay()->toDateString();
 

@@ -319,7 +319,7 @@
                                                         </div>
                                                     </div>
                                                 @elseif(
-                                                    !in_array($key, ['timestamp', 'shift_id', 'user_id', 'user_name', 'action', 'details']) &&
+                                                    !in_array($key, ['timestamp', 'shift_id', 'terminal_id', 'user_id', 'user_name', 'action', 'details']) &&
                                                         $value !== null &&
                                                         $value !== '')
                                                     <!-- Regular Context Fields -->

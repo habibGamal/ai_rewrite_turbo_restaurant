@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodWithShiftFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\CategoryPerformanceWidget;
 use App\Filament\Widgets\NoProductsSalesInPeriodWidget;
@@ -15,6 +16,8 @@ use App\Filament\Widgets\TopProductsByProfitWidget;
 use App\Filament\Widgets\TopProductsBySalesWidget;
 use App\Models\Category;
 use App\Services\ProductsSalesReportService;
+use App\Services\Reports\ReportTerminalScope;
+use App\Services\ShiftsReportService;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -50,6 +53,7 @@ class ProductsSalesPerformanceReport extends BaseDashboard
     {
         return $schema
             ->components([
+                ReportTerminalTabs::make(fn () => app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->filters)),
                 ...PeriodWithShiftFilterFormComponent::make(
                     'اختر الفترة الزمنية لعرض أداء المنتجات في المبيعات',
                     'اختر الشفتات المحددة',
@@ -93,6 +97,8 @@ class ProductsSalesPerformanceReport extends BaseDashboard
 
     public function getWidgets(): array
     {
+        app(ReportTerminalScope::class)->setFromFilters($this->filters);
+
         $filterType = $this->filters['filterType'] ?? 'period';
 
         if ($filterType === 'shifts') {

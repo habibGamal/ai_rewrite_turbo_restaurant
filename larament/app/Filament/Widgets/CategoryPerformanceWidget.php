@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Exports\CategoryPerformanceExporter;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ProductsSalesReportService;
 use App\Support\ReportVisibility;
 use Filament\Actions\Action;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 class CategoryPerformanceWidget extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -42,6 +44,8 @@ class CategoryPerformanceWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         return $table
             ->heading('أداء التصنيفات')
             ->description(function (): string {

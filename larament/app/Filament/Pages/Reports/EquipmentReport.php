@@ -3,10 +3,12 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodWithShiftFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\EquipmentReportStats;
 use App\Filament\Widgets\EquipmentReportTable;
 use App\Models\OrderTypeRow;
+use App\Services\ShiftsReportService;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -36,6 +38,7 @@ class EquipmentReport extends BaseDashboard
     public function filtersForm(Schema $schema): Schema
     {
         return $schema->components([
+            ReportTerminalTabs::make(fn () => app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->filters)),
             ...PeriodWithShiftFilterFormComponent::make(
                 'اختر الفترة الزمنية لتقرير المعدات',
                 'اختر الشفتات المحددة',

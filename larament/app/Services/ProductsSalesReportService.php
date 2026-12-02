@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -18,8 +19,10 @@ class ProductsSalesReportService
 {
     public function getOrdersQuery(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null)
     {
-        $query = Order::query()
-            ->where('status', OrderStatus::COMPLETED);
+        $query = app(ReportTerminalScope::class)->orders(
+            Order::query()->where('status', OrderStatus::COMPLETED),
+            'orders.terminal_id',
+        );
 
         if ($shiftIds !== null) {
             if (empty($shiftIds)) {
@@ -89,6 +92,7 @@ class ProductsSalesReportService
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('order_items.order_id', '=', 'orders.id')
                     ->where('orders.status', OrderStatus::COMPLETED);
+                app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
                 if ($shiftIds !== null) {
                     if (empty($shiftIds)) {
@@ -147,7 +151,10 @@ class ProductsSalesReportService
         $aggregates = app(ReturnsAggregates::class);
 
         if ($shiftIds !== null) {
-            $returns = DB::table('order_returns')->whereIn('order_returns.shift_id', $shiftIds === [] ? [0] : $shiftIds);
+            $returns = app(ReportTerminalScope::class)->money(
+                DB::table('order_returns')->whereIn('order_returns.shift_id', $shiftIds === [] ? [0] : $shiftIds),
+                'order_returns.terminal_session_id',
+            );
         } else {
             $returns = $aggregates->periodQuery(
                 $startDate ?? now()->subDays(30)->toDateString(),
@@ -190,6 +197,7 @@ class ProductsSalesReportService
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('order_items.order_id', '=', 'orders.id')
                     ->where('orders.status', OrderStatus::COMPLETED);
+                app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
                 if ($shiftIds !== null) {
                     if (empty($shiftIds)) {
@@ -229,6 +237,7 @@ class ProductsSalesReportService
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('order_items.order_id', '=', 'orders.id')
                     ->where('orders.status', OrderStatus::COMPLETED);
+                app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
                 if ($shiftIds !== null) {
                     if (empty($shiftIds)) {
@@ -293,18 +302,21 @@ class ProductsSalesReportService
     public function getOrderTypePerformance(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, ?int $mainCategoryId = null, ?int $subCategoryId = null): array
     {
 
-        $performanceData = DB::table('orders as o')
-            ->select([
-                'o.type',
-                DB::raw('COUNT(DISTINCT o.id) as total_orders'),
-                DB::raw('SUM(oi.quantity) as total_quantity'),
-                DB::raw('SUM(oi.total) as total_sales'),
-                DB::raw('SUM(oi.total - (oi.cost * oi.quantity)) as total_profit'),
-            ])
-            ->leftJoin('order_items as oi', 'o.id', '=', 'oi.order_id')
-            ->leftJoin('products as p', 'oi.product_id', '=', 'p.id')
-            ->leftJoin('categories', 'p.category_id', '=', 'categories.id')
-            ->where('o.status', OrderStatus::COMPLETED)
+        $performanceData = app(ReportTerminalScope::class)->orders(
+            DB::table('orders as o')
+                ->select([
+                    'o.type',
+                    DB::raw('COUNT(DISTINCT o.id) as total_orders'),
+                    DB::raw('SUM(oi.quantity) as total_quantity'),
+                    DB::raw('SUM(oi.total) as total_sales'),
+                    DB::raw('SUM(oi.total - (oi.cost * oi.quantity)) as total_profit'),
+                ])
+                ->leftJoin('order_items as oi', 'o.id', '=', 'oi.order_id')
+                ->leftJoin('products as p', 'oi.product_id', '=', 'p.id')
+                ->leftJoin('categories', 'p.category_id', '=', 'categories.id')
+                ->where('o.status', OrderStatus::COMPLETED),
+            'o.terminal_id',
+        )
             ->when($subCategoryId !== null, fn ($filtered) => $filtered->where('p.category_id', $subCategoryId))
             ->when($mainCategoryId !== null && $subCategoryId === null, function ($filtered) use ($mainCategoryId) {
                 $filtered->where(function ($inner) use ($mainCategoryId) {
@@ -453,6 +465,7 @@ class ProductsSalesReportService
             ->join('orders as o', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('oi.order_id', '=', 'o.id')
                     ->where('o.status', OrderStatus::COMPLETED);
+                app(ReportTerminalScope::class)->orders($join, 'o.terminal_id');
 
                 if ($shiftIds !== null) {
                     if (empty($shiftIds)) {
@@ -524,6 +537,7 @@ class ProductsSalesReportService
             ->join('orders as o', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('oi.order_id', '=', 'o.id')
                     ->where('o.status', OrderStatus::COMPLETED);
+                app(ReportTerminalScope::class)->orders($join, 'o.terminal_id');
 
                 if ($shiftIds !== null) {
                     if (empty($shiftIds)) {
@@ -662,6 +676,7 @@ class ProductsSalesReportService
                         ->from('orders')
                         ->whereColumn('orders.id', 'order_items.order_id')
                         ->where('orders.status', OrderStatus::COMPLETED);
+                    app(ReportTerminalScope::class)->orders($query, 'orders.terminal_id');
 
                     if ($shiftIds !== null) {
                         if (empty($shiftIds)) {
@@ -683,6 +698,7 @@ class ProductsSalesReportService
         $query->leftJoin('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
             $join->on('order_items.order_id', '=', 'orders.id')
                 ->where('orders.status', OrderStatus::COMPLETED);
+            app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
             if ($shiftIds !== null) {
                 if (empty($shiftIds)) {

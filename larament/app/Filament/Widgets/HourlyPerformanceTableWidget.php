@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Order;
 use App\Services\FeatureService;
 use App\Services\PeakHoursPerformanceReportService;
@@ -24,6 +25,7 @@ class HourlyPerformanceTableWidget extends BaseWidget
     protected static bool $isLazy = false;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected PeakHoursPerformanceReportService $peakHoursReportService;
 
@@ -117,6 +119,8 @@ class HourlyPerformanceTableWidget extends BaseWidget
 
     public function getTableRecords(): Collection
     {
+        $this->reportTerminal();
+
         $startDate = $this->pageFilters['startDate'] ?? now()->subDays(29)->startOfDay()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();
 

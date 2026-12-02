@@ -8,6 +8,7 @@ use App\Filament\Exports\CashierOrdersTableExporter;
 use App\Models\Order;
 use App\Models\User;
 use App\Orders\OrderTypeCatalog;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\ExportAction;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Actions\ViewAction;
@@ -41,6 +42,8 @@ class CashierOrdersTableWidget extends BaseWidget
 
     public string $filterType = 'period';
 
+    public ?string $terminal = null;
+
     public bool $hasFilter = false;
 
     public function mount(
@@ -50,6 +53,7 @@ class CashierOrdersTableWidget extends BaseWidget
         ?string $startDate = null,
         ?string $endDate = null,
         string $filterType = 'period',
+        ?string $terminal = null,
         bool $hasFilter = false
     ): void {
         $this->userId = $userId ?? $record?->id;
@@ -57,14 +61,21 @@ class CashierOrdersTableWidget extends BaseWidget
         $this->startDate = $startDate;
         $this->endDate = $endDate;
         $this->filterType = $filterType;
+        $this->terminal = $terminal;
         $this->hasFilter = $hasFilter;
     }
 
     public function table(Table $table): Table
     {
-        $query = Order::query()
-            ->where('user_id', $this->userId ?? 0)
-            ->with(['customer']);
+        $scope = app(ReportTerminalScope::class);
+        $scope->setFromFilters([ReportTerminalScope::FILTER => $this->terminal]);
+
+        $query = $scope->orders(
+            Order::query()
+                ->where('user_id', $this->userId ?? 0)
+                ->with(['customer']),
+            'orders.terminal_id',
+        );
 
         if ($this->hasFilter) {
             if (! empty($this->shiftIds)) {

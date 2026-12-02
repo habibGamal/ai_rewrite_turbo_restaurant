@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Shift;
 use App\Orders\PaymentMethodCatalog;
+use App\Terminals\TerminalSessionResolver;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -33,6 +34,7 @@ class ShiftLoggingService
         $logData = [
             'timestamp' => Carbon::now()->format('Y-m-d H:i:s'),
             'shift_id' => $currentShift->id,
+            'terminal_id' => app(TerminalSessionResolver::class)->terminal()?->id,
             'user_id' => auth()->id(),
             'user_name' => auth()->user()?->name,
             'action' => $action,

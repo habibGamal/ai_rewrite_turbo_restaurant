@@ -3,6 +3,7 @@
 namespace App\Filament\Components;
 
 use App\Models\Shift;
+use App\Terminals\UserTerminalLock;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -34,7 +35,13 @@ class PeriodWithShiftFilterFormComponent
                     Select::make('shifts')
                         ->label('الشفتات')
                         ->options(function () {
+                            $lockedTerminalId = UserTerminalLock::forUser();
+
                             return Shift::with('user')
+                                ->when(
+                                    $lockedTerminalId !== null,
+                                    fn ($query) => $query->whereHas('terminalSessions', fn ($q) => $q->where('terminal_id', $lockedTerminalId))
+                                )
                                 ->orderBy('start_at', 'desc')
                                 ->get()
                                 ->mapWithKeys(function ($shift) {

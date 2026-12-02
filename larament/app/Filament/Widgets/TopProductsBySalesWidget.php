@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ProductsSalesReportService;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -13,6 +14,7 @@ class TopProductsBySalesWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'أفضل 10 منتجات بالمبيعات';
 
@@ -27,6 +29,8 @@ class TopProductsBySalesWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         $topProducts = $this->getProducts();
 
         $labels = [];

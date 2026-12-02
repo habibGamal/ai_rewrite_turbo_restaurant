@@ -48,9 +48,12 @@ class ReturnsAggregates
 
     public function periodQuery(?string $startDate, ?string $endDate, string $column = 'order_returns.created_at'): QueryBuilder
     {
-        return DB::table('order_returns')
-            ->when($startDate, fn ($query) => $query->where($column, '>=', Carbon::parse($startDate)->startOfDay()))
-            ->when($endDate, fn ($query) => $query->where($column, '<=', Carbon::parse($endDate)->endOfDay()));
+        return app(ReportTerminalScope::class)->money(
+            DB::table('order_returns')
+                ->when($startDate, fn ($query) => $query->where($column, '>=', Carbon::parse($startDate)->startOfDay()))
+                ->when($endDate, fn ($query) => $query->where($column, '<=', Carbon::parse($endDate)->endOfDay())),
+            'order_returns.terminal_session_id',
+        );
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\PeakHoursPerformanceReportService;
 use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
@@ -20,6 +21,7 @@ class DailyPerformanceChartWidget extends ChartWidget
     protected int|string|array $columnSpan = 'full';
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected PeakHoursPerformanceReportService $peakHoursReportService;
 
@@ -30,6 +32,8 @@ class DailyPerformanceChartWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         $startDate = $this->pageFilters['startDate'] ?? now()->subDays(29)->startOfDay()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();
 
