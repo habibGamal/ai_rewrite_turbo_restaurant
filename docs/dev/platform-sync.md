@@ -17,7 +17,7 @@ Admin page «ربط المنصة» (`PlatformConnectionPage`): enter «رابط 
 
 `App\Sync\DocumentType`: `order`, `order_return`, `shift`, `expense`, `revenue`, `revenue_type`, `purchase_invoice`, `purchase_return`, `waste`, `stocktaking`, `inventory_day`, `day_summary`, `product_group`, `product`, `recipe`, `category`, `supplier`, `expense_type`, `staff`, `audit_log`.
 
-The day summary carries totals including `refunds_total`, `refunds_cash`, `fees_total`, `equipment_total`, `revenues_total`, `guests_total`. When a closed shift's money is edited, its day summary is queued again.
+The day summary carries totals including `refunds_total`, `refunds_cash`, `fees_total`, `equipment_total`, `revenues_total`, `guests_total`. When a closed shift's money is edited, its day summary is queued again. Order payments, external seller collections, and order return refunds serialize each configurable payment method's immutable string `code`.
 
 ### Drawer sessions in sync payload
 

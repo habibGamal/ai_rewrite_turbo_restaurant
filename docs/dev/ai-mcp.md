@@ -39,7 +39,8 @@ Refresh tokens last 30 days, so a connection stays alive 30 days after its last 
 
 `OptionalFeature::AI_QUERIES` (`feature_ai_queries_enabled`, off by default) adds `describe_data_model` and `run_readonly_query`, for the **vendor and admins only** (`AiQueryAccess`).
 
-- Queries may read only the `ai_*` views (`App\Mcp\Support\AiViews`: orders, order items, products, categories, customers, payments, shifts, staff, sales points, drivers, expenses, revenues, returns, stock, warehouses, inventory movements, suppliers, purchases…). No users, passwords, settings or phone numbers.
+- Queries may read only the `ai_*` views (`App\Mcp\Support\AiViews`: orders, order items, products, categories, customers, payments, payment methods, shifts, staff, sales points, drivers, expenses, revenues, returns, stock, warehouses, inventory movements, suppliers, purchases…). No users, passwords, settings or phone numbers.
+- `get_business_context`, `sales_breakdown` (`group_by=payment_method`), `shifts`, `orders`, and `returns_analysis` resolve configurable payment method codes and Arabic labels dynamically through `PaymentMethodCatalog`.
 - `ReadOnlyQuery` accepts a single `SELECT`, runs it in a read-only transaction with a 5-second timeout and returns at most 500 rows.
 - Optional separate MySQL user: set `DB_AI_USERNAME` / `DB_AI_PASSWORD` and create it with the statements printed by `php artisan mcp:readonly-grants [username] [--host=]` (`GRANT SELECT` on the views only). Empty = the default connection, still read-only.
 - The views are created by migration on MySQL. On SQLite (tests) `AiViews::ensure()` creates them lazily, because SQLite refuses later table rebuilds while a view reads the table. When a view changes, add a migration that recreates it.

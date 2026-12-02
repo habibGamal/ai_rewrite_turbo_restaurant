@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Models\OrderItemChange;
 use App\Models\Payment;
 use App\Models\User;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use Carbon\Carbon;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -41,10 +42,13 @@ class OrdersTool extends BusinessTool
 
     private readonly FeatureService $features;
 
+    private readonly PaymentMethodCatalog $paymentMethods;
+
     /** Services come from the container when the tool is built without them. */
-    public function __construct(?FeatureService $features = null)
+    public function __construct(?FeatureService $features = null, ?PaymentMethodCatalog $paymentMethods = null)
     {
         $this->features = $features ?? app(FeatureService::class);
+        $this->paymentMethods = $paymentMethods ?? app(PaymentMethodCatalog::class);
     }
 
     protected function reportPages(): array
@@ -228,7 +232,12 @@ class OrdersTool extends BusinessTool
                 'item_discount' => (float) $item->item_discount > 0 ? round((float) $item->item_discount, 2) : null,
                 'notes' => $item->notes ?: null,
             ], fn ($v) => $v !== null))->all(),
-            'payments' => Payment::query()->where('order_id', $order->id)->get()->map(fn (Payment $p) => ['method' => (string) $p->method, 'amount' => round((float) $p->amount, 2), 'shift_id' => $p->shift_id])->all(),
+            'payments' => Payment::query()->where('order_id', $order->id)->get()->map(fn (Payment $p) => [
+                'method' => (string) $p->method,
+                'label' => $this->paymentMethods->labelFor((string) $p->method),
+                'amount' => round((float) $p->amount, 2),
+                'shift_id' => $p->shift_id,
+            ])->all(),
             'paid' => round($paid, 2),
             'unpaid' => $order->status === OrderStatus::COMPLETED ? round(max(0, (float) $order->total - $paid), 2) : null,
             'order_notes' => $order->order_notes ?: null,

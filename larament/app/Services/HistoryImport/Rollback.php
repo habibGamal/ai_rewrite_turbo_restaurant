@@ -2,7 +2,7 @@
 
 namespace App\Services\HistoryImport;
 
-use App\Enums\PaymentMethod;
+use App\Models\PaymentMethod;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -87,7 +87,7 @@ final class Rollback
                 foreach ($affectedShiftIds as $shiftId) {
                     $cashTotal = (float) DB::table('payments')
                         ->where('shift_id', $shiftId)
-                        ->where('method', PaymentMethod::CASH->value)
+                        ->where('method', PaymentMethod::CODE_CASH)
                         ->sum('amount');
 
                     DB::table('shifts')->where('id', $shiftId)->update([

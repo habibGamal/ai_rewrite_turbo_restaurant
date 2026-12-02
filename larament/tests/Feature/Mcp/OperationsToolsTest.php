@@ -3,7 +3,6 @@
 use App\Enums\AuditAction;
 use App\Enums\OptionalFeature;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Mcp\Servers\BusinessServer;
 use App\Mcp\Tools\AuditEventsTool;
 use App\Mcp\Tools\CustomerInsightsTool;
@@ -18,7 +17,9 @@ use App\Models\ExpenceType;
 use App\Models\Expense;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
+use App\Models\Refund;
 use App\Models\Shift;
 use App\Models\User;
 use App\Services\FeatureService;
@@ -68,19 +69,23 @@ it('shows returns_analysis only while returns are on', function () {
 
 describe('shifts', function () {
     it('lists shifts with sales, expected and counted cash and the difference', function () {
-        $order = mcpOrder('dine_in', 700, '2026-11-18 13:00:00', ['shift_id' => $this->shift->id, 'user_id' => $this->cashier->id]);
-        Payment::factory()->create(['order_id' => $order->id, 'shift_id' => $this->shift->id, 'amount' => 700, 'method' => PaymentMethod::CASH]);
+        PaymentMethodModel::query()->create(['code' => 'instapay', 'label' => 'إنستاباي', 'sort_order' => 10, 'is_active' => true]);
+        $order = mcpOrder('dine_in', 900, '2026-11-18 13:00:00', ['shift_id' => $this->shift->id, 'user_id' => $this->cashier->id]);
+        Payment::factory()->create(['order_id' => $order->id, 'shift_id' => $this->shift->id, 'amount' => 700, 'method' => 'cash']);
+        Payment::factory()->create(['order_id' => $order->id, 'shift_id' => $this->shift->id, 'amount' => 200, 'method' => 'instapay']);
 
         $data = mcpJson(BusinessServer::actingAs($this->admin)->tool(ShiftsTool::class, ['period' => 'yesterday']));
 
         $row = $data['data']['shifts'][0];
+        $byMethod = collect($data['data']['totals']['payments_by_method'])->keyBy('code');
         expect($data['data']['shifts_in_period'])->toBe(1)
             ->and($row['opened_by'])->toBe('سارة')
-            ->and($row['net_sales'])->toEqual(700)
+            ->and($row['net_sales'])->toEqual(900)
             ->and($row['expected_cash'])->toEqual(1200)
             ->and($row['counted_cash'])->toEqual(1150)
             ->and($row['cash_difference'])->toEqual(-50)
-            ->and($data['data']['totals']['cash_payments'])->toEqual(700);
+            ->and($data['data']['totals']['cash_payments'])->toEqual(700)
+            ->and($byMethod['instapay'])->toMatchArray(['code' => 'instapay', 'label' => 'إنستاباي', 'amount' => 200, 'is_cash' => false]);
     });
 
     it('gives one shift in detail and finds the open shift', function () {
@@ -161,9 +166,11 @@ describe('customer_insights', function () {
 describe('orders', function () {
     it('filters a list and shows one order in full', function () {
         $product = Product::factory()->create(['name' => 'كفتة']);
+        PaymentMethodModel::query()->create(['code' => 'instapay', 'label' => 'إنستاباي', 'sort_order' => 10, 'is_active' => true]);
         $big = mcpOrder('dine_in', 2500, '2026-11-19 12:00:00', ['discount' => 100, 'user_id' => $this->cashier->id]);
         OrderItem::factory()->create(['order_id' => $big->id, 'product_id' => $product->id, 'quantity' => 2, 'price' => 1300, 'total' => 2600]);
-        Payment::factory()->create(['order_id' => $big->id, 'shift_id' => $big->shift_id, 'amount' => 2500, 'method' => PaymentMethod::CARD]);
+        Payment::factory()->create(['order_id' => $big->id, 'shift_id' => $big->shift_id, 'amount' => 2000, 'method' => 'card']);
+        Payment::factory()->create(['order_id' => $big->id, 'shift_id' => $big->shift_id, 'amount' => 500, 'method' => 'instapay']);
         mcpOrder('dine_in', 300, '2026-11-19 12:30:00');
         mcpOrder('takeaway', 900, '2026-11-19 13:00:00', ['status' => OrderStatus::CANCELLED]);
 
@@ -176,7 +183,8 @@ describe('orders', function () {
         $one = mcpJson(BusinessServer::actingAs($this->admin)->tool(OrdersTool::class, ['order_id' => $big->id]))['data']['order'];
         expect($one['cashier'])->toBe('سارة')
             ->and($one['items'][0]['product'])->toBe('كفتة')
-            ->and($one['payments'][0]['method'])->toBe('card')
+            ->and($one['payments'][0])->toMatchArray(['method' => 'card', 'label' => 'فيزا', 'amount' => 2000])
+            ->and($one['payments'][1])->toMatchArray(['method' => 'instapay', 'label' => 'إنستاباي', 'amount' => 500])
             ->and($one['unpaid'])->toEqual(0);
     });
 
@@ -189,16 +197,23 @@ describe('orders', function () {
 describe('returns_analysis', function () {
     it('totals refunds and groups them by product', function () {
         app(FeatureService::class)->enable(OptionalFeature::RETURNS);
+        PaymentMethodModel::query()->create(['code' => 'vodafone_cash', 'label' => 'فودافون كاش', 'sort_order' => 10, 'is_active' => true]);
         $product = Product::factory()->create(['name' => 'شاي']);
         $order = mcpOrder('dine_in', 100, '2026-11-18 10:00:00', ['shift_id' => $this->shift->id]);
         $item = OrderItem::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 5, 'price' => 20, 'cost' => 5, 'total' => 100]);
         $returnId = DB::table('order_returns')->insertGetId(['order_id' => $order->id, 'user_id' => $this->cashier->id, 'shift_id' => $this->shift->id, 'total_refund' => 40, 'reason' => 'بارد', 'created_at' => '2026-11-18 11:00:00', 'updated_at' => '2026-11-18 11:00:00']);
         DB::table('order_return_items')->insert(['order_return_id' => $returnId, 'order_item_id' => $item->id, 'quantity' => 2, 'refund_amount' => 40, 'restocked' => false, 'created_at' => now(), 'updated_at' => now()]);
+        Refund::query()->create(['order_return_id' => $returnId, 'amount' => 15, 'method' => 'cash']);
+        Refund::query()->create(['order_return_id' => $returnId, 'amount' => 25, 'method' => 'vodafone_cash']);
 
         $data = mcpJson(BusinessServer::actingAs($this->admin)->tool(ReturnsAnalysisTool::class, ['group_by' => 'product']))['data'];
+        $refundsByMethod = collect($data['totals']['refunds_by_method'])->keyBy('code');
 
         expect($data['totals']['returns'])->toBe(1)
             ->and($data['totals']['refunded'])->toEqual(40)
+            ->and($data['totals']['cash_refunds'])->toEqual(15)
+            ->and($refundsByMethod['cash'])->toMatchArray(['code' => 'cash', 'label' => 'كاش', 'amount' => 15, 'is_cash' => true])
+            ->and($refundsByMethod['vodafone_cash'])->toMatchArray(['code' => 'vodafone_cash', 'label' => 'فودافون كاش', 'amount' => 25, 'is_cash' => false])
             ->and($data['totals']['damaged_quantity'])->toEqual(2)
             ->and($data['rows'][0]['product'])->toBe('شاي')
             ->and($data['rows'][0]['share'])->toEqual(100);

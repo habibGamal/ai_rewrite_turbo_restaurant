@@ -10,7 +10,6 @@ export interface User {
 
 export type OrderStatus = 'processing' | 'completed' | 'cancelled';
 export type OrderType = string;
-export type PaymentMethod = string;
 export type PaymentStatus = 'pending' | 'partial_paid' | 'full_paid';
 
 export interface PaymentMethodOption {

@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\PaymentMethod;
 use App\Enums\SettingKey;
 use App\Filament\Pages\Reports\CurrentShiftReport;
 use App\Filament\Widgets\ShiftMoney\ShiftMoneyExpensesTable;
@@ -50,7 +49,7 @@ function takeCash(TerminalSession $session, float $amount): void
         'order_id' => $order->id,
         'shift_id' => $session->shift_id,
         'amount' => $amount,
-        'method' => PaymentMethod::CASH->value,
+        'method' => 'cash',
         'paid_at' => now(),
     ]);
     $resolver->flush();

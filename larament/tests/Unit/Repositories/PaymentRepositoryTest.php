@@ -1,7 +1,6 @@
 <?php
 
 use App\DTOs\Orders\PaymentDTO;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Repositories\PaymentRepository;
@@ -19,7 +18,7 @@ describe('PaymentRepository', function () {
         it('creates payment from DTO', function () {
             $paymentDTO = new PaymentDTO(
                 amount: 100.50,
-                method: PaymentMethod::CASH,
+                method: 'cash',
                 orderId: $this->order->id,
                 shiftId: 1
             );
@@ -52,13 +51,13 @@ describe('PaymentRepository', function () {
             Payment::factory()->create([
                 'order_id' => $this->order->id,
                 'amount' => 50.00,
-                'method' => PaymentMethod::CASH,
+                'method' => 'cash',
             ]);
 
             Payment::factory()->create([
                 'order_id' => $this->order->id,
                 'amount' => 25.00,
-                'method' => PaymentMethod::CARD,
+                'method' => 'card',
             ]);
 
             $otherOrder = Order::factory()->create();

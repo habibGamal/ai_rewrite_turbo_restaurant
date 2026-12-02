@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use BackedEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,9 +21,9 @@ class Refund extends Model
         'method' => 'string',
     ];
 
-    protected function setMethodAttribute(BackedEnum|string $value): void
+    protected function setMethodAttribute(string $value): void
     {
-        $this->attributes['method'] = $value instanceof BackedEnum ? (string) $value->value : $value;
+        $this->attributes['method'] = $value;
     }
 
     public function orderReturn(): BelongsTo

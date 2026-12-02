@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\Order;
@@ -576,7 +575,7 @@ it('can filter orders by payment method', function () {
 
     Payment::factory()->create([
         'order_id' => $cashOrder->id,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'amount' => 100,
     ]);
 
@@ -589,12 +588,12 @@ it('can filter orders by payment method', function () {
 
     Payment::factory()->create([
         'order_id' => $cardOrder->id,
-        'method' => PaymentMethod::CARD,
+        'method' => 'card',
         'amount' => 200,
     ]);
 
     livewire(WebOrdersTable::class)
-        ->filterTable('payment_method', PaymentMethod::CASH->value)
+        ->filterTable('payment_method', 'cash')
         ->assertCanSeeTableRecords([$cashOrder])
         ->assertCanNotSeeTableRecords([$cardOrder]);
 });
@@ -772,13 +771,13 @@ it('displays multiple payment methods', function () {
 
     Payment::factory()->create([
         'order_id' => $order->id,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'amount' => 50,
     ]);
 
     Payment::factory()->create([
         'order_id' => $order->id,
-        'method' => PaymentMethod::CARD,
+        'method' => 'card',
         'amount' => 50,
     ]);
 
@@ -799,7 +798,7 @@ it('displays cash payment amount', function () {
 
     Payment::factory()->create([
         'order_id' => $order->id,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'amount' => 100,
     ]);
 
@@ -820,7 +819,7 @@ it('displays card payment amount', function () {
 
     Payment::factory()->create([
         'order_id' => $order->id,
-        'method' => PaymentMethod::CARD,
+        'method' => 'card',
         'amount' => 200,
     ]);
 

@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Modules\Module;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\SettingsService;
@@ -39,13 +40,16 @@ class GetBusinessContextTool extends BusinessTool
 
     private readonly ChannelPerformanceReportService $channels;
 
+    private readonly PaymentMethodCatalog $paymentMethods;
+
     /** Services come from the container when the tool is built without them. */
-    public function __construct(?SettingsService $settings = null, ?FeatureService $features = null, ?ShiftService $shifts = null, ?ChannelPerformanceReportService $channels = null)
+    public function __construct(?SettingsService $settings = null, ?FeatureService $features = null, ?ShiftService $shifts = null, ?ChannelPerformanceReportService $channels = null, ?PaymentMethodCatalog $paymentMethods = null)
     {
         $this->settings = $settings ?? app(SettingsService::class);
         $this->features = $features ?? app(FeatureService::class);
         $this->shifts = $shifts ?? app(ShiftService::class);
         $this->channels = $channels ?? app(ChannelPerformanceReportService::class);
+        $this->paymentMethods = $paymentMethods ?? app(PaymentMethodCatalog::class);
     }
 
     protected function reportPages(): array
@@ -100,6 +104,11 @@ class GetBusinessContextTool extends BusinessTool
                 array_keys($this->channels->channels()),
                 $this->channels->channels(),
             ),
+            'payment_methods' => $this->paymentMethods->active()->map(fn ($method): array => [
+                'code' => $method->code,
+                'label' => $method->label,
+                'is_cash' => $method->isCash(),
+            ])->values()->all(),
             'sales_points' => $multiTerminal
                 ? Terminal::query()->where('is_active', true)->orderBy('sort')->get(['id', 'name'])->map(fn (Terminal $t) => ['id' => $t->id, 'name' => $t->name])->all()
                 : null,
@@ -114,6 +123,7 @@ class GetBusinessContextTool extends BusinessTool
             ],
         ], fn ($value) => $value !== null), [
             'order_types' => 'Sales channels; pass their code in order_types.',
+            'payment_methods' => 'Active payment methods; only cash affects physical drawer cash.',
             'data_range' => 'Dates of the first and last completed order.',
         ]);
     }

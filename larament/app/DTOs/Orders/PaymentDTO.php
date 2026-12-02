@@ -2,7 +2,6 @@
 
 namespace App\DTOs\Orders;
 
-use BackedEnum;
 use InvalidArgumentException;
 
 class PaymentDTO
@@ -11,7 +10,7 @@ class PaymentDTO
 
     public function __construct(
         public readonly float $amount,
-        string|BackedEnum $method,
+        string $method,
         public readonly int $orderId,
         public readonly int $shiftId,
     ) {
@@ -19,7 +18,7 @@ class PaymentDTO
             throw new InvalidArgumentException('Payment amount must be greater than zero');
         }
 
-        $normalized = $method instanceof BackedEnum ? (string) $method->value : trim($method);
+        $normalized = trim($method);
         if ($normalized === '') {
             throw new InvalidArgumentException('Payment method code cannot be empty');
         }

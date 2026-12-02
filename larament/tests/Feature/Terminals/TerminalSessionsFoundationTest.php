@@ -2,7 +2,6 @@
 
 use App\Enums\OptionalFeature;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\RevenueMethod;
 use App\Models\ExpenceType;
 use App\Models\Expense;
@@ -63,7 +62,7 @@ describe('drawer sessions while multiple terminals are off', function () {
             'order_id' => $order->id,
             'shift_id' => $shift->id,
             'amount' => 40,
-            'method' => PaymentMethod::CASH,
+            'method' => 'cash',
         ]);
         $expense = Expense::factory()->create(['shift_id' => $shift->id, 'expence_type_id' => ExpenceType::factory()->create()->id, 'amount' => 10]);
         $revenue = Revenue::factory()->create(['shift_id' => $shift->id, 'amount' => 5, 'method' => RevenueMethod::CASH]);
@@ -126,8 +125,8 @@ describe('drawer sessions while multiple terminals are off', function () {
         openInventoryDay();
         $shift = app(ShiftService::class)->startShift(100);
         $order = Order::factory()->create(['shift_id' => $shift->id, 'status' => OrderStatus::COMPLETED]);
-        Payment::query()->create(['order_id' => $order->id, 'shift_id' => $shift->id, 'amount' => 60, 'method' => PaymentMethod::CASH]);
-        Payment::query()->create(['order_id' => $order->id, 'shift_id' => $shift->id, 'amount' => 30, 'method' => PaymentMethod::CARD]);
+        Payment::query()->create(['order_id' => $order->id, 'shift_id' => $shift->id, 'amount' => 60, 'method' => 'cash']);
+        Payment::query()->create(['order_id' => $order->id, 'shift_id' => $shift->id, 'amount' => 30, 'method' => 'card']);
         Expense::factory()->create(['shift_id' => $shift->id, 'expence_type_id' => ExpenceType::factory()->create()->id, 'amount' => 25]);
         Revenue::factory()->create(['shift_id' => $shift->id, 'amount' => 15, 'method' => RevenueMethod::CASH]);
 
