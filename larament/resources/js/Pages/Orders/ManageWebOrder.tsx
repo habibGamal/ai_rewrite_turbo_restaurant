@@ -1,6 +1,7 @@
 import { Order, Category, User, OrderItemData, OrderDisplay } from "@/types";
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import {
+    Alert,
     Badge,
     Breadcrumb,
     Button,
@@ -48,13 +49,19 @@ interface ManageWebOrderProps {
     order: any;
     orderDisplay: OrderDisplay;
     categories: any[];
+    inactiveProducts?: string[];
 }
 
 export default function ManageWebOrder({
     order,
     orderDisplay,
     categories,
+    inactiveProducts = [],
 }: ManageWebOrderProps) {
+    // ADR 0003: a gap between the website and POS prices (a POS price change that has not
+    // reached the website). A website coupon alone is not a gap.
+    const priceGap = Number(order.web_pos_diff) || 0;
+    const hasPriceGap = Math.abs(priceGap) >= 0.01;
     const { auth } = usePage().props;
     const user = auth.user as User;
     const products = categories.flatMap((category) => category.products);
@@ -352,6 +359,28 @@ export default function ManageWebOrder({
                     </div>
                 </Badge.Ribbon>
 
+                {order.status === "pending" && inactiveProducts.length > 0 && (
+                    <Alert
+                        data-testid="inactive-products-warning"
+                        className="mt-4"
+                        type="warning"
+                        showIcon
+                        message="الطلب يحتوي على أصناف موقوفة في نقطة البيع"
+                        description={`راجع قبل القبول: ${inactiveProducts.join("، ")}`}
+                    />
+                )}
+
+                {hasPriceGap && (
+                    <Alert
+                        data-testid="price-gap-alert"
+                        className="mt-4"
+                        type="warning"
+                        showIcon
+                        message="فرق سعر بين الموقع ونقطة البيع"
+                        description={`الفرق ${priceGap.toFixed(2)} جنيه. يُعتمد إجمالي الموقع في الطلب.`}
+                    />
+                )}
+
                 <Row gutter={[16, 16]} className="mt-8">
                     <Col span={8}>
                         <div className="isolate grid grid-cols-2 gap-4">
@@ -440,7 +469,11 @@ export default function ManageWebOrder({
 
                             {actionBtn.accept && (
                                 <Popconfirm
-                                    title="هل أنت متأكد من قبول الطلب؟"
+                                    title={
+                                        inactiveProducts.length > 0
+                                            ? "الطلب يحتوي على أصناف موقوفة في نقطة البيع. هل تريد قبوله؟"
+                                            : "هل أنت متأكد من قبول الطلب؟"
+                                    }
                                     okText="نعم"
                                     cancelText="لا"
                                     onConfirm={acceptOrder}

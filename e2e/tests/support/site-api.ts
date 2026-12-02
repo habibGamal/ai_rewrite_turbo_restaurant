@@ -84,6 +84,8 @@ export interface PlaceOrderSpec {
   auth?: 'default' | 'guest' | { email: string; password: string };
   guest_data?: GuestDataSpec;
   viaPublicUrl?: boolean;
+  /** Runs after the cart is filled, right before the order is placed. */
+  beforePlace?: () => Promise<void>;
 }
 
 const routedPublicOrigins = new WeakMap<Browser, Set<string>>();
@@ -427,6 +429,10 @@ export async function placeOrder(
       );
     }
     couponId = valRes.body.data.coupon.id;
+  }
+
+  if (spec.beforePlace) {
+    await spec.beforePlace();
   }
 
   // OrderManagement PaymentMethod enum uses 'card' for Paymob/online card checkout.

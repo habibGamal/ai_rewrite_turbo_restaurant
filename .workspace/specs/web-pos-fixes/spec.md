@@ -1,6 +1,6 @@
 # Website ↔ POS fixes after the e2e suite
 
-Status: planned (2026-11-30). This is the plan for the 7 bugs the e2e suite found (PRs #89–#92) and for the decisions taken in the grilling session that day. Decisions: ADR 0001–0003, `.workspace/do-it-later.md`, and the glossary. Every fix is done when its expected-fail e2e test turns green on the stack.
+Status: implemented (2026-12-01): batches 1 and 3 merged (turbo_tenant #18, #19; POS #96), batch 4 merged (POS #97), batch 2 in turbo_tenant #20, batch 5 in turbo_tenant #21 + POS #99, e2e flips in POS #98. Planned 2026-11-30. This is the plan for the 7 bugs the e2e suite found (PRs #89–#92) and for the decisions taken in the grilling session that day. Decisions: ADR 0001–0003, `.workspace/do-it-later.md`, and the glossary. Every fix is done when its expected-fail e2e test turns green on the stack.
 
 Repos: the POS is `larament` (PRs into `master`); the website is `turbo_tenant` (PRs into `refactoring`, plugin migrations run with `tenants:plugin:migrate`). Order = severity.
 

@@ -147,6 +147,18 @@ function ctlFormatOrder(Order $order): array
                 'source' => $e->source,
             ])->values()->all(),
         'order_pos_delivery' => ctlFormatDelivery($delivery),
+        // Returns and cash-order edits the POS sent after accept (website with order_pos_changes).
+        'pos_changes' => Schema::connection('tenant')->hasTable('order_pos_changes')
+            ? DB::connection('tenant')->table('order_pos_changes')
+                ->where('order_id', $order->id)
+                ->orderBy('id')
+                ->get(['kind', 'amount', 'payload'])
+                ->map(fn (object $c): array => [
+                    'kind' => (string) $c->kind,
+                    'amount' => (float) $c->amount,
+                    'payload' => json_decode((string) $c->payload, true),
+                ])->values()->all()
+            : [],
     ];
 }
 
@@ -311,7 +323,10 @@ function ctlBuildPaymobTransaction(Order $order, SettingService $settings): arra
         $raw = is_array($decoded) ? $decoded : null;
     }
 
-    if (is_array($raw) && ! empty($raw)) {
+    // payment_data holds a stored Paymob transaction after a webhook, but only intention
+    // metadata (client_secret, ...) before one (turbo_tenant PR #20): reuse it only when it
+    // is a transaction.
+    if (is_array($raw) && isset($raw['order']['merchant_order_id'])) {
         return $raw;
     }
 
@@ -415,6 +430,18 @@ $tenant->run(function () use ($argv): void {
 
     try {
         $result = match ($action) {
+            // A website product's price and on/off (catalog push checks, ADR 0003).
+            'product' => (function () use ($args): array {
+                $product = Product::query()->findOrFail((int) ctlRequireArg($args, 0, 'product_id'));
+
+                return [
+                    'id' => (int) $product->id,
+                    'base_price' => (float) $product->base_price,
+                    'price_after_discount' => (float) $product->price_after_discount,
+                    'is_active' => (bool) $product->is_active,
+                ];
+            })(),
+
             'order' => (function () use ($args): array {
                 $orderNumber = ctlRequireArg($args, 0, 'order_number');
                 $order = Order::where('order_number', $orderNumber)->firstOrFail();
@@ -591,6 +618,47 @@ $tenant->run(function () use ($argv): void {
                     'updated' => count($dueIds),
                     'deliveries' => $deliveries,
                 ];
+            })(),
+
+            // Makes Paymob's real webhooks fail the signature check (as if they were lost) by
+            // swapping the HMAC secret; `unblock` puts the saved secret back.
+            'paymob-webhook' => (function () use ($args): array {
+                $mode = ctlRequireArg($args, 0, 'block|unblock');
+                $settings = app(SettingService::class);
+                $key = PaymentSettingKey::PAYMOB_HMAC_SECRET;
+                $saved = storage_path('app/e2e-paymob-hmac.saved');
+
+                if ($mode === 'block') {
+                    if (! is_file($saved)) {
+                        file_put_contents($saved, (string) ($settings->get($key->value) ?? ''));
+                    }
+                    $settings->set($key, 'e2e-webhook-blocked-'.bin2hex(random_bytes(8)));
+
+                    return ['blocked' => true];
+                }
+
+                if (is_file($saved)) {
+                    $settings->set($key, (string) file_get_contents($saved));
+                    unlink($saved);
+                }
+
+                return ['blocked' => false];
+            })(),
+
+            // Moves an order back in time so `payments:reconcile` (10 minutes to 48 hours) picks it up.
+            'backdate-order' => (function () use ($args): array {
+                $orderNumber = ctlRequireArg($args, 0, 'order_number');
+                $minutes = (int) ($args[1] ?? 15);
+                $order = Order::where('order_number', $orderNumber)->firstOrFail();
+                Order::whereKey($order->id)->update(['created_at' => now()->subMinutes($minutes)]);
+
+                return ctlFormatOrder($order->fresh());
+            })(),
+
+            'reconcile-payments' => (function (): array {
+                $code = Artisan::call('payments:reconcile', ['--tenant' => 'e2e']);
+
+                return ['exit_code' => $code, 'output' => mb_trim(Artisan::output())];
             })(),
 
             'webhook-replay' => (function () use ($args): array {

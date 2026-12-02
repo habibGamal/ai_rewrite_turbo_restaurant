@@ -46,7 +46,10 @@ class WebsiteConnectionTester implements WebsiteLink
             return self::BAD_TOKEN;
         }
 
-        if ($response->status() === 404 && is_array($response->json())) {
+        // The website accepted the token and answered in JSON about the made-up order:
+        // 404 «الطلب غير موجود» from the controller, or 422 «رقم الطلب غير موجود» from its
+        // validation (the order-number rule runs before the controller).
+        if (in_array($response->status(), [404, 422], true) && is_array($response->json())) {
             return null;
         }
 

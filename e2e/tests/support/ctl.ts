@@ -111,7 +111,21 @@ export interface DeliveryState {
   attempts: DeliveryAttempt[];
 }
 
+export interface SiteProduct {
+  id: number;
+  base_price: number;
+  price_after_discount: number;
+  is_active: boolean;
+}
+
+export interface SitePosChange {
+  kind: 'return' | 'update';
+  amount: number;
+  payload: { type?: 'full' | 'partial'; lines?: Array<Record<string, unknown>>; before?: Record<string, number> };
+}
+
 export interface SiteOrder {
+  pos_changes?: SitePosChange[];
   id: number;
   order_number: string;
   type: string;

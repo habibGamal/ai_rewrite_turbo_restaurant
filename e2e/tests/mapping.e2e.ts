@@ -7,8 +7,8 @@ import {
   waitFor,
   waitForOrderSent,
   type PosOrder,
-  type PosPayloadResult,
   type SiteOrder,
+  type SiteProduct,
 } from './support/ctl.js';
 import { placeOrder } from './support/site-api.js';
 
@@ -33,48 +33,43 @@ describe('mapping M1-M7', () => {
     assertPosTotalsMatch(siteOrder, posOrder);
   });
 
-  test('M2 unmapped product behavior on solo and mixed carts (OPEN)', async ({ app, browser }) => {
+  // ADR 0003 (turbo_tenant PR #19): a product with no POS link cannot be added to the cart,
+  // and an order whose cart holds a product that lost its link is refused before it is placed.
+  test('M2 unlinked products are refused at add-to-cart and at checkout', async ({ app, browser }) => {
     const s = seed();
     const water = s.site.products.water;
     try {
       await ctl('clear-mapping', water.id);
 
-      // (a) Cart with ONLY unmapped product
+      // (a) Adding an unlinked product to the cart is refused with an Arabic message.
       const solo = await placeOrder(app, browser, {
         items: [{ product_id: water.id, quantity: 1 }],
-      });
-      const soloPayload = await ctl<PosPayloadResult>('pos-payload', solo.orderNumber);
-      const soloItems = (soloPayload.payload.order as { items: unknown[] }).items;
-      expect(soloItems).toHaveLength(0);
+      }).then(
+        () => null,
+        (e: Error) => e.message,
+      );
+      expect(solo).not.toBeNull();
+      expect(solo ?? '').toContain('Add to cart failed (422)');
+      expect(solo ?? '').toContain('هذا المنتج غير متاح حالياً');
 
-      const soloSettled = await waitFor(async () => {
-        const o = await ctl<SiteOrder>('order', solo.orderNumber);
-        return o.pos_status === 'failed' || o.pos_status === 'sent' ? o : null;
-      }, 60_000);
-
-      // (b) Mixed cart with one mapped (Espresso) + one unmapped (Water) product
+      // (b) Water was linked when it went into the cart and lost its link before checkout:
+      // the order is refused and names the product; nothing reaches the POS.
+      await ctl('set-mapping', water.id, water.pos_ref);
       const mixed = await placeOrder(app, browser, {
         items: [
           { product_id: s.site.products.espresso.id, quantity: 1 },
           { product_id: water.id, quantity: 1 },
         ],
-      });
-      const mixedSite = await waitForOrderSent(mixed.orderNumber);
-      const mixedPos = await ctl<PosOrder>('web-order', mixed.orderNumber);
-
-      // Unmapped item is omitted by OrderPOSPayloadBuilder (POSProductResolver.php:334); POS never
-      // substitutes E2E-WATER or another product for it.
-      const refs = mixedPos.lines.map((l) => l.product_ref);
-      expect(refs).toEqual(['E2E-ESPRESSO']);
-      expect(refs).not.toContain('E2E-WATER');
-      assertPosTotalsMatch(mixedSite, mixedPos);
-
-      // OPEN QUESTION: checkout allows unmapped products; POSProductResolver::resolveOrderItem
-      // returns null (omitting them), so solo unmapped orders fail POS 422 validation while mixed
-      // orders omit the unmapped line and absorb its amount in web_pos_diff.
-      console.log(
-        `[M2 OPEN] solo_pos_status=${soloSettled.pos_status} solo_reason=${soloSettled.pos_failure_reason} mixed_pos_lines=${JSON.stringify(refs)} mixed_web_pos_diff=${String(mixedPos.web_pos_diff)}`,
+        beforePlace: async () => {
+          await ctl('clear-mapping', water.id);
+        },
+      }).then(
+        () => null,
+        (e: Error) => e.message,
       );
+      expect(mixed).not.toBeNull();
+      expect(mixed ?? '').toContain('Place order failed (422)');
+      expect(mixed ?? '').toContain('هذا المنتج غير متاح حالياً');
     } finally {
       await ctl('set-mapping', water.id, water.pos_ref);
     }
@@ -109,30 +104,35 @@ describe('mapping M1-M7', () => {
     }
   });
 
-  test('M4 inactive POS product behavior on mapped web order', async ({ app, browser }) => {
+  // ADR 0003: switching a product off on the products-source POS switches it off on the
+  // website (it cannot be ordered); switching it on brings it back.
+  test('M4 switching a product off on the POS switches it off on the website and back', async ({
+    app,
+    browser,
+  }) => {
     const s = seed();
     const water = s.site.products.water;
     try {
       await ctl('product-deactivate', water.pos_ref);
+      expect((await ctl<SiteProduct>('product', water.id)).is_active).toBe(false);
 
-      const { orderNumber } = await placeOrder(app, browser, {
+      const refused = await placeOrder(app, browser, {
         items: [{ product_id: water.id, quantity: 1 }],
-      });
-
-      const settled = await waitFor(async () => {
-        const o = await ctl<SiteOrder>('order', orderNumber);
-        return o.pos_status === 'sent' || o.pos_status === 'failed' ? o : null;
-      }, 60_000);
-
-      console.log(`[M4] inactive POS product pos_status=${settled.pos_status} reason=${settled.pos_failure_reason}`);
-      // Today WebApiService::fillOrderItems looks up Product by product_ref without filtering is_active.
-      expect(settled.pos_status).toBe('sent');
-      const posOrder = await ctl<PosOrder>('web-order', orderNumber);
-      expect(posOrder.lines[0]?.product_ref).toBe(water.pos_ref);
-      assertPosTotalsMatch(settled, posOrder);
+      }).then(
+        () => null,
+        (e: Error) => e.message,
+      );
+      expect(refused ?? '').toContain('Add to cart failed');
     } finally {
       await ctl('product-activate', water.pos_ref);
     }
+
+    expect((await ctl<SiteProduct>('product', water.id)).is_active).toBe(true);
+    const { orderNumber } = await placeOrder(app, browser, {
+      items: [{ product_id: water.id, quantity: 1 }],
+    });
+    const settled = await waitForOrderSent(orderNumber);
+    assertPosTotalsMatch(settled, await ctl<PosOrder>('web-order', orderNumber));
   });
 
   test('M5 branch-specific mapping overrides general mapping for that branch', async ({

@@ -204,10 +204,8 @@ describe('availability and recovery A1-A12', () => {
     }
   });
 
-  // Check current 401 behavior: POSApiClient::canAcceptOrder (POSApiClient.php:74-75) throws
-  // PosBranchUnreachable on HTTP 401 (instead of failing permanently as a config error), triggering
-  // a 5-try retry storm and round-1 wait rather than stopping at attempt 1.
-  test('A7 wrong branch API key prevents delivery to POS and recovers after key restore', async ({
+  // A wrong key fails the delivery at once (A7b); after the key is fixed the admin resends it.
+  test('A7 wrong branch API key prevents delivery to POS and a manual resend delivers it after the fix', async ({
     app,
     browser,
   }) => {
@@ -240,16 +238,16 @@ describe('availability and recovery A1-A12', () => {
     }
 
     if (orderNumber) {
-      await ctl('retry-due', orderNumber);
-      const sent = await waitForOrderSent(orderNumber);
-      expect(sent.pos_status).toBe('sent');
+      const resent = await ctl<{ pos_status: string }>('resend', orderNumber);
+      expect(resent.pos_status).toBe('sent');
+      expect((await ctl<{ count: number }>('web-order-count', orderNumber)).count).toBe(1);
     }
   });
 
-  // Bug: POSApiClient.php:74-75 treats 401 from /api/can-accept-order as PosBranchUnreachable,
-  // and SendOrderToPosJob.php:82,115-124 runs all 5 quick tries + schedules 24h retries.
-  test.fail(
-    'A7b [expected-fail: 401 wrong branch API key causes retry storm instead of immediate failure]',
+  // Fixed in turbo_tenant PR #19: a 401/403 from the POS is a wrong branch key, so the
+  // delivery fails at once (PosDeliveryBlocked) instead of retrying for 24 hours.
+  test(
+    'A7b wrong branch API key fails the POS delivery at once with no retries',
     async ({ app, browser }) => {
       const s = seed();
       let orderNumber = '';
@@ -270,6 +268,7 @@ describe('availability and recovery A1-A12', () => {
 
         expect(settled.pos_status).toBe('failed');
         expect(settled.order_pos_delivery?.attempts).toHaveLength(1);
+        expect(settled.pos_failure_reason ?? '').toContain('مفتاح الربط مع نقطة البيع غير صحيح');
       } finally {
         await ctl('branch-key', s.site.branches.main.id, 'restore');
         if (orderNumber) {

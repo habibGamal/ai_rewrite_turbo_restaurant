@@ -46,7 +46,8 @@ function ctlEnumValue(mixed $value): mixed
 
 function ctlAdmin(): User
 {
-    $email = (string) config('app.default_user.email', 'admin@example.com');
+    // DEFAULT_USER_EMAIL may be unset in a fresh checkout's .env (config value null).
+    $email = (string) (config('app.default_user.email') ?: 'admin@example.com');
     $admin = User::where('email', $email)->firstOrFail();
     Auth::login($admin);
 
@@ -545,6 +546,12 @@ try {
 
         default => throw new InvalidArgumentException("Unknown POS ctl action: {$action}"),
     };
+
+    // Changes that the POS sends to the website (returns, edits, catalog: ADR 0002/0003) are
+    // queued and sent after the response in the app; this CLI hook has none, so send now.
+    if (in_array($action, ['pos-return', 'pos-discount', 'pos-edit-items', 'product-price', 'product-deactivate', 'product-activate'], true)) {
+        ctlWebsiteSyncQueue()?->sendDue();
+    }
 
     ctlOut($result);
 } catch (Throwable $e) {
