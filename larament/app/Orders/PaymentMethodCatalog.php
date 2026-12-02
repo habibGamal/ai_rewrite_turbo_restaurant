@@ -5,7 +5,6 @@ namespace App\Orders;
 use App\Models\PaymentMethod;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Collection;
-use InvalidArgumentException;
 
 final class PaymentMethodCatalog
 {
@@ -28,17 +27,6 @@ final class PaymentMethodCatalog
         $row = $this->all()->firstWhere('code', $code);
 
         return $row instanceof PaymentMethod ? $row : null;
-    }
-
-    public function find(string $code): PaymentMethod
-    {
-        $row = $this->findByCode($code);
-
-        if (! $row instanceof PaymentMethod) {
-            throw new InvalidArgumentException("Unknown payment method [{$code}].");
-        }
-
-        return $row;
     }
 
     /**
@@ -77,14 +65,30 @@ final class PaymentMethodCatalog
     }
 
     /**
+     * Format a collection of payment rows (each having a `method` attribute)
+     * as a unique comma-separated list of Arabic labels.
+     *
+     * @param  \Illuminate\Support\Collection<int, mixed>  $payments
+     */
+    public function formatPaymentsSummary(\Illuminate\Support\Collection $payments): string
+    {
+        $summary = $payments
+            ->pluck('method')
+            ->map(fn (mixed $method): string => $this->labelFor((string) $method))
+            ->unique()
+            ->implode(', ');
+
+        return $summary !== '' ? $summary : 'غير محدد';
+    }
+
+    /**
      * @return array<string, string>
      */
-    public function options(bool $onlyActive = false): array
+    public function options(): array
     {
-        $source = $onlyActive ? $this->active() : $this->all();
         $options = [];
 
-        foreach ($source as $method) {
+        foreach ($this->all() as $method) {
             $options[$method->code] = $method->label;
         }
 

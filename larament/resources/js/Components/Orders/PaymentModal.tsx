@@ -14,18 +14,15 @@ import {
 import { router, usePage } from "@inertiajs/react";
 import { Order, OrderItemData, PageProps, PaymentMethodOption } from "@/types";
 import {
+    FALLBACK_PAYMENT_METHODS,
     calculateOrderTotals,
     filterPaymentMethodsForOrderType,
     formatCurrency,
+    pickDefaultPaymentMethodCode,
 } from "@/utils/orderCalculations";
 import useLoading from "@/hooks/useLoading";
 
 export type PaymentTenders = Record<string, number>;
-
-const FALLBACK_PAYMENT_METHODS: PaymentMethodOption[] = [
-    { code: "cash", label: "كاش", sort_order: 1, is_cash: true, order_type_codes: [] },
-    { code: "card", label: "فيزا", sort_order: 2, is_cash: false, order_type_codes: [] },
-];
 
 /** Cart mode: pay a client-side cart (instant sale) instead of a saved order. */
 export interface PaymentCart {
@@ -86,7 +83,7 @@ export default function PaymentModal({
         [configuredMethods, effectiveOrderType]
     );
     const defaultMethodCode = useMemo(
-        () => availableMethods.find((m) => m.code === "cash")?.code ?? availableMethods[0]?.code ?? "",
+        () => pickDefaultPaymentMethodCode(availableMethods),
         [availableMethods]
     );
 

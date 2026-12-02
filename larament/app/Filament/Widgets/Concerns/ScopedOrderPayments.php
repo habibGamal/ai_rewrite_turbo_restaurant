@@ -95,16 +95,7 @@ trait ScopedOrderPayments
     {
         return TextColumn::make('payments')
             ->label('طرق الدفع')
-            ->state(function (Order $record): string {
-                $catalog = app(PaymentMethodCatalog::class);
-                $methods = $record->payments
-                    ->pluck('method')
-                    ->map(fn (mixed $method): string => $catalog->labelFor((string) $method))
-                    ->unique()
-                    ->implode(', ');
-
-                return $methods ?: 'غير محدد';
-            })
+            ->state(fn (Order $record): string => app(PaymentMethodCatalog::class)->formatPaymentsSummary($record->payments))
             ->color('primary')
             ->toggleable();
     }

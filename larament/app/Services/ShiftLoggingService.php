@@ -453,9 +453,9 @@ class ShiftLoggingService
         }
 
         $translations = [
-            'cash' => 'نقدي',
-            'card' => 'كارت',
-            'talabat_card' => 'كارت طلبات',
+            'cash' => 'كاش',
+            'card' => 'فيزا',
+            'talabat_card' => 'فيزا طلبات',
         ];
 
         return $translations[$method] ?? $method;

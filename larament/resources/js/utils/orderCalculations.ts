@@ -1,4 +1,4 @@
-import { Order, OrderItemData } from '@/types';
+import { Order, OrderItemData, PaymentMethodOption } from '@/types';
 
 export interface OrderTotals {
   subTotal: number;
@@ -128,6 +128,15 @@ export const getPaymentMethodLabel = (
   };
   return labels[method] || method;
 };
+
+export const FALLBACK_PAYMENT_METHODS: PaymentMethodOption[] = [
+  { code: 'cash', label: 'كاش', sort_order: 1, is_cash: true, order_type_codes: [] },
+  { code: 'card', label: 'فيزا', sort_order: 2, is_cash: false, order_type_codes: [] },
+];
+
+export const pickDefaultPaymentMethodCode = (
+  methods: { code: string }[]
+): string => methods.find((m) => m.code === 'cash')?.code ?? methods[0]?.code ?? '';
 
 export const filterPaymentMethodsForOrderType = <
   T extends { sort_order: number; order_type_codes: string[] }

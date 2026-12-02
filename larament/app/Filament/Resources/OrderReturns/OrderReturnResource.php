@@ -193,12 +193,7 @@ class OrderReturnResource extends Resource
                                     ->label('طريقة الدفع')
                                     ->badge()
                                     ->formatStateUsing(fn (?string $state): string => $state !== null ? app(PaymentMethodCatalog::class)->labelFor($state) : '-')
-                                    ->color(fn (?string $state): string => match ($state) {
-                                        'cash' => 'success',
-                                        'card' => 'info',
-                                        'talabat_card' => 'warning',
-                                        default => 'primary',
-                                    }),
+                                    ->color(fn (?string $state): string => $state !== null ? app(PaymentMethodCatalog::class)->badgeColorFor($state) : 'gray'),
 
                                 TextEntry::make('amount')
                                     ->label('المبلغ')

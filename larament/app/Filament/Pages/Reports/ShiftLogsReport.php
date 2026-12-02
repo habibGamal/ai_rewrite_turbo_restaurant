@@ -414,9 +414,9 @@ class ShiftLogsReport extends Page implements HasForms
         }
 
         return match ($method) {
-            'cash' => 'نقداً',
-            'card' => 'بطاقة',
-            'visa' => 'فيزا',
+            'cash' => 'كاش',
+            'card', 'visa' => 'فيزا',
+            'talabat_card' => 'فيزا طلبات',
             'vodafone_cash' => 'فودافون كاش',
             'company' => 'شركة',
             default => $method

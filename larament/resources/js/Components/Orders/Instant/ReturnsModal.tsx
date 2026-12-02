@@ -22,7 +22,12 @@ import { BarcodeOutlined, SearchOutlined } from "@ant-design/icons";
 import axios from "axios";
 import type { PageProps, PaymentMethodOption, Product, User } from "@/types";
 import { orderItemsReducer } from "@/utils/orderItemsReducer";
-import { filterPaymentMethodsForOrderType, formatCurrency } from "@/utils/orderCalculations";
+import {
+    FALLBACK_PAYMENT_METHODS,
+    filterPaymentMethodsForOrderType,
+    formatCurrency,
+    pickDefaultPaymentMethodCode,
+} from "@/utils/orderCalculations";
 import OrderItem from "@/Components/Orders/OrderItem";
 import {
     Tenders,
@@ -118,11 +123,6 @@ interface ReturnsModalProps {
     onDone: (result: ReturnResult) => void;
 }
 
-const FALLBACK_PAYMENT_METHODS: PaymentMethodOption[] = [
-    { code: "cash", label: "كاش", sort_order: 1, is_cash: true, order_type_codes: [] },
-    { code: "card", label: "فيزا", sort_order: 2, is_cash: false, order_type_codes: [] },
-];
-
 const formatDate = (value: string) =>
     new Date(value).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
 
@@ -138,11 +138,11 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
         [configuredMethods, typeCode]
     );
     const defaultRefundMethodCode = useMemo(
-        () => refundMethods.find((m) => m.code === "cash")?.code ?? refundMethods[0]?.code ?? "",
+        () => pickDefaultPaymentMethodCode(refundMethods),
         [refundMethods]
     );
     const defaultPayMethodCode = useMemo(
-        () => exchangePayMethods.find((m) => m.code === "cash")?.code ?? exchangePayMethods[0]?.code ?? "",
+        () => pickDefaultPaymentMethodCode(exchangePayMethods),
         [exchangePayMethods]
     );
 

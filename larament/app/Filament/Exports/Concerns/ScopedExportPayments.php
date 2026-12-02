@@ -76,16 +76,7 @@ trait ScopedExportPayments
         $columns = [
             ExportColumn::make('payment_methods')
                 ->label('طرق الدفع')
-                ->state(function (Order $record, array $options): string {
-                    $catalog = app(PaymentMethodCatalog::class);
-                    $methods = self::scopedPayments($record, $options)
-                        ->pluck('method')
-                        ->map(fn (mixed $method): string => $catalog->labelFor((string) $method))
-                        ->unique()
-                        ->implode(', ');
-
-                    return $methods ?: 'غير محدد';
-                }),
+                ->state(fn (Order $record, array $options): string => app(PaymentMethodCatalog::class)->formatPaymentsSummary(self::scopedPayments($record, $options))),
         ];
 
         foreach ($methods as $method) {

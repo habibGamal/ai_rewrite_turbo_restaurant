@@ -13,7 +13,6 @@ use App\Models\OrderReturnItem;
 use App\Models\Refund;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
-use BackedEnum;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -347,8 +346,7 @@ class OrderReturnService
                 throw new Exception('مبلغ الاسترجاع يجب أن يكون أكبر من صفر');
             }
 
-            $rawMethod = $refund['method'] ?? '';
-            $methodCode = trim($rawMethod instanceof BackedEnum ? (string) $rawMethod->value : (string) $rawMethod);
+            $methodCode = trim((string) ($refund['method'] ?? ''));
             $reason = $this->paymentMethods->rejectionReason($methodCode, null);
 
             if ($reason !== null) {
