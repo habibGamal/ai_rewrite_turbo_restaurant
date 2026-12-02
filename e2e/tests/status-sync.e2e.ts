@@ -19,7 +19,7 @@ type WebsiteSyncState = {
   last_error: string | null;
 };
 
-describe('status sync S1-S10', () => {
+describe('status sync S1-S11', () => {
   test('S1 accept on POS moves website order to processing and displays Arabic labels', async ({
     app,
     browser,
@@ -128,7 +128,8 @@ describe('status sync S1-S10', () => {
     expect(siteOrder.status).toBe('cancelled');
   });
 
-  test('S6 editing order lines on POS after accept (OPEN: website sync behavior)', async ({
+  // ADR 0001: the POS owns a cash order after accept; its edits reach the website.
+  test('S6 editing order lines on POS after accept updates the website totals', async ({
     app,
     browser,
   }) => {
@@ -141,15 +142,12 @@ describe('status sync S1-S10', () => {
     const posOrder = await ctl<PosOrder>('web-order', orderNumber);
     await ctl('status', posOrder.id, 'processing');
 
-    const beforeSite = await ctl<SiteOrder>('order', orderNumber);
     const updatedPos = await ctl<PosOrder>('pos-edit-items', posOrder.id, 'E2E-LATTE', 1);
-    const afterSite = await ctl<SiteOrder>('order', orderNumber);
-
     expect(updatedPos.lines).toHaveLength(2);
-    // OPEN QUESTION: whether OrderService::updateOrderItems pushes edited lines/totals back to website.
-    console.log(
-      `[S6 OPEN] beforeSiteTotal=${beforeSite.total} afterSiteTotal=${afterSite.total} posUpdatedSubTotal=${updatedPos.sub_total} posUpdatedTotal=${updatedPos.total}`,
-    );
+
+    const afterSite = await ctl<SiteOrder>('order', orderNumber);
+    expect(afterSite.total).toBeCloseTo(updatedPos.total, 2);
+    expect(afterSite.pos_changes?.some((c) => c.kind === 'update')).toBe(true);
   });
 
   // ADR 0002: the cashier's change always commits on the POS. A wrong token pauses the
@@ -224,36 +222,64 @@ describe('status sync S1-S10', () => {
     expect((await ctl<SiteOrder>('order', orderNumber)).status).toBe('processing');
   });
 
-  // Bug: OrderReturnService::processReturn (larament/app/Services/Orders/OrderReturnService.php:132)
-  // dispatches internal OrderReturned without calling WebApiService::notifyWebOrderWithStatus()
-  // (WebApiService.php:544), and OrderStatusController.php:39 / OrderStatus enum have no returned status.
-  test.fail(
-    'S9 [expected-fail: POS return does not notify website] completed order return updates website payment/status',
-    async ({ app, browser }) => {
-      const s = seed();
-      const { orderNumber } = await placeOrder(app, browser, {
-        type: 'web_delivery',
-        payment_method: 'cod',
-        items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
-      });
+  // Spec bug 4, fixed: a full return on the POS makes the website order «مرتجع» and its payment refunded.
+  test('S9 completed order fully returned on the POS becomes returned and refunded on the website', async ({
+    app,
+    browser,
+  }) => {
+    const s = seed();
+    const { orderNumber } = await placeOrder(app, browser, {
+      type: 'web_delivery',
+      payment_method: 'cod',
+      items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
+    });
 
-      await waitForOrderSent(orderNumber);
-      const posOrder = await ctl<PosOrder>('web-order', orderNumber);
-      await ctl('status', posOrder.id, 'processing');
-      await ctl('status', posOrder.id, 'out_for_delivery');
-      await ctl('status', posOrder.id, 'completed');
+    await waitForOrderSent(orderNumber);
+    const posOrder = await ctl<PosOrder>('web-order', orderNumber);
+    await ctl('status', posOrder.id, 'processing');
+    await ctl('status', posOrder.id, 'out_for_delivery');
+    await ctl('status', posOrder.id, 'completed');
 
-      const retRes = await ctl<{ return_status: string; total_refund: number }>(
-        'pos-return',
-        posOrder.id,
-      );
-      expect(retRes.return_status).toBe('full_return');
-      expect(retRes.total_refund).toBeGreaterThan(0);
+    const retRes = await ctl<{ return_status: string; total_refund: number }>('pos-return', posOrder.id);
+    expect(retRes.return_status).toBe('full_return');
+    expect(retRes.total_refund).toBeGreaterThan(0);
 
-      const siteAfter = await ctl<SiteOrder>('order', orderNumber);
-      expect(siteAfter.payment_status).toBe('refunded');
-    },
-  );
+    const siteAfter = await ctl<SiteOrder>('order', orderNumber);
+    expect(siteAfter.status).toBe('returned');
+    expect(siteAfter.payment_status).toBe('refunded');
+    expect(siteAfter.pos_changes?.[0]?.payload.type).toBe('full');
+  });
+
+  test('S11 partial return on the POS keeps the website order completed and records the refund', async ({
+    app,
+    browser,
+  }) => {
+    const s = seed();
+    const { orderNumber } = await placeOrder(app, browser, {
+      type: 'web_takeaway',
+      payment_method: 'cod',
+      items: [
+        { product_id: s.site.products.espresso.id, quantity: 1 },
+        { product_id: s.site.products.water.id, quantity: 1 },
+      ],
+    });
+
+    await waitForOrderSent(orderNumber);
+    const posOrder = await ctl<PosOrder>('web-order', orderNumber);
+    await ctl('status', posOrder.id, 'processing');
+    await ctl('status', posOrder.id, 'completed');
+
+    // pos-return returns the first line only.
+    const retRes = await ctl<{ return_status: string; total_refund: number }>('pos-return', posOrder.id);
+    expect(retRes.return_status).toBe('partial_return');
+
+    const siteAfter = await ctl<SiteOrder>('order', orderNumber);
+    expect(siteAfter.status).toBe('completed');
+    expect(siteAfter.payment_status).toBe('completed');
+    const change = siteAfter.pos_changes?.find((c) => c.kind === 'return');
+    expect(change?.payload.type).toBe('partial');
+    expect(change?.amount).toBeCloseTo(retRes.total_refund, 2);
+  });
 
   test('S10 resend after POS already advanced status catches website up step by step', async ({
     app,

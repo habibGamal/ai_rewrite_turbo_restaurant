@@ -2,8 +2,12 @@
 
 namespace App\Modules\WebOrders\Services;
 
+use App\Enums\ReturnStatus;
 use App\Enums\SettingKey;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderReturn;
+use App\Models\OrderReturnItem;
 use App\Modules\WebOrders\Jobs\SendWebsiteSyncJob;
 use App\Modules\WebOrders\Models\WebsiteSyncItem;
 use Illuminate\Http\Client\ConnectionException;
@@ -13,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -51,16 +56,91 @@ class WebsiteSyncQueue
      */
     public function enqueueStatus(Order $order): void
     {
-        $payload = [
+        $this->enqueue($order->id, WebsiteSyncItem::KIND_STATUS, [
             'orderNumber' => $order->order_number,
             'status' => $order->status->value,
-        ];
-        $orderId = $order->id;
+        ]);
+    }
 
-        DB::afterCommit(function () use ($orderId, $payload): void {
+    /**
+     * Queue a return for the website. «full» once nothing is left on the order
+     * (also when earlier partial returns add up to everything).
+     */
+    public function enqueueReturn(Order $order, OrderReturn $orderReturn): void
+    {
+        $orderReturn->loadMissing('items.orderItem.product');
+
+        $lines = $orderReturn->items
+            ->filter(fn (OrderReturnItem $item): bool => $item->order_item_id !== null)
+            ->map(fn (OrderReturnItem $item): array => [
+                'name' => (string) ($item->orderItem?->product?->name ?? ''),
+                'productRef' => $item->orderItem?->product?->product_ref,
+                'quantity' => (float) $item->quantity,
+                'amount' => (float) $item->refund_amount,
+            ])
+            ->values()
+            ->all();
+
+        $this->enqueue($order->id, WebsiteSyncItem::KIND_RETURN, [
+            'orderNumber' => $order->order_number,
+            'returnId' => (string) ($orderReturn->uuid ?: $orderReturn->id),
+            'type' => $order->return_status === ReturnStatus::FULL_RETURN ? 'full' : 'partial',
+            'refundAmount' => (float) $orderReturn->total_refund,
+            'lines' => $lines,
+        ]);
+    }
+
+    /**
+     * Queue the cashier's change to an accepted cash order: the website takes the
+     * POS totals (ADR 0001). The id makes a resend apply once.
+     */
+    public function enqueueUpdate(Order $order): void
+    {
+        $order->loadMissing('items.product');
+
+        $lines = $order->items->map(fn (OrderItem $item): array => [
+            'name' => (string) ($item->product?->name ?? ''),
+            'productRef' => $item->product?->product_ref,
+            'quantity' => (float) $item->quantity,
+            'price' => (float) $item->price,
+            'total' => (float) $item->total,
+            'notes' => $item->notes,
+        ])->values()->all();
+
+        $this->enqueue($order->id, WebsiteSyncItem::KIND_UPDATE, [
+            'orderNumber' => $order->order_number,
+            'updateId' => (string) Str::uuid(),
+            'subTotal' => (float) $order->sub_total,
+            'discount' => max(0.0, (float) $order->discount),
+            'total' => (float) $order->total,
+            'lines' => $lines,
+        ]);
+    }
+
+    /**
+     * Queue a price or on/off change of one POS item (ADR 0003). Only the
+     * products-source POS sends these; see WebsiteCatalogPush.
+     */
+    public function enqueueCatalog(string $productRef, ?float $price, ?bool $isActive): void
+    {
+        $this->enqueue(null, WebsiteSyncItem::KIND_CATALOG, [
+            'items' => [array_filter([
+                'productRef' => $productRef,
+                'price' => $price,
+                'isActive' => $isActive,
+            ], fn (mixed $value): bool => $value !== null)],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function enqueue(?int $orderId, string $kind, array $payload): void
+    {
+        DB::afterCommit(function () use ($orderId, $kind, $payload): void {
             WebsiteSyncItem::query()->create([
                 'order_id' => $orderId,
-                'kind' => WebsiteSyncItem::KIND_STATUS,
+                'kind' => $kind,
                 'payload' => $payload,
                 'state' => WebsiteSyncItem::STATE_PENDING,
                 'next_attempt_at' => now(),
@@ -235,7 +315,8 @@ class WebsiteSyncQueue
                 $request = $request->withToken($token);
             }
 
-            $response = $request->post($websiteUrl.'/api/order-status', $item->payload);
+            $path = WebsiteSyncItem::PATHS[$item->kind] ?? WebsiteSyncItem::PATHS[WebsiteSyncItem::KIND_STATUS];
+            $response = $request->post($websiteUrl.$path, $item->payload);
         } catch (ConnectionException $e) {
             if ($this->isUnknownHost($e)) {
                 return $this->pause($item, 'تعذر الوصول للموقع: الرابط غير صحيح.');

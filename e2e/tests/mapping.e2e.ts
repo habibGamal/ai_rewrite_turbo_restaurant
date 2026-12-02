@@ -8,6 +8,7 @@ import {
   waitForOrderSent,
   type PosOrder,
   type SiteOrder,
+  type SiteProduct,
 } from './support/ctl.js';
 import { placeOrder } from './support/site-api.js';
 
@@ -103,30 +104,35 @@ describe('mapping M1-M7', () => {
     }
   });
 
-  test('M4 inactive POS product behavior on mapped web order', async ({ app, browser }) => {
+  // ADR 0003: switching a product off on the products-source POS switches it off on the
+  // website (it cannot be ordered); switching it on brings it back.
+  test('M4 switching a product off on the POS switches it off on the website and back', async ({
+    app,
+    browser,
+  }) => {
     const s = seed();
     const water = s.site.products.water;
     try {
       await ctl('product-deactivate', water.pos_ref);
+      expect((await ctl<SiteProduct>('product', water.id)).is_active).toBe(false);
 
-      const { orderNumber } = await placeOrder(app, browser, {
+      const refused = await placeOrder(app, browser, {
         items: [{ product_id: water.id, quantity: 1 }],
-      });
-
-      const settled = await waitFor(async () => {
-        const o = await ctl<SiteOrder>('order', orderNumber);
-        return o.pos_status === 'sent' || o.pos_status === 'failed' ? o : null;
-      }, 60_000);
-
-      console.log(`[M4] inactive POS product pos_status=${settled.pos_status} reason=${settled.pos_failure_reason}`);
-      // Today WebApiService::fillOrderItems looks up Product by product_ref without filtering is_active.
-      expect(settled.pos_status).toBe('sent');
-      const posOrder = await ctl<PosOrder>('web-order', orderNumber);
-      expect(posOrder.lines[0]?.product_ref).toBe(water.pos_ref);
-      assertPosTotalsMatch(settled, posOrder);
+      }).then(
+        () => null,
+        (e: Error) => e.message,
+      );
+      expect(refused ?? '').toContain('Add to cart failed');
     } finally {
       await ctl('product-activate', water.pos_ref);
     }
+
+    expect((await ctl<SiteProduct>('product', water.id)).is_active).toBe(true);
+    const { orderNumber } = await placeOrder(app, browser, {
+      items: [{ product_id: water.id, quantity: 1 }],
+    });
+    const settled = await waitForOrderSent(orderNumber);
+    assertPosTotalsMatch(settled, await ctl<PosOrder>('web-order', orderNumber));
   });
 
   test('M5 branch-specific mapping overrides general mapping for that branch', async ({

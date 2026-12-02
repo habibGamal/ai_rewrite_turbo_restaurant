@@ -3,17 +3,25 @@
 namespace App\Modules\WebOrders;
 
 use App\Core\Contracts\WebsiteLink;
+use App\Core\Events\OrderItemsChanged;
+use App\Core\Events\OrderReturned;
+use App\Models\Order;
+use App\Models\Product;
 use App\Modules\Module;
 use App\Modules\ModuleServiceProvider;
 use App\Modules\WebOrders\Behaviors\WebDeliveryBehavior;
 use App\Modules\WebOrders\Behaviors\WebTakeawayBehavior;
 use App\Modules\WebOrders\Console\SendWebsiteSyncCommand;
+use App\Modules\WebOrders\Listeners\PushCatalogToWebsite;
+use App\Modules\WebOrders\Listeners\SendOrderEditToWebsite;
+use App\Modules\WebOrders\Listeners\SendReturnToWebsite;
 use App\Modules\WebOrders\Services\WebsiteConnectionTester;
 use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 use App\Orders\OrderBehaviorRegistry;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -44,6 +52,9 @@ class WebOrdersServiceProvider extends ModuleServiceProvider
 
         // Core settings test and resume the website link through this contract (ADR 0002).
         $this->app->bind(WebsiteLink::class, WebsiteConnectionTester::class);
+
+        // One instance per request so an edit that fires two events is queued once.
+        $this->app->scoped(SendOrderEditToWebsite::class);
     }
 
     /**
@@ -62,6 +73,13 @@ class WebOrdersServiceProvider extends ModuleServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([SendWebsiteSyncCommand::class]);
         }
+
+        // POS → website changes after accept and catalog changes, through the sync queue
+        // (ADR 0001–0003). Each listener checks the module switch when it runs.
+        Event::listen(OrderReturned::class, SendReturnToWebsite::class);
+        Event::listen(OrderItemsChanged::class, [SendOrderEditToWebsite::class, 'handleItemsChanged']);
+        Order::saved(fn (Order $order) => app(SendOrderEditToWebsite::class)->handleOrderSaved($order));
+        Product::saved(fn (Product $product) => app(PushCatalogToWebsite::class)->handle($product));
     }
 
     protected function bootModule(): void

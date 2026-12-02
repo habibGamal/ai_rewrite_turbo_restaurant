@@ -166,9 +166,6 @@ class WebApiService
 
         $order->sub_total = $order->items->sum('total');
 
-        // Calculate POS subtotal
-        // $order->web_pos_diff = $webOrder['subTotal'] - $order->sub_total;
-
         $order->tax = $webOrder['tax'];
         $order->service = $webOrder['service'];
 
@@ -177,7 +174,11 @@ class WebApiService
         // pos total
         $realPosTotal = $order->sub_total + $order->tax + $order->service;
 
-        $order->web_pos_diff = $order->total - $realPosTotal;
+        // Price gap (ADR 0003): what the website charged before its own discount (coupon)
+        // minus what the same lines cost at POS prices. A coupon alone is no gap; a POS
+        // price that changed without reaching the website is. Shown as «فرق سعر بين
+        // الموقع ونقطة البيع» on the web order screen.
+        $order->web_pos_diff = round($order->total + (float) ($webOrder['discount'] ?? 0) - $realPosTotal, 2);
         $order->discount = $realPosTotal - $order->total;
 
         // Calculate profit

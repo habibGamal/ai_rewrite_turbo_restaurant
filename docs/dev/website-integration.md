@@ -187,6 +187,24 @@ The status change commits on the POS first. The callback is then queued in `webs
 
 Deploy: the Laravel scheduler must run (`* * * * * php artisan schedule:run`).
 
+### Other updates sent through the queue
+
+The queue (`website_sync_items.kind`) also carries:
+
+| Kind | When | Website endpoint | Body |
+|---|---|---|---|
+| `return` | A return of a web order (`OrderReturned`, listener `SendReturnToWebsite`) | `POST /api/order-return` | `orderNumber`, `returnId` (the return's uuid), `type` (`full` once nothing is left on the order, else `partial`), `refundAmount`, `lines[]` (`name`, `productRef`, `quantity`, `amount`) |
+| `update` | The cashier changed an accepted cash web order: items (`OrderItemsChanged` with differences) or totals (order saved with a new sub total, discount or total). Listener `SendOrderEditToWebsite`, one update per change | `POST /api/order-update` | `orderNumber`, `updateId`, `subTotal`, `discount`, `total`, `lines[]` (`name`, `productRef`, `quantity`, `price`, `total`, `notes`) |
+| `catalog` | A product's `price` or `is_active` changed on the products-source POS (ADR 0003). Listener `PushCatalogToWebsite` | `POST /api/pos-catalog` | `items[]` (`productRef`, `price` and/or `isActive`) |
+
+The website applies a full return as «مرتجع» (payment «مسترجع»), keeps a partial return «مكتمل» with the returned lines, and takes the POS totals for an edit. Each `returnId`/`updateId` is applied once.
+
+Products-source POS = `node_type` `master` or `independent`; a `slave` branch never pushes. Nothing is pushed while `website_integration_token` is empty, so a POS with no website never fills the queue. Example: the cashier changes espresso (`ESP`) from 100 to 120 → one `catalog` row → the website sets 120 on every product linked to `ESP`.
+
+### Price gap and switched-off products
+
+`orders.web_pos_diff` is the price gap: the website total before its own discount (coupon) minus the same lines at POS prices. A coupon alone gives 0; a POS price change that has not reached the website does not. Example: espresso is 166 on the website and 199 on the POS → `web_pos_diff = -33`. When it is not 0, the web order screen shows «فرق سعر بين الموقع ونقطة البيع». A pending web order with a product switched off on the POS shows «الطلب يحتوي على أصناف موقوفة في نقطة البيع», and accepting asks again.
+
 ### Card-paid web orders (ADR 0001)
 
 A web order paid online on the website (`web_preferences.payment_method` = `card` or `wallet`) can only be accepted or refused. Discounts and line edits are refused with «لا يمكن تعديل طلب مدفوع إلكترونياً.» (`Order::isPaidOnlineWebOrder()`, checked in `OrderService` and `WebApiService::applyDiscount`).

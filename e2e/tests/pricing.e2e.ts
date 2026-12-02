@@ -8,6 +8,7 @@ import {
   type CatalogDiffResult,
   type PosOrder,
   type SiteOrder,
+  type SiteProduct,
 } from './support/ctl.js';
 import {
   addCartItem,
@@ -208,60 +209,54 @@ describe('pricing P1-P7', () => {
     }
   });
 
-  test('P6 cashier discount on POS after receipt (OPEN: website sync behavior)', async ({
-    app,
-    browser,
-  }) => {
+  // ADR 0001: after accept, a cashier discount on a cash order reaches the website total.
+  test('P6 cashier discount on POS after accept updates the website total', async ({ app, browser }) => {
     const s = seed();
     const { orderNumber } = await placeOrder(app, browser, {
       items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
     });
 
-    const beforeSite = await waitForOrderSent(orderNumber);
+    await waitForOrderSent(orderNumber);
     const initialPos = await ctl<PosOrder>('web-order', orderNumber);
+    await ctl('status', initialPos.id, 'processing');
 
     const updatedPos = await ctl<PosOrder>('pos-discount', initialPos.id, 30, 'value');
-    const afterSite = await ctl<SiteOrder>('order', orderNumber);
-
-    expect(updatedPos.discount).toBe(30);
     expect(updatedPos.total).toBeLessThan(initialPos.total);
 
-    // OPEN QUESTION: whether a cashier-applied discount on the POS after receipt pushes
-    // edited totals back to the website. Record today's state without failing.
-    console.log(
-      `[P6 OPEN] beforeSiteTotal=${beforeSite.total} afterSiteTotal=${afterSite.total} afterSiteDiscount=${afterSite.discount} initialPosTotal=${initialPos.total} updatedPosDiscount=${updatedPos.discount} updatedPosTotal=${updatedPos.total}`,
-    );
+    const afterSite = await ctl<SiteOrder>('order', orderNumber);
+    expect(afterSite.total).toBeCloseTo(updatedPos.total, 2);
+    expect(afterSite.discount).toBeCloseTo(updatedPos.discount, 2);
   });
 
-  test('P7 POS price change appears in PosCatalogDiff and website price wins on order', async ({
+  // ADR 0003: a price change on the products-source POS is pushed to the website, so the
+  // next order carries no price gap (web_pos_diff = 0).
+  test('P7 POS price change reaches the website and the next order has no price gap', async ({
     app,
     browser,
   }) => {
     const s = seed();
+    const espressoId = s.site.products.espresso.id;
     try {
       await ctl('product-price', 'E2E-ESPRESSO', 199);
 
+      const pushed = await ctl<SiteProduct>('product', espressoId);
+      expect(pushed.base_price).toBe(199);
       const diff = await ctl<CatalogDiffResult>('catalog-diff');
-      const changed = diff.items.find((item) => item.posRef === 'E2E-ESPRESSO');
-      expect(changed).toBeDefined();
-      expect(changed?.localPrice).toBe(166);
-      expect(changed?.masterPrice).toBe(199);
+      expect(diff.items.find((item) => item.posRef === 'E2E-ESPRESSO')).toBeUndefined();
 
       const { orderNumber } = await placeOrder(app, browser, {
-        items: [{ product_id: s.site.products.espresso.id, quantity: 1 }],
+        items: [{ product_id: espressoId, quantity: 1 }],
       });
-
       const siteOrder = await waitForOrderSent(orderNumber);
       const posOrder = await ctl<PosOrder>('web-order', orderNumber);
 
-      // POS stores its own catalog price (199) on the line/sub_total (WebApiService.php:144)
-      // while website total (186) wins on order.total and the gap (-33) is stored in web_pos_diff.
-      expect(siteOrder.sub_total).toBe(166);
+      expect(siteOrder.sub_total).toBe(199);
       expect(posOrder.lines[0]?.price).toBe(199);
-      expect(posOrder.web_pos_diff).toBe(-33);
+      expect(posOrder.web_pos_diff).toBe(0);
       assertPosTotalsMatch(siteOrder, posOrder);
     } finally {
       await ctl('product-price', 'E2E-ESPRESSO', 166);
     }
+    expect((await ctl<SiteProduct>('product', espressoId)).base_price).toBe(166);
   });
 });
