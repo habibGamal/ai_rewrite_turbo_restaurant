@@ -3,7 +3,6 @@
 namespace App\Filament\Exports;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Filament\Exports\Concerns\ScopedExportPayments;
 use App\Models\Order;
 use App\Orders\OrderTypeCatalog;
@@ -69,47 +68,7 @@ class PeriodShiftOrdersExporter extends Exporter
                 ->label('الربح (جنيه)')
                 ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
 
-            ExportColumn::make('payment_methods')
-                ->label('طرق الدفع')
-                ->state(function ($record, array $options) {
-                    $methods = self::scopedPayments($record, $options)
-                        ->pluck('method')
-                        ->map(fn ($method) => $method instanceof PaymentMethod ? $method->label() : $method)
-                        ->unique()
-                        ->implode(', ');
-
-                    return $methods ?: 'غير محدد';
-                }),
-
-            ExportColumn::make('cash_amount')
-                ->label('مدفوع كاش (جنيه)')
-                ->state(function ($record, array $options) {
-                    $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::CASH)
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
-
-            ExportColumn::make('card_amount')
-                ->label('مدفوع فيزا (جنيه)')
-                ->state(function ($record, array $options) {
-                    $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::CARD)
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
-
-            ExportColumn::make('talabat_card_amount')
-                ->label('مدفوع بطاقة طلبات (جنيه)')
-                ->state(function ($record, array $options) {
-                    $amount = self::scopedPayments($record, $options)
-                        ->where('method', PaymentMethod::TALABAT_CARD)
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
+            ...self::dynamicPaymentMethodExportColumns(),
 
             ...self::scopedPaymentExportColumns(),
 

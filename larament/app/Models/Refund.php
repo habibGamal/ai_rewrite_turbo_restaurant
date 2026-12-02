@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,8 +18,13 @@ class Refund extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
-        'method' => PaymentMethod::class,
+        'method' => 'string',
     ];
+
+    protected function setMethodAttribute(string $value): void
+    {
+        $this->attributes['method'] = $value;
+    }
 
     public function orderReturn(): BelongsTo
     {

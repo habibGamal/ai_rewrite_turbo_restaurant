@@ -1,12 +1,12 @@
 <?php
 
-use App\Enums\PaymentMethod;
 use App\Events\Orders\OrderCancelledBroadcast;
 use App\Events\Orders\OrderCompletedBroadcast;
 use App\Events\Orders\OrderCreatedBroadcast;
 use App\Events\Orders\PaymentProcessedBroadcast;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentMethod;
 use App\Models\Shift;
 use Illuminate\Broadcasting\PrivateChannel;
 use Tests\Unit\TestCase;
@@ -151,7 +151,7 @@ describe('Order Events', function () {
             $payment = Payment::factory()->create([
                 'order_id' => $order->id,
                 'amount' => 100.00,
-                'method' => PaymentMethod::CASH,
+                'method' => 'cash',
             ]);
 
             $event = new PaymentProcessedBroadcast($payment, $order);
@@ -159,7 +159,7 @@ describe('Order Events', function () {
 
             expect($data['payment']['id'])->toBe($payment->id);
             expect($data['payment']['amount'])->toBe('100.00');
-            expect($data['payment']['method'])->toBe('نقدي');
+            expect($data['payment']['method'])->toBe('كاش');
             expect($data['payment']['order_id'])->toBe($order->id);
             expect($data['payment'])->toHaveKey('processed_at');
         });
@@ -175,22 +175,34 @@ describe('Order Events', function () {
 
         it('shows correct payment method labels', function () {
             $order = Order::factory()->create();
+            PaymentMethod::query()->create([
+                'code' => 'instapay',
+                'label' => 'إنستاباي',
+                'sort_order' => 4,
+            ]);
 
             $cashPayment = Payment::factory()->create([
                 'order_id' => $order->id,
-                'method' => PaymentMethod::CASH,
+                'method' => 'cash',
             ]);
 
             $cardPayment = Payment::factory()->create([
                 'order_id' => $order->id,
-                'method' => PaymentMethod::CARD,
+                'method' => 'card',
+            ]);
+
+            $customPayment = Payment::factory()->create([
+                'order_id' => $order->id,
+                'method' => 'instapay',
             ]);
 
             $cashEvent = new PaymentProcessedBroadcast($cashPayment, $order);
             $cardEvent = new PaymentProcessedBroadcast($cardPayment, $order);
+            $customEvent = new PaymentProcessedBroadcast($customPayment, $order);
 
-            expect($cashEvent->broadcastWith()['payment']['method'])->toBe('نقدي');
-            expect($cardEvent->broadcastWith()['payment']['method'])->toBe('بطاقة');
+            expect($cashEvent->broadcastWith()['payment']['method'])->toBe('كاش');
+            expect($cardEvent->broadcastWith()['payment']['method'])->toBe('فيزا');
+            expect($customEvent->broadcastWith()['payment']['method'])->toBe('إنستاباي');
         });
     });
 });

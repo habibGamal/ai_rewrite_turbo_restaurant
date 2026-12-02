@@ -4,10 +4,10 @@ namespace App\Modules\WebOrders\Filament\Widgets;
 
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
-use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Models\Order;
+use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\PrintService;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
@@ -20,6 +20,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class WebOrdersTable extends BaseWidget
 {
@@ -52,11 +53,13 @@ class WebOrdersTable extends BaseWidget
             OrderStatus::OUT_FOR_DELIVERY,
         ];
 
+        $webTypeCodes = app(OrderTypeCatalog::class)->codesWithBehavior([
+            OrderBehavior::WEB_TAKEAWAY,
+            OrderBehavior::WEB_DELIVERY,
+        ]);
+
         $query = Order::query()
-            ->whereIn('type', app(OrderTypeCatalog::class)->codesWithBehavior([
-                OrderBehavior::WEB_TAKEAWAY,
-                OrderBehavior::WEB_DELIVERY,
-            ]))
+            ->whereIn('type', $webTypeCodes)
             ->whereIn('status', $statuses)
             ->with(['customer', 'user', 'payments', 'driver']);
 
@@ -192,41 +195,11 @@ class WebOrdersTable extends BaseWidget
 
                 TextColumn::make('payments')
                     ->label('طرق الدفع')
-                    ->state(function ($record) {
-                        $methods = $record->payments
-                            ->pluck('method')
-                            ->map(fn ($method) => $method->label())
-                            ->unique()
-                            ->implode(', ');
-
-                        return $methods ?: 'غير محدد';
-                    })
+                    ->state(fn (Order $record): string => app(PaymentMethodCatalog::class)->formatPaymentsSummary($record->payments))
                     ->color('primary')
                     ->toggleable(),
 
-                TextColumn::make('cash')
-                    ->label('مدفوع كاش')
-                    ->state(function ($record) {
-                        $amount = $record->payments
-                            ->where('method', PaymentMethod::CASH)
-                            ->sum('amount');
-
-                        return $amount > 0 ? number_format($amount, 2).' جنيه' : 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
-
-                TextColumn::make('card')
-                    ->label('مدفوع فيزا')
-                    ->state(function ($record) {
-                        $amount = $record->payments
-                            ->where('method', PaymentMethod::CARD)
-                            ->sum('amount');
-
-                        return $amount > 0 ? number_format($amount, 2).' جنيه' : 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
+                ...$this->dynamicWebPaymentColumns($webTypeCodes, $statuses),
 
                 TextColumn::make('user.name')
                     ->label('الموظف')
@@ -266,7 +239,7 @@ class WebOrdersTable extends BaseWidget
 
                 SelectFilter::make('payment_method')
                     ->label('طريقة الدفع')
-                    ->options(PaymentMethod::class)
+                    ->options(fn (): array => app(PaymentMethodCatalog::class)->options())
                     ->query(function (Builder $query, array $data): Builder {
                         return $query->when(
                             $data['value'],
@@ -327,5 +300,50 @@ class WebOrdersTable extends BaseWidget
             ->recordAction(ViewAction::class)
             ->recordUrl(fn (Order $record): string => route('filament.admin.resources.orders.view', $record))
             ->toolbarActions([]);
+    }
+
+    /**
+     * @param  list<string>  $webTypeCodes
+     * @param  list<OrderStatus>  $statuses
+     * @return list<TextColumn>
+     */
+    private function dynamicWebPaymentColumns(array $webTypeCodes, array $statuses): array
+    {
+        $usedCodes = DB::table('payments')
+            ->join('orders', 'orders.id', '=', 'payments.order_id')
+            ->whereIn('orders.type', $webTypeCodes)
+            ->whereIn('orders.status', array_map(fn (OrderStatus $status): string => $status->value, $statuses))
+            ->distinct()
+            ->pluck('payments.method')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->all();
+
+        $methods = app(PaymentMethodCatalog::class)->summarizeAmounts([], $usedCodes);
+        $reserved = [
+            'id', 'order_number', 'status', 'customer.name', 'customer.phone',
+            'web_payment_method', 'transaction_id', 'driver.name', 'sub_total',
+            'tax', 'service', 'discount', 'total', 'profit', 'payments',
+            'user.name', 'created_at',
+        ];
+
+        $columns = [];
+        foreach ($methods as $method) {
+            $code = (string) $method['code'];
+            $columnName = in_array($code, $reserved, true) ? 'payment_method_'.$code : $code;
+
+            $columns[] = TextColumn::make($columnName)
+                ->label('مدفوع '.$method['label'])
+                ->state(function (Order $record) use ($code): string {
+                    $amount = (float) $record->payments
+                        ->where('method', $code)
+                        ->sum('amount');
+
+                    return $amount > 0 ? number_format($amount, 2).' جنيه' : 'غير محدد';
+                })
+                ->color('primary')
+                ->toggleable();
+        }
+
+        return $columns;
     }
 }

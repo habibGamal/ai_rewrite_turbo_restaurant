@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CompleteOrderRequest extends FormRequest
@@ -11,38 +14,76 @@ class CompleteOrderRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
-        return [
-            'cash' => 'required|numeric|min:0',
-            'card' => 'required|numeric|min:0',
-            'talabat_card' => 'required|numeric|min:0',
-            'print' => 'boolean',
+        $rules = [
+            'print' => ['boolean'],
         ];
+
+        foreach ($this->incomingTenderKeys() as $key) {
+            $rules[$key] = ['nullable', 'numeric', 'min:0'];
+        }
+
+        return $rules;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function messages(): array
     {
+        $catalog = app(PaymentMethodCatalog::class);
+        $messages = [];
+
+        foreach ($this->incomingTenderKeys() as $key) {
+            $label = $catalog->labelFor($key);
+            $messages[$key.'.numeric'] = "مبلغ {$label} يجب أن يكون رقمًا";
+            $messages[$key.'.min'] = "مبلغ {$label} يجب أن يكون أكبر من أو يساوي صفر";
+        }
+
+        return $messages;
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
         return [
-            'cash.required' => 'مبلغ النقدي مطلوب',
-            'cash.numeric' => 'مبلغ النقدي يجب أن يكون رقم',
-            'cash.min' => 'مبلغ النقدي يجب أن يكون أكبر من أو يساوي صفر',
-            'card.required' => 'مبلغ البطاقة مطلوب',
-            'card.numeric' => 'مبلغ البطاقة يجب أن يكون رقم',
-            'card.min' => 'مبلغ البطاقة يجب أن يكون أكبر من أو يساوي صفر',
-            'talabat_card.required' => 'مبلغ بطاقة طلبات مطلوب',
-            'talabat_card.numeric' => 'مبلغ بطاقة طلبات يجب أن يكون رقم',
-            'talabat_card.min' => 'مبلغ بطاقة طلبات يجب أن يكون أكبر من أو يساوي صفر',
+            function (Validator $validator): void {
+                $order = $this->route('order');
+                $orderTypeCode = $order instanceof Order ? (string) $order->type : null;
+                $tenders = [];
+
+                foreach ($this->incomingTenderKeys() as $key) {
+                    $tenders[$key] = $this->input($key);
+                }
+
+                app(PaymentMethodCatalog::class)->validateTenderAmounts($validator, $tenders, $orderTypeCode);
+            },
         ];
     }
 
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'cash' => $this->input('cash', 0),
-            'card' => $this->input('card', 0),
-            'talabat_card' => $this->input('talabat_card', 0),
             'print' => $this->boolean('print'),
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function incomingTenderKeys(): array
+    {
+        $ignored = ['print', '_token', '_method'];
+
+        return array_values(array_filter(
+            array_map(fn (int|string $key): string => (string) $key, array_keys($this->all())),
+            fn (string $key): bool => $key !== '' && ! in_array($key, $ignored, true),
+        ));
     }
 }

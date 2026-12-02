@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pos;
 
 use App\Http\Controllers\Controller;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\SettingsService;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -13,10 +14,11 @@ use Inertia\Response;
  */
 class CustomerDisplayController extends Controller
 {
-    public function __invoke(SettingsService $settings): Response
+    public function __invoke(SettingsService $settings, PaymentMethodCatalog $paymentMethods): Response
     {
         return Inertia::render('Pos/CustomerDisplay', [
             'shopName' => $settings->getRestaurantName(),
+            'paymentMethods' => $paymentMethods->toPosProps(),
         ]);
     }
 }

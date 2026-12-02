@@ -207,6 +207,11 @@ class Settings extends Page implements HasForms
                                             ->placeholder(SettingKey::RECEIPT_FOOTER->placeholder())
                                             ->rows(3)
                                             ->maxLength(500),
+
+                                        Toggle::make(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value)
+                                            ->label(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->label())
+                                            ->helperText(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->helperText())
+                                            ->inline(false),
                                     ]),
 
                                 // Shown only while the vendor has switched purchase barcodes on.

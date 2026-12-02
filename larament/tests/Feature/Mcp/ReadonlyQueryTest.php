@@ -8,6 +8,7 @@ use App\Mcp\Tools\DescribeDataModelTool;
 use App\Mcp\Tools\RunReadonlyQueryTool;
 use App\Models\Customer;
 use App\Models\McpToolCall;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\User;
 use App\Services\FeatureService;
 use Illuminate\Support\Facades\Artisan;
@@ -59,6 +60,16 @@ describe('views', function () {
 
         expect(DB::table('ai_staff')->pluck('name')->all())->not->toContain('دعم')
             ->and(DB::table('ai_staff')->pluck('name')->all())->toContain($this->admin->name);
+    });
+
+    it('exposes configured payment methods through ai_payment_methods', function () {
+        PaymentMethodModel::query()->create(['code' => 'instapay', 'label' => 'إنستاباي', 'sort_order' => 10, 'is_active' => true]);
+
+        $rows = DB::table('ai_payment_methods')->orderBy('sort_order')->get()->keyBy('code');
+
+        expect($rows->has('cash'))->toBeTrue()
+            ->and($rows['instapay']->label)->toBe('إنستاباي')
+            ->and((bool) $rows['instapay']->is_active)->toBeTrue();
     });
 });
 

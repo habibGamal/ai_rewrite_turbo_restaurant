@@ -6,6 +6,7 @@ use App\Exceptions\OrderException;
 use App\Models\ExternalSeller;
 use App\Models\InventoryItem;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\User;
@@ -99,6 +100,45 @@ it('allocates seller shares in order with cash before card', function () {
             ['external_order_id' => $firstOrder->id, 'method' => 'cash', 'amount' => 40.0],
             ['external_order_id' => $secondOrder->id, 'method' => 'cash', 'amount' => 10.0],
             ['external_order_id' => $secondOrder->id, 'method' => 'card', 'amount' => 20.0],
+        ]);
+});
+
+it('allocates seller shares with cash first followed by configured payment method sort_order for custom methods', function () {
+    PaymentMethod::query()->create([
+        'code' => 'early_wallet',
+        'label' => 'محفظة مبكرة',
+        'sort_order' => 0,
+        'is_active' => true,
+    ]);
+    PaymentMethod::query()->create([
+        'code' => 'late_instapay',
+        'label' => 'إنستاباي',
+        'sort_order' => 10,
+        'is_active' => true,
+    ]);
+
+    $user = User::factory()->admin()->create();
+    $shift = Shift::factory()->active()->create(['user_id' => $user->id]);
+    $order = Order::factory()->create(['user_id' => $user->id, 'shift_id' => $shift->id, 'type' => 'takeaway', 'status' => OrderStatus::PROCESSING, 'total' => 100]);
+    $seller = ExternalSeller::create(['name' => 'البائع المخصص', 'is_active' => true]);
+    $external = app(ExternalOrderService::class)->save($order->id, $seller->id, [
+        ['product_id' => $seller->products()->create(['name' => 'صوص', 'price' => 70])->id, 'quantity' => 1],
+    ]);
+
+    // Total due = 170 (100 restaurant + 70 external). Tendered: cash=20, early_wallet=30, late_instapay=120.
+    // Expected external order allocation: cash first (20), then early_wallet (sort_order 0 -> 30), then late_instapay (sort_order 10 -> 20).
+    // Remaining 100 goes to restaurant on late_instapay.
+    $split = app(GuestBill::class)->split($order, Tenders::fromArray([
+        'late_instapay' => 120,
+        'early_wallet' => 30,
+        'cash' => 20,
+    ]));
+
+    expect($split['restaurant']->amounts())->toBe(['late_instapay' => 100.0])
+        ->and($split['collections'])->toBe([
+            ['external_order_id' => $external->id, 'method' => 'cash', 'amount' => 20.0],
+            ['external_order_id' => $external->id, 'method' => 'early_wallet', 'amount' => 30.0],
+            ['external_order_id' => $external->id, 'method' => 'late_instapay', 'amount' => 20.0],
         ]);
 });
 

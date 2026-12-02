@@ -2,6 +2,7 @@ import { FeatureFlags, Order, OrderItemData } from "@/types";
 import { Code128Barcode } from "@/utils/code128";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
+import ReceiptPaymentRows, { ExternalReceiptPaymentTable } from "./ReceiptPaymentRows";
 import { useReceiptOrderTitle, useTerms } from "@/lib/wording";
 
 export default function ReceiptTemplate({
@@ -17,6 +18,7 @@ export default function ReceiptTemplate({
     const orderTitle = useReceiptOrderTitle(order.order_number);
     // The scannable reference only serves the returns screen.
     const returnsEnabled = Boolean((usePage().props as { features?: FeatureFlags }).features?.returns);
+    const hasExternalOrders = (order.receiptView?.external_orders?.length ?? 0) > 0;
     return (
         <div id="receipt" className="w-[500px] font-bold text-xl space-y-4">
             <img
@@ -188,9 +190,11 @@ export default function ReceiptTemplate({
                             </tr>
                         </>
                     )}
+                    {!hasExternalOrders && <ReceiptPaymentRows order={order} />}
                 </tbody>
             </table>
             <ExternalReceipt receipt={order.receiptView} />
+            {hasExternalOrders && <ExternalReceiptPaymentTable order={order} />}
             <div className="mt-4">
                 {returnsEnabled && <Code128Barcode code={`#${order.id}`} />}
                 <p className="text-center">

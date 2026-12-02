@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
 use App\Models\Refund;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use Exception;
 use Illuminate\Support\Collection;
@@ -22,6 +23,7 @@ class OrderReturnService
     public function __construct(
         private readonly OrderStockConversionService $stockConversionService,
         private readonly ReturnRefundCalculator $refunds,
+        private readonly PaymentMethodCatalog $paymentMethods,
     ) {}
 
     /**
@@ -340,8 +342,15 @@ class OrderReturnService
         }
 
         foreach ($refundDistribution as $refund) {
-            if ($refund['amount'] <= 0) {
+            if (($refund['amount'] ?? 0) <= 0) {
                 throw new Exception('مبلغ الاسترجاع يجب أن يكون أكبر من صفر');
+            }
+
+            $methodCode = trim((string) ($refund['method'] ?? ''));
+            $reason = $this->paymentMethods->rejectionReason($methodCode, null);
+
+            if ($reason !== null) {
+                throw new Exception($reason);
             }
         }
     }

@@ -1,10 +1,10 @@
 <?php
 
-use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
 use App\Models\Refund;
 use App\Models\Shift;
@@ -55,7 +55,7 @@ it('builds an order return snapshot with items and refunds', function () {
     $refund = Refund::create([
         'order_return_id' => $orderReturn->id,
         'amount' => 150.00,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
     ]);
 
     $data = app(OrderReturnBuilder::class)->build($orderReturn->uuid);
@@ -91,4 +91,44 @@ it('builds an order return snapshot with items and refunds', function () {
 
 it('returns null for an unknown order return uuid', function () {
     expect(app(OrderReturnBuilder::class)->build((string) Str::uuid()))->toBeNull();
+});
+
+it('serializes custom payment method codes on order return refunds', function () {
+    pairPlatform();
+
+    PaymentMethodModel::query()->create([
+        'code' => 'vodafone_cash',
+        'label' => 'فودافون كاش',
+        'sort_order' => 10,
+        'is_active' => true,
+    ]);
+
+    $shift = Shift::factory()->create(['business_date' => '2026-10-29']);
+    $order = Order::factory()->create(['shift_id' => $shift->id]);
+    $user = User::factory()->create();
+
+    $orderReturn = OrderReturn::create([
+        'order_id' => $order->id,
+        'shift_id' => $shift->id,
+        'user_id' => $user->id,
+        'total_refund' => 75.00,
+        'reason' => 'custom refund method',
+        'reverse_stock' => false,
+    ]);
+
+    Refund::create([
+        'order_return_id' => $orderReturn->id,
+        'amount' => 75.00,
+        'method' => 'vodafone_cash',
+    ]);
+
+    $data = app(OrderReturnBuilder::class)->build($orderReturn->uuid);
+
+    expect($data)->not->toBeNull()
+        ->and($data['refunds'])->toBe([
+            [
+                'method' => 'vodafone_cash',
+                'amount' => '75.00',
+            ],
+        ]);
 });

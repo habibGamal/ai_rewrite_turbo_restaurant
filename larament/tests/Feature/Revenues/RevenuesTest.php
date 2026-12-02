@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OptionalFeature;
-use App\Enums\PaymentMethod;
 use App\Enums\RevenueMethod;
 use App\Filament\Resources\RevenueTypes\Pages\CreateRevenueType;
 use App\Filament\Resources\RevenueTypes\Pages\EditRevenueType;
@@ -118,7 +117,7 @@ describe('shift stats', function () {
     it('adds cash revenues to available cash and reports card revenues apart', function () {
         $shift = Shift::factory()->create(['start_cash' => 100, 'closed' => false, 'end_at' => null]);
         $other = Shift::factory()->create();
-        Payment::factory()->create(['shift_id' => $shift->id, 'amount' => 50, 'method' => PaymentMethod::CASH]);
+        Payment::factory()->create(['shift_id' => $shift->id, 'amount' => 50, 'method' => 'cash']);
         Expense::factory()->create(['shift_id' => $shift->id, 'expence_type_id' => ExpenceType::factory()->create()->id, 'amount' => 30]);
         Revenue::factory()->create(['shift_id' => $shift->id, 'amount' => 200, 'method' => RevenueMethod::CASH]);
         Revenue::factory()->card()->create(['shift_id' => $shift->id, 'amount' => 75]);

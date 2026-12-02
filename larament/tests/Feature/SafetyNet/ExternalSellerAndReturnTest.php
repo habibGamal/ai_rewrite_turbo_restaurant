@@ -54,7 +54,7 @@ describe('external sellers', function () {
         expect((float) $external->fresh()->total)->toBe(60.0)
             ->and((float) $completed->total)->toBe(100.0)
             ->and((float) $completed->payments()->sum('amount'))->toBe(100.0)
-            ->and($completed->payments()->pluck('method')->map->value->all())->toBe(['card'])
+            ->and($completed->payments()->pluck('method')->all())->toBe(['card'])
             ->and((float) $external->collections()->sum('amount'))->toBe(60.0)
             ->and($external->collections()->pluck('method')->all())->toBe(['cash'])
             ->and($settlements->payable($this->seller))->toBe(60.0)

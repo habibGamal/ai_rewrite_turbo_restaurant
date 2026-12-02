@@ -1,13 +1,16 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ReturnStatus;
 use App\Models\Customer;
+use App\Models\ExternalOrder;
+use App\Models\ExternalOrderCollection;
+use App\Models\ExternalSeller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\User;
@@ -68,7 +71,7 @@ it('builds a completed order snapshot with items and payments', function () {
     $payment = Payment::factory()->create([
         'order_id' => $order->id,
         'shift_id' => $shift->id,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'amount' => 400.00,
     ]);
     $payment->created_at = Carbon::parse('2026-10-29 21:05:00', 'Africa/Cairo');
@@ -158,4 +161,57 @@ it('builds a completed order snapshot with items and payments', function () {
 
 it('returns null for an unknown order uuid', function () {
     expect(app(OrderBuilder::class)->build((string) Str::uuid()))->toBeNull();
+});
+
+it('serializes custom payment method codes on payments and external order collections', function () {
+    pairPlatform();
+
+    PaymentMethodModel::query()->create([
+        'code' => 'instapay',
+        'label' => 'إنستاباي',
+        'sort_order' => 10,
+        'is_active' => true,
+    ]);
+
+    $shift = Shift::factory()->create(['business_date' => '2026-10-29']);
+    $cashier = User::factory()->create();
+    $order = Order::factory()->create([
+        'shift_id' => $shift->id,
+        'user_id' => $cashier->id,
+        'status' => OrderStatus::COMPLETED,
+        'payment_status' => PaymentStatus::FULL_PAID,
+        'total' => 250.00,
+    ]);
+
+    Payment::factory()->create([
+        'order_id' => $order->id,
+        'shift_id' => $shift->id,
+        'method' => 'instapay',
+        'amount' => 150.00,
+    ]);
+
+    $seller = ExternalSeller::query()->create(['name' => 'بائع خارجي']);
+    $externalOrder = ExternalOrder::query()->create([
+        'host_order_id' => $order->id,
+        'external_seller_id' => $seller->id,
+        'seller_name' => $seller->name,
+        'status' => 'completed',
+        'total' => 100.00,
+    ]);
+    ExternalOrderCollection::query()->create([
+        'external_order_id' => $externalOrder->id,
+        'shift_id' => $shift->id,
+        'method' => 'instapay',
+        'amount' => 100.00,
+        'user_id' => $cashier->id,
+    ]);
+
+    $data = app(OrderBuilder::class)->build($order->uuid);
+
+    expect($data)->not->toBeNull()
+        ->and($data['payments'])->toHaveCount(1)
+        ->and($data['payments'][0]['method'])->toBe('instapay')
+        ->and($data['payments'][0]['amount'])->toBe('150.00')
+        ->and($data['external_orders'][0]['collections'][0]['method'])->toBe('instapay')
+        ->and($data['external_orders'][0]['collections'][0]['amount'])->toBe('100.00');
 });

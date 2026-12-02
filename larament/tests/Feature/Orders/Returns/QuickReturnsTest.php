@@ -180,7 +180,7 @@ it('takes cash refunds out of the expected drawer cash and shows net sales', fun
 
     $stats = app(ShiftsReportService::class)->calculateShiftStats($this->shift->fresh());
 
-    expect((float) $stats['availableCash'])->toBe((float) $this->shift->start_cash + 270 - 120)
+    expect((float) $stats['availableCash'])->toBe(round((float) $this->shift->start_cash + 270 - 120, 2))
         ->and($stats['cashRefunds'])->toBe(120.0)
         ->and($stats['netSales'])->toBe(150.0)
         ->and($stats['netProfit'])->toBe(round((float) $stats['profit'] - 70, 2));

@@ -53,7 +53,7 @@ class OrderReturnBuilder implements DocumentBuilder
         /** @var Refund $refund */
         foreach ($orderReturn->refunds as $refund) {
             $refunds[] = [
-                'method' => $refund->method->value,
+                'method' => (string) $refund->method,
                 'amount' => Payload::money($refund->amount),
             ];
         }

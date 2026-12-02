@@ -7,6 +7,7 @@ use App\Filament\Resources\OrderReturns\Pages\ViewOrderReturn;
 use App\Filament\Resources\OrderReturns\RelationManagers\ReturnedItemsRelationManager;
 use App\Filament\Traits\BelongsToModule;
 use App\Models\OrderReturn;
+use App\Orders\PaymentMethodCatalog;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\IconEntry;
@@ -190,7 +191,9 @@ class OrderReturnResource extends Resource
                             ->schema([
                                 TextEntry::make('method')
                                     ->label('طريقة الدفع')
-                                    ->badge(),
+                                    ->badge()
+                                    ->formatStateUsing(fn (?string $state): string => $state !== null ? app(PaymentMethodCatalog::class)->labelFor($state) : '-')
+                                    ->color(fn (?string $state): string => $state !== null ? app(PaymentMethodCatalog::class)->badgeColorFor($state) : 'gray'),
 
                                 TextEntry::make('amount')
                                     ->label('المبلغ')

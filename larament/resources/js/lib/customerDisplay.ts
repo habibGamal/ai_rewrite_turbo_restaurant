@@ -14,10 +14,17 @@ export interface CustomerDisplayLine {
     total: number;
 }
 
+export interface CustomerDisplayPayment {
+    code: string;
+    label: string;
+    amount: number;
+}
+
 export type CustomerDisplayState =
     | { status: "idle"; updatedAt: number }
     | {
           status: "cart";
+          orderType?: string;
           lines: CustomerDisplayLine[];
           subTotal: number;
           discount: number;
@@ -26,10 +33,12 @@ export type CustomerDisplayState =
       }
     | {
           status: "paid";
+          orderType?: string;
           orderNumber: number;
           total: number;
           paid: number;
           change: number;
+          payments?: CustomerDisplayPayment[];
           updatedAt: number;
       };
 

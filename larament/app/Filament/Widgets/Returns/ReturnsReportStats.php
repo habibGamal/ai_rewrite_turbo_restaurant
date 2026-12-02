@@ -35,14 +35,7 @@ class ReturnsReportStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-arrow-uturn-left')
                 ->color('danger'),
 
-            Stat::make('رد نقدي', number_format($stats['cashRefunds'], 2).' جنيه')
-                ->description('يُخصم من النقدية المتاحة في الدرج')
-                ->descriptionIcon('heroicon-m-banknotes')
-                ->color('warning'),
-
-            Stat::make('رد فيزا', number_format($stats['cardRefunds'] + $stats['talabatCardRefunds'], 2).' جنيه')
-                ->descriptionIcon('heroicon-m-credit-card')
-                ->color('info'),
+            ...$this->refundMethodStats($stats['refundMethods']),
 
             Stat::make('رجع للمخزن', $this->qty($stats['restockedQuantity']))
                 ->description('كمية')
@@ -54,6 +47,31 @@ class ReturnsReportStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('danger'),
         ];
+    }
+
+    /**
+     * @param  list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>  $refundMethods
+     * @return list<Stat>
+     */
+    private function refundMethodStats(array $refundMethods): array
+    {
+        $palette = ['info', 'warning', 'primary', 'gray'];
+        $stats = [];
+
+        foreach ($refundMethods as $index => $method) {
+            $isCash = (bool) $method['is_cash'];
+            $stat = Stat::make('رد '.$method['label'], number_format((float) $method['amount'], 2).' جنيه')
+                ->descriptionIcon($isCash ? 'heroicon-m-banknotes' : 'heroicon-m-credit-card')
+                ->color($isCash ? 'warning' : $palette[$index % count($palette)]);
+
+            if ($isCash) {
+                $stat->description('يُخصم من النقدية المتاحة في الدرج');
+            }
+
+            $stats[] = $stat;
+        }
+
+        return $stats;
     }
 
     private function qty(float $value): string

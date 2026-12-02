@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Name('shifts')]
 #[Title('Shifts and cash')]
 #[Description(<<<'TEXT'
-Shifts (cashier sessions) with their money: who opened them, when, sales, profit, expenses, cash and card payments, refunds, expected cash in the drawer, counted cash and the difference. Give shift_id for one shift in detail, or a period for a list (newest first) with totals.
+Shifts (cashier sessions) with their money: who opened them, when, sales, profit, expenses, payments by method, refunds, expected cash in the drawer, counted cash and the difference. Give shift_id for one shift in detail, or a period for a list (newest first) with totals.
 Use for "is a shift open now", "how much cash should be in the drawer", "which shifts had a cash shortage", "sales of yesterday's evening shift".
 Not for sales by channel or day (use sales_breakdown) or expenses by type (use expenses_revenues).
 Examples: «كم النقدية المتوقعة في الدرج الآن؟», «ما الورديات التي فيها عجز هذا الشهر؟», "Show the last 5 shifts".
@@ -176,8 +176,16 @@ class ShiftsTool extends BusinessTool
             'expenses' => round((float) $stats['expenses'], 2),
             'other_revenues' => round((float) $stats['revenues'], 2),
             'cash_payments' => round((float) $stats['cashPayments'], 2),
-            'card_payments' => round((float) $stats['cardPayments'], 2),
-            'talabat_card_payments' => round((float) $stats['talabatCardPayments'], 2),
+            'payments_by_method' => array_map(
+                fn (array $method): array => [
+                    'code' => (string) $method['code'],
+                    'label' => (string) $method['label'],
+                    'amount' => round((float) $method['amount'], 2),
+                    'is_cash' => (bool) $method['is_cash'],
+                    'is_active' => (bool) $method['is_active'],
+                ],
+                $stats['paymentMethods'] ?? [],
+            ),
             'cash_refunds' => round((float) $stats['cashRefunds'], 2),
             'expected_cash' => round((float) $stats['availableCash'], 2),
             'avg_order' => round((float) $stats['avgReceiptValue'], 2),

@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Category;
 use App\Models\Customer;
@@ -371,7 +370,7 @@ describe('OrderController Feature Tests', function () {
 
             $this->assertDatabaseHas('payments', [
                 'order_id' => $order->id,
-                'method' => PaymentMethod::CASH,
+                'method' => 'cash',
                 'amount' => $order->total ?? '50.00',
             ]);
         });
@@ -409,12 +408,12 @@ describe('OrderController Feature Tests', function () {
 
             $this->assertDatabaseHas('payments', [
                 'order_id' => $order->id,
-                'method' => PaymentMethod::CASH,
+                'method' => 'cash',
             ]);
 
             $this->assertDatabaseHas('payments', [
                 'order_id' => $order->id,
-                'method' => PaymentMethod::CARD,
+                'method' => 'card',
             ]);
         });
 

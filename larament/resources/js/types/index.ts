@@ -108,10 +108,18 @@ export interface OrderItem {
   product: Product;
 }
 
+export interface PaymentMethodOption {
+  code: string;
+  label: string;
+  sort_order: number;
+  is_cash: boolean;
+  order_type_codes: string[];
+}
+
 export interface Payment {
   id: number;
   order_id: number;
-  method: 'cash' | 'card' | 'talabat_card';
+  method: string;
   amount: number;
   user_id: number;
 }
@@ -330,10 +338,19 @@ export interface ExternalOrder {
   items: { id: number; external_product_id: number | null; name: string; quantity: number; price: number; total: number }[];
 }
 
+export interface ReceiptPaymentMethod {
+  code: string;
+  label: string;
+  amount: number;
+}
+
 export interface ReceiptPayment {
   paid: number;
   remaining: number;
   partial: boolean;
+  unpaid?: boolean;
+  showPaymentMethods?: boolean;
+  methods?: ReceiptPaymentMethod[];
 }
 
 export interface Receivable {
@@ -433,8 +450,10 @@ export type PageProps<T = {}> = T & {
     error?: string;
   };
   receiptFooter?: string;
+  showPaymentMethodsOnReceipt?: boolean;
   scaleBarcodePrefix?: string;
   tabsOrientation?: 'horizontal' | 'vertical';
+  paymentMethods?: PaymentMethodOption[];
   [key: string]: unknown;
 };
 
@@ -454,6 +473,7 @@ export interface ManageOrderProps extends PageProps {
   /** Fee names used before on this install, most used first. */
   feeSuggestions?: string[];
   credit?: OrderCreditFlags;
+  paymentMethods?: PaymentMethodOption[];
   equipmentLines?: OrderEquipmentLine[];
   equipmentOptions?: EquipmentOption[];
 }

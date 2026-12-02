@@ -3,7 +3,6 @@
 use App\Enums\InventoryMovementOperation;
 use App\Enums\MovementReason;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\ProductType;
 use App\Filament\Resources\StockIssues\Pages\CreateStockIssue;
 use App\Filament\Resources\StockIssues\Pages\EditStockIssue;
@@ -298,7 +297,7 @@ it('is not counted in sales, shift money or profit', function () {
     Payment::factory()->create([
         'order_id' => $order->id,
         'shift_id' => $shift->id,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'amount' => 100,
     ]);
 

@@ -1,13 +1,15 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Events\Orders\PaymentProcessedBroadcast;
 use App\Exceptions\OrderException;
 use App\Models\Order;
+use App\Models\OrderHistory;
 use App\Models\OrderItem;
+use App\Models\OrderTypeRow;
 use App\Models\Payment;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Orders\Tenders;
@@ -56,7 +58,7 @@ describe('OrderPaymentService', function () {
         expect($result->payment_status)->toBe(PaymentStatus::FULL_PAID)
             ->and(Payment::where('order_id', $this->order->id)->count())->toBe(1)
             ->and(Payment::where('order_id', $this->order->id)->first()->amount)->toBe('100.00')
-            ->and(Payment::where('order_id', $this->order->id)->first()->method)->toBe(PaymentMethod::CASH);
+            ->and(Payment::where('order_id', $this->order->id)->first()->method)->toBe('cash');
 
         Event::assertDispatched(PaymentProcessedBroadcast::class);
     });
@@ -66,14 +68,14 @@ describe('OrderPaymentService', function () {
             'order_id' => $this->order->id,
             'shift_id' => $this->order->shift_id,
             'amount' => 40,
-            'method' => PaymentMethod::CARD,
+            'method' => 'card',
         ]);
 
         $result = $this->service->pay($this->order, Tenders::fromArray([
             'cash' => 80,
         ]), $this->order->shift_id);
 
-        $cash = Payment::where('order_id', $this->order->id)->where('method', PaymentMethod::CASH)->first();
+        $cash = Payment::where('order_id', $this->order->id)->where('method', 'cash')->first();
 
         expect($result->payment_status)->toBe(PaymentStatus::FULL_PAID)
             ->and($cash->amount)->toBe('60.00');
@@ -87,8 +89,8 @@ describe('OrderPaymentService', function () {
 
         expect(Payment::where('order_id', $this->order->id)->count())->toBe(2)
             ->and($this->order->fresh()->payment_status)->toBe(PaymentStatus::FULL_PAID)
-            ->and(Payment::where('order_id', $this->order->id)->where('method', PaymentMethod::CASH)->first()->amount)->toBe('60.00')
-            ->and(Payment::where('order_id', $this->order->id)->where('method', PaymentMethod::CARD)->first()->amount)->toBe('40.00');
+            ->and(Payment::where('order_id', $this->order->id)->where('method', 'cash')->first()->amount)->toBe('60.00')
+            ->and(Payment::where('order_id', $this->order->id)->where('method', 'card')->first()->amount)->toBe('40.00');
 
         $totalPaid = Payment::where('order_id', $this->order->id)->sum('amount');
         expect($totalPaid)->toBe(100);
@@ -224,6 +226,55 @@ describe('OrderPaymentService', function () {
             ->and($order->payment_status)->toBe(PaymentStatus::FULL_PAID)
             ->and(Payment::where('order_id', $order->id)->count())->toBe(1)
             ->and($payment->amount)->toBe('100.00')
-            ->and($payment->method)->toBe(PaymentMethod::CASH);
+            ->and($payment->method)->toBe('cash');
+    });
+
+    it('pays with a custom active payment method and stores its code in payments and order history', function () {
+        $instapay = PaymentMethodModel::query()->create([
+            'code' => 'instapay',
+            'label' => 'إنستاباي',
+            'sort_order' => 4,
+            'is_active' => true,
+        ]);
+        $dineIn = OrderTypeRow::query()->where('code', 'dine_in')->firstOrFail();
+        $instapay->orderTypes()->sync([$dineIn->id]);
+
+        $result = $this->service->pay($this->order, Tenders::fromArray([
+            'instapay' => 100.00,
+            'talabat_card' => 0,
+        ]), $this->order->shift_id);
+
+        $payment = Payment::where('order_id', $this->order->id)->sole();
+        $history = OrderHistory::where('order_id', $this->order->id)->where('action', 'payment_added')->sole();
+
+        expect($result->payment_status)->toBe(PaymentStatus::FULL_PAID)
+            ->and($payment->method)->toBe('instapay')
+            ->and($history->details['method'])->toBe('instapay');
+    });
+
+    it('rejects inactive or order-type-disallowed payment methods in OrderPaymentService', function () {
+        PaymentMethodModel::query()->create([
+            'code' => 'archived_wallet',
+            'label' => 'محفظة قديمة',
+            'sort_order' => 5,
+            'is_active' => false,
+        ]);
+
+        $takeawayOnly = PaymentMethodModel::query()->create([
+            'code' => 'takeaway_voucher',
+            'label' => 'قسيمة تيك أواي',
+            'sort_order' => 6,
+            'is_active' => true,
+        ]);
+        $takeaway = OrderTypeRow::query()->where('code', 'takeaway')->firstOrFail();
+        $takeawayOnly->orderTypes()->sync([$takeaway->id]);
+
+        expect(fn () => $this->service->pay($this->order, Tenders::fromArray(['archived_wallet' => 100]), $this->order->shift_id))
+            ->toThrow(OrderException::class, 'غير مفعلة');
+
+        expect(fn () => $this->service->pay($this->order, Tenders::fromArray(['takeaway_voucher' => 100]), $this->order->shift_id))
+            ->toThrow(OrderException::class, 'غير متاحة لهذا النوع من الطلبات');
+
+        expect(Payment::where('order_id', $this->order->id)->count())->toBe(0);
     });
 });

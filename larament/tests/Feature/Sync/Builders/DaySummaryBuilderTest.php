@@ -6,7 +6,10 @@ use App\Models\Expense;
 use App\Models\InventoryItemMovementDaily;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderReturn;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
+use App\Models\Refund;
 use App\Models\Shift;
 use App\Models\Waste;
 use App\Sync\BuilderRegistry;
@@ -179,4 +182,47 @@ it('includes nonzero item discounts in discount_total for completed orders only'
         ->and($data['discount_total'])->toBe('25.75')
         ->and($data['orders_count'])->toBe(2)
         ->and($data['completed_count'])->toBe(1);
+});
+
+it('keeps custom non-cash refunds in refunds_total without adding them to refunds_cash', function () {
+    PaymentMethodModel::query()->create([
+        'code' => 'instapay',
+        'label' => 'إنستاباي',
+        'sort_order' => 10,
+        'is_active' => true,
+    ]);
+
+    $shift = Shift::factory()->create(['business_date' => '2026-10-29']);
+    $order = Order::factory()->create([
+        'shift_id' => $shift->id,
+        'status' => OrderStatus::COMPLETED,
+        'total' => 200.00,
+    ]);
+
+    $orderReturn = OrderReturn::create([
+        'order_id' => $order->id,
+        'shift_id' => $shift->id,
+        'user_id' => $shift->user_id,
+        'total_refund' => 120.00,
+        'reason' => 'split refund',
+        'reverse_stock' => true,
+    ]);
+
+    Refund::create([
+        'order_return_id' => $orderReturn->id,
+        'amount' => 40.00,
+        'method' => 'cash',
+    ]);
+
+    Refund::create([
+        'order_return_id' => $orderReturn->id,
+        'amount' => 80.00,
+        'method' => 'instapay',
+    ]);
+
+    $data = app(DaySummaryBuilder::class)->withKey('2026-10-29')->build('dummy-uuid');
+
+    expect($data)->not->toBeNull()
+        ->and($data['refunds_total'])->toBe('120.00')
+        ->and($data['refunds_cash'])->toBe('40.00');
 });

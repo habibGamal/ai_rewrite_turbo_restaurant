@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Reports;
 
 use App\Filament\Traits\ViewerAccess;
 use App\Models\Shift;
+use App\Orders\PaymentMethodCatalog;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -407,10 +408,15 @@ class ShiftLogsReport extends Page implements HasForms
      */
     public function formatPaymentMethod(string $method): string
     {
+        $configured = app(PaymentMethodCatalog::class)->findByCode($method);
+        if ($configured !== null) {
+            return $configured->label;
+        }
+
         return match ($method) {
-            'cash' => 'نقداً',
-            'card' => 'بطاقة',
-            'visa' => 'فيزا',
+            'cash' => 'كاش',
+            'card', 'visa' => 'فيزا',
+            'talabat_card' => 'فيزا طلبات',
             'vodafone_cash' => 'فودافون كاش',
             'company' => 'شركة',
             default => $method

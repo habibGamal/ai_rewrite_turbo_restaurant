@@ -2,7 +2,6 @@
 
 use App\Core\Orders\SalesBreakdown;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Exports\ChannelComparisonExport;
 use App\Filament\Pages\Reports\ChannelPerformanceReport;
 use App\Filament\Widgets\ChannelChangeWidget;
@@ -413,16 +412,17 @@ describe('details', function () {
 
     it('splits each channel by payment method', function () {
         $delivery = channelOrder('delivery', 300);
-        Payment::factory()->create(['order_id' => $delivery->id, 'shift_id' => $delivery->shift_id, 'method' => PaymentMethod::CASH, 'amount' => 200]);
-        Payment::factory()->create(['order_id' => $delivery->id, 'shift_id' => $delivery->shift_id, 'method' => PaymentMethod::CARD, 'amount' => 100]);
+        Payment::factory()->create(['order_id' => $delivery->id, 'shift_id' => $delivery->shift_id, 'method' => 'cash', 'amount' => 200]);
+        Payment::factory()->create(['order_id' => $delivery->id, 'shift_id' => $delivery->shift_id, 'method' => 'card', 'amount' => 100]);
 
         $mix = $this->service->paymentMix(last30());
 
         expect($mix['delivery'])->toBe(['total' => 300.0, 'methods' => ['cash' => 200.0, 'card' => 100.0]]);
 
         livewire(ChannelPaymentsWidget::class, ['pageFilters' => []])
-            ->assertSee('نقدي')
+            ->assertSee('كاش')
             ->assertSee('66.7%')
+            ->assertSee('فيزا طلبات')
             ->assertDontSee('بطاقة طلبات');
     });
 
