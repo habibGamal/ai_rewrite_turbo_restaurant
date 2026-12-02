@@ -7,7 +7,9 @@ use App\Filament\Actions\GeneratePasswordAction;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Models\Terminal;
 use App\Models\User;
+use App\Services\FeatureService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -106,6 +108,14 @@ class UserResource extends Resource
                             ->multiple()
                             ->preload()
                             ->required(),
+                        Select::make('terminal_id')
+                            ->label('منفذ البيع المخصص')
+                            ->placeholder('كل منافذ البيع')
+                            ->helperText('عند التحديد لا يرى المستخدم في التقارير وجلسات الوردية إلا هذا المنفذ.')
+                            ->options(fn (): array => Terminal::query()->orderBy('sort')->orderBy('id')->pluck('name', 'id')->all())
+                            ->searchable()
+                            ->nullable()
+                            ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled()),
                     ]),
                 Section::make('الدخول بالبادج')
                     ->description('البادج كارت عليه باركود، الكاشير بيعمله سكان فيدخل نقطة البيع على طول. اطبعه من «طباعة بادج» في جدول المستخدمين.')
@@ -140,6 +150,11 @@ class UserResource extends Resource
                     ->badge()
                     ->color('info')
                     ->searchable(),
+                TextColumn::make('terminal.name')
+                    ->label('منفذ البيع المخصص')
+                    ->placeholder('كل منافذ البيع')
+                    ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled())
+                    ->toggleable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
