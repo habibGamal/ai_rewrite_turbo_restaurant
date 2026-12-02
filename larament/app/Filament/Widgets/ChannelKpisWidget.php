@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
@@ -18,6 +19,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class ChannelKpisWidget extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -30,6 +32,8 @@ class ChannelKpisWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         $service = app(ChannelPerformanceReportService::class);
         $filters = ChannelReportFilters::fromArray($this->pageFilters);
         $report = $service->report($filters);

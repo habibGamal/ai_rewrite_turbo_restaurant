@@ -5,8 +5,10 @@ namespace App\Filament\Widgets;
 use App\Enums\ProductType;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ProductsSalesTableExporter;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Support\ReportVisibility;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -19,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 class ProductsSalesTableWidget extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -35,6 +38,8 @@ class ProductsSalesTableWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $terminal = $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
         $startDate = $this->pageFilters['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();
@@ -59,6 +64,8 @@ class ProductsSalesTableWidget extends BaseWidget
                     ->color('success')
                     ->exporter(ProductsSalesTableExporter::class)
                     ->modifyQueryUsing(function (Builder $query, array $options): Builder {
+                        app(ReportTerminalScope::class)->set(isset($options['terminal']) ? (int) $options['terminal'] : null);
+
                         // Return a fresh query from the service instead of modifying the table's query
                         return app(ProductsSalesReportService::class)->getProductsSalesPerformanceQuery(
                             $options['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString(),
@@ -74,6 +81,7 @@ class ProductsSalesTableWidget extends BaseWidget
                         'shiftIds' => $shiftIds,
                         'mainCategoryId' => $mainCategoryId,
                         'subCategoryId' => $subCategoryId,
+                        'terminal' => $terminal->id(),
                     ])
                     ->fileName(fn () => 'products-sales-performance-'.now()->format('Y-m-d-H-i-s').'.xlsx'),
             ])

@@ -8,9 +8,10 @@ interface HandoverProps {
     holder: string | null;
     openedAt: string;
     canOpen: boolean;
+    lockError?: string | null;
 }
 
-const Handover: React.FC<HandoverProps> = ({ terminal, holder, openedAt, canOpen }) => {
+const Handover: React.FC<HandoverProps> = ({ terminal, holder, openedAt, canOpen, lockError }) => {
     const onFinish = (values: { note?: string }) => {
         router.post(route('terminals.handover.store'), values);
     };
@@ -26,7 +27,9 @@ const Handover: React.FC<HandoverProps> = ({ terminal, holder, openedAt, canOpen
                         {new Date(openedAt).toLocaleString('ar-EG')}.
                     </p>
 
-                    {canOpen ? (
+                    {lockError ? (
+                        <Alert type="error" showIcon message={lockError} />
+                    ) : canOpen ? (
                         <Form layout="vertical" onFinish={onFinish}>
                             <Form.Item label="ملاحظة التسليم (اختياري)" name="note">
                                 <Input.TextArea rows={2} maxLength={500} />

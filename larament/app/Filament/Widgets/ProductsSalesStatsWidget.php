@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ProductsSalesReportService;
 use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
@@ -16,6 +17,7 @@ class ProductsSalesStatsWidget extends BaseWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ProductsSalesReportService $productsReportService;
 
@@ -26,6 +28,8 @@ class ProductsSalesStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         $summary = $this->getPeriodSummary();
         $showProfit = ReportVisibility::canViewProfit();
 

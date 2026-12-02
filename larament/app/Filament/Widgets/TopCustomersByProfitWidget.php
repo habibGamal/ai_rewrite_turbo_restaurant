@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
@@ -14,6 +15,7 @@ class TopCustomersByProfitWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'أفضل 10 عملاء بالأرباح';
 
@@ -35,6 +37,8 @@ class TopCustomersByProfitWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $startDate = $this->pageFilters['startDate'] ?? $defaultStart;
         $endDate = $this->pageFilters['endDate'] ?? $defaultEnd;

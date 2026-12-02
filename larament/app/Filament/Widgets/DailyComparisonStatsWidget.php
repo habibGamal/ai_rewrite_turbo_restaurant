@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Core\Orders\GuestStats;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\DailyComparisonReportService;
 use App\Services\FeatureService;
 use App\Support\ReportVisibility;
@@ -18,6 +19,7 @@ class DailyComparisonStatsWidget extends BaseWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected DailyComparisonReportService $reportService;
 
@@ -28,6 +30,8 @@ class DailyComparisonStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         $startDate = $this->pageFilters['startDate'] ?? now()->startOfMonth()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfMonth()->toDateString();
         $viewType = $this->pageFilters['viewType'] ?? 'by_date';

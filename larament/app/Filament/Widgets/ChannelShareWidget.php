@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -15,6 +16,7 @@ use Filament\Widgets\Widget;
 class ChannelShareWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -29,6 +31,8 @@ class ChannelShareWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $rows = app(ChannelPerformanceReportService::class)->channelRows(ChannelReportFilters::fromArray($this->pageFilters));
 
         return [

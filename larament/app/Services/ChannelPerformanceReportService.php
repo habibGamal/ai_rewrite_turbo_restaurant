@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
 use App\Services\Reports\SqlDates;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,11 +40,14 @@ class ChannelPerformanceReportService
      */
     public function ordersQuery(ChannelReportFilters $filters, OrderStatus $status = OrderStatus::COMPLETED): Builder
     {
-        return Order::query()
-            ->where('orders.status', $status)
-            ->where('orders.created_at', '>=', $filters->start->startOfDay())
-            ->where('orders.created_at', '<=', $filters->end->endOfDay())
-            ->when($filters->channels !== [], fn (Builder $query) => $query->whereIn('orders.type', $filters->channels));
+        return app(ReportTerminalScope::class)->orders(
+            Order::query()
+                ->where('orders.status', $status)
+                ->where('orders.created_at', '>=', $filters->start->startOfDay())
+                ->where('orders.created_at', '<=', $filters->end->endOfDay())
+                ->when($filters->channels !== [], fn (Builder $query) => $query->whereIn('orders.type', $filters->channels)),
+            'orders.terminal_id',
+        );
     }
 
     public function hasOrders(ChannelReportFilters $filters): bool

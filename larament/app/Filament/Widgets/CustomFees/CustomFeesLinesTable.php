@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets\CustomFees;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Orders\OrderTypeCatalog;
 use App\Services\CustomFeesReportService;
 use App\Services\FeatureService;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 class CustomFeesLinesTable extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -26,6 +28,8 @@ class CustomFeesLinesTable extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         $scope = app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->pageFilters);
         $catalog = app(OrderTypeCatalog::class);
 

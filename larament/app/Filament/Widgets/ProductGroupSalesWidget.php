@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
 use App\Support\ReportVisibility;
@@ -15,6 +16,7 @@ use Filament\Widgets\Widget;
 class ProductGroupSalesWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = true;
 
@@ -34,6 +36,8 @@ class ProductGroupSalesWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
 
         return [

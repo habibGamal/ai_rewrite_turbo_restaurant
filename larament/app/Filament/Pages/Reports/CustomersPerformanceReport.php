@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\CustomerActivityTrendWidget;
 use App\Filament\Widgets\CustomerOrderTypePerformanceWidget;
@@ -15,6 +16,7 @@ use App\Filament\Widgets\TopCustomersByProfitWidget;
 use App\Filament\Widgets\TopCustomersBySalesWidget;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\Reports\CustomerReportThresholds;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -50,6 +52,7 @@ class CustomersPerformanceReport extends BaseDashboard
     {
         return $schema
             ->components([
+                ReportTerminalTabs::make(),
                 PeriodFilterFormComponent::make(
                     'اختر الفترة الزمنية لعرض أداء العملاء في المبيعات',
                     'last_30_days',
@@ -111,6 +114,8 @@ class CustomersPerformanceReport extends BaseDashboard
 
     public function getWidgets(): array
     {
+        app(ReportTerminalScope::class)->setFromFilters($this->filters);
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $ordersCount = $this->customersReportService->getOrdersQuery(
             $this->filters['startDate'] ?? $defaultStart,

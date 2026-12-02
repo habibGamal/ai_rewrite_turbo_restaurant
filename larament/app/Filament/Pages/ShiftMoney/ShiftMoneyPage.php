@@ -9,6 +9,7 @@ use App\Filament\Widgets\ShiftMoney\ShiftMoneySummaryStats;
 use App\Models\Shift;
 use App\Services\FeatureService;
 use App\Services\ShiftMoneyService;
+use App\Terminals\UserTerminalLock;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -74,9 +75,9 @@ class ShiftMoneyPage extends BaseDashboard
                         ->placeholder('اختر الوردية')
                         ->searchable()
                         ->native(false)
-                        ->options(fn (): array => self::shiftOptions(Shift::query()->latest('id')->limit(30)))
+                        ->options(fn (): array => self::shiftOptions(self::shiftsForScope()->latest('id')->limit(30)))
                         ->getSearchResultsUsing(fn (string $search): array => self::shiftOptions(
-                            Shift::query()
+                            self::shiftsForScope()
                                 ->where(fn (Builder $query) => $query
                                     ->where('id', ltrim($search, '#'))
                                     ->orWhere('business_date', 'like', "%{$search}%")
@@ -84,7 +85,7 @@ class ShiftMoneyPage extends BaseDashboard
                                 ->latest('id')
                                 ->limit(30)
                         ))
-                        ->getOptionLabelUsing(fn ($value): ?string => ($shift = Shift::query()->with('user')->find($value)) ? self::shiftLabel($shift) : null),
+                        ->getOptionLabelUsing(fn ($value): ?string => ($shift = self::shiftsForScope()->with('user')->find($value)) ? self::shiftLabel($shift) : null),
                 ])
                 ->columnSpanFull(),
         ]);
@@ -113,9 +114,22 @@ class ShiftMoneyPage extends BaseDashboard
 
     public static function defaultShiftId(): ?int
     {
-        $open = Shift::query()->where('closed', false)->whereNull('end_at')->latest('id')->value('id');
+        $open = self::shiftsForScope()->where('closed', false)->whereNull('end_at')->latest('id')->value('id');
 
-        return $open ?? Shift::query()->latest('id')->value('id');
+        return $open ?? self::shiftsForScope()->latest('id')->value('id');
+    }
+
+    /**
+     * @return Builder<Shift>
+     */
+    private static function shiftsForScope(): Builder
+    {
+        $lockedTerminalId = UserTerminalLock::forUser();
+
+        return Shift::query()->when(
+            $lockedTerminalId !== null,
+            fn (Builder $query) => $query->whereHas('terminalSessions', fn (Builder $sessions) => $sessions->where('terminal_id', $lockedTerminalId)),
+        );
     }
 
     public static function shiftLabel(Shift $shift): string

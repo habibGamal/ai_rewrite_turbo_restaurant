@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodWithShiftFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\CashierCommissionStatsWidget;
 use App\Filament\Widgets\CashierCommissionTableWidget;
@@ -38,14 +39,15 @@ class CashierCommissionReport extends BaseDashboard
     public function filtersForm(Schema $schema): Schema
     {
         return $schema
-            ->components(
-                PeriodWithShiftFilterFormComponent::make(
+            ->components([
+                ReportTerminalTabs::make(fn () => $this->shiftsReportService->shiftIdsQueryFromFilters($this->filters)),
+                ...PeriodWithShiftFilterFormComponent::make(
                     'اختر الفترة الزمنية لعرض تقرير عمولات الكاشير',
                     'اختر الشفتات المحددة',
                     'last_7_days',
                     6
-                )
-            );
+                ),
+            ]);
     }
 
     public function getWidgets(): array

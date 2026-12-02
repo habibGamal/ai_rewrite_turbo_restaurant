@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use Filament\Widgets\ChartWidget;
@@ -14,6 +15,7 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 class ChannelTrendWidget extends ChartWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'الاتجاه عبر الوقت';
 
@@ -47,6 +49,8 @@ class ChannelTrendWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         $trend = app(ChannelPerformanceReportService::class)->trend(ChannelReportFilters::fromArray($this->pageFilters));
         $metric = $this->filter ?? 'net_sales';
 

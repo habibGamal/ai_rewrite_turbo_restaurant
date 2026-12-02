@@ -6,6 +6,7 @@ use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\TerminalSession;
 use App\Services\FeatureService;
 use App\Terminals\TerminalSessionService;
+use App\Terminals\UserTerminalLock;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -76,7 +77,10 @@ abstract class ShiftDrawersTable extends BaseWidget
                     ->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('terminal_id')->label('منفذ البيع')->relationship('terminal', 'name'),
+                SelectFilter::make('terminal_id')
+                    ->label('منفذ البيع')
+                    ->relationship('terminal', 'name')
+                    ->visible(fn (): bool => UserTerminalLock::forUser() === null),
             ])
             ->paginated(false)
             ->emptyStateHeading('لا توجد منافذ بيع')

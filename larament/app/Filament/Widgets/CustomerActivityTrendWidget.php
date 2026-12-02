@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
@@ -16,6 +17,7 @@ class CustomerActivityTrendWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'اتجاه نشاط العملاء الجدد مقابل المعادين';
 
@@ -32,6 +34,8 @@ class CustomerActivityTrendWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $terminal = $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $startDate = $this->pageFilters['startDate'] ?? $defaultStart;
         $endDate = $this->pageFilters['endDate'] ?? $defaultEnd;
@@ -42,11 +46,14 @@ class CustomerActivityTrendWidget extends ChartWidget
             ->selectRaw('COUNT(DISTINCT CASE WHEN first_order.first_order_date = DATE(orders.created_at) THEN orders.customer_id END) as new_customers')
             ->selectRaw('COUNT(DISTINCT CASE WHEN first_order.first_order_date < DATE(orders.created_at) THEN orders.customer_id END) as returning_customers')
             ->leftJoinSub(
-                DB::table('orders')
-                    ->selectRaw('customer_id, MIN(DATE(created_at)) as first_order_date')
-                    ->where('status', OrderStatus::COMPLETED->value)
-                    ->whereNotNull('customer_id')
-                    ->groupBy('customer_id'),
+                $terminal->orders(
+                    DB::table('orders')
+                        ->selectRaw('customer_id, MIN(DATE(created_at)) as first_order_date')
+                        ->where('status', OrderStatus::COMPLETED->value)
+                        ->whereNotNull('customer_id')
+                        ->groupBy('customer_id'),
+                    'orders.terminal_id',
+                ),
                 'first_order',
                 'orders.customer_id',
                 '=',

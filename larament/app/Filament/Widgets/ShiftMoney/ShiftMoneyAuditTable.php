@@ -5,6 +5,10 @@ namespace App\Filament\Widgets\ShiftMoney;
 use App\Filament\Resources\AuditLogs\AuditLogResource;
 use App\Filament\Widgets\ShiftMoney\Concerns\InteractsWithSelectedShift;
 use App\Models\AuditLog;
+use App\Models\Expense;
+use App\Models\Revenue;
+use App\Models\TerminalSession;
+use App\Terminals\UserTerminalLock;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -41,9 +45,30 @@ class ShiftMoneyAuditTable extends BaseWidget
     public function table(Table $table): Table
     {
         $shiftId = $this->selectedShift()->id ?? 0;
+        $lockedTerminalId = UserTerminalLock::forUser();
 
         return $table
-            ->query(AuditLog::query()->where('shift_id', $shiftId)->with('user'))
+            ->query(
+                AuditLog::query()
+                    ->where('shift_id', $shiftId)
+                    ->when($lockedTerminalId !== null, function ($query) use ($shiftId, $lockedTerminalId): void {
+                        $sessionIds = TerminalSession::query()
+                            ->where('shift_id', $shiftId)
+                            ->where('terminal_id', $lockedTerminalId)
+                            ->select('id');
+
+                        $query->where(function ($inner) use ($sessionIds): void {
+                            $inner->where(function ($expenses) use ($sessionIds): void {
+                                $expenses->where('auditable_type', Expense::class)
+                                    ->whereIn('auditable_id', Expense::query()->whereIn('terminal_session_id', $sessionIds)->select('id'));
+                            })->orWhere(function ($revenues) use ($sessionIds): void {
+                                $revenues->where('auditable_type', Revenue::class)
+                                    ->whereIn('auditable_id', Revenue::query()->whereIn('terminal_session_id', $sessionIds)->select('id'));
+                            });
+                        });
+                    })
+                    ->with('user'),
+            )
             ->columns([
                 TextColumn::make('created_at')->label('الوقت')->dateTime('d/m/Y H:i'),
                 TextColumn::make('action')->label('العملية')->badge(),

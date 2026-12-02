@@ -32,9 +32,14 @@ class ExpensesRevenuesReportService
      */
     public function summary(QueryBuilder $shiftIds): array
     {
-        $orders = Order::query()
-            ->where('orders.status', OrderStatus::COMPLETED)
-            ->whereIn('orders.shift_id', clone $shiftIds);
+        $terminal = app(ReportTerminalScope::class);
+
+        $orders = $terminal->orders(
+            Order::query()
+                ->where('orders.status', OrderStatus::COMPLETED)
+                ->whereIn('orders.shift_id', clone $shiftIds),
+            'orders.terminal_id',
+        );
 
         $breakdown = SalesBreakdown::fromQuery($orders);
         $parts = $breakdown->labelled();
@@ -48,9 +53,12 @@ class ExpensesRevenuesReportService
         $gross = round($breakdown->total, 2);
         $ordersNet = round($gross - $refunds, 2);
 
-        $types = DB::table('revenues')
-            ->join('revenue_types', 'revenue_types.id', '=', 'revenues.revenue_type_id')
-            ->whereIn('revenues.shift_id', clone $shiftIds)
+        $types = $terminal->money(
+            DB::table('revenues')
+                ->join('revenue_types', 'revenue_types.id', '=', 'revenues.revenue_type_id')
+                ->whereIn('revenues.shift_id', clone $shiftIds),
+            'revenues.terminal_session_id',
+        )
             ->groupBy('revenue_types.id', 'revenue_types.name', 'revenue_types.sort_order')
             ->orderBy('revenue_types.sort_order')
             ->orderBy('revenue_types.name')
@@ -72,9 +80,12 @@ class ExpensesRevenuesReportService
         $other = round(array_sum(array_column($types, 'total')), 2);
         // Expenses have no payment method: they are paid from the drawer, so
         // the whole amount is cash (it is what expected cash subtracts).
-        $expenseTypes = DB::table('expenses')
-            ->leftJoin('expence_types', 'expence_types.id', '=', 'expenses.expence_type_id')
-            ->whereIn('expenses.shift_id', clone $shiftIds)
+        $expenseTypes = $terminal->money(
+            DB::table('expenses')
+                ->leftJoin('expence_types', 'expence_types.id', '=', 'expenses.expence_type_id')
+                ->whereIn('expenses.shift_id', clone $shiftIds),
+            'expenses.terminal_session_id',
+        )
             ->groupBy('expenses.expence_type_id', 'expence_types.name')
             ->orderByDesc(DB::raw('SUM(expenses.amount)'))
             ->orderBy('expence_types.name')

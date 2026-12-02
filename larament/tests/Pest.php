@@ -6,6 +6,7 @@ use App\Models\PlatformConnection;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Services\FeatureService;
+use App\Terminals\UserTerminalLock;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,6 +24,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(fn () => UserTerminalLock::resetCache())
     ->in('Feature');
 
 /*

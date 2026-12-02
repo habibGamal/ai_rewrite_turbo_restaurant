@@ -3,6 +3,12 @@
         $filter = $this->getResolvedFilter();
     @endphp
 
+    @if (\App\Services\Reports\ReportTerminalScope::tabs($filter['shiftIds']) !== [])
+        <div class="mb-4">
+            {{ $this->form }}
+        </div>
+    @endif
+
     <div class="mb-4">
         @livewire(\App\Filament\Widgets\CashierDetailStatsWidget::class, [
             'record' => $cashier,
@@ -10,8 +16,9 @@
             'startDate' => $filter['startDate'],
             'endDate' => $filter['endDate'],
             'filterType' => $filter['filterType'],
+            'terminal' => $filter['terminal'],
             'hasFilter' => true,
-        ], key('cashier-detail-stats-'.$cashier->id))
+        ], key('cashier-detail-stats-'.$cashier->id.'-'.$filter['terminal']))
     </div>
 
     <div x-data="{ activeTab: @entangle('activeTab') }" class="space-y-4">
@@ -43,8 +50,9 @@
                 'startDate' => $filter['startDate'],
                 'endDate' => $filter['endDate'],
                 'filterType' => $filter['filterType'],
+                'terminal' => $filter['terminal'],
                 'hasFilter' => true,
-            ], key('cashier-orders-table-'.$cashier->id))
+            ], key('cashier-orders-table-'.$cashier->id.'-'.$filter['terminal']))
         </div>
 
         <div x-show="activeTab === 'items'">
@@ -54,8 +62,9 @@
                 'startDate' => $filter['startDate'],
                 'endDate' => $filter['endDate'],
                 'filterType' => $filter['filterType'],
+                'terminal' => $filter['terminal'],
                 'hasFilter' => true,
-            ], key('cashier-items-table-'.$cashier->id))
+            ], key('cashier-items-table-'.$cashier->id.'-'.$filter['terminal']))
         </div>
     </div>
 </x-filament-panels::page>

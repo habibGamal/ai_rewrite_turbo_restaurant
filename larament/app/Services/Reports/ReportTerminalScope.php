@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Terminal;
 use App\Models\TerminalSession;
 use App\Services\FeatureService;
+use App\Terminals\UserTerminalLock;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,8 @@ class ReportTerminalScope
 
     private ?int $terminalId = null;
 
+    private bool $bypassLock = false;
+
     /**
      * @param  array<string, mixed>|null  $filters
      */
@@ -45,14 +48,51 @@ class ReportTerminalScope
         $this->terminalId = $terminalId;
     }
 
+    /**
+     * Run an internal calculation (e.g. a shift's stored end_cash) across
+     * all sales points regardless of any user lock.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function unscoped(callable $callback): mixed
+    {
+        $previousBypass = $this->bypassLock;
+        $previousTerminalId = $this->terminalId;
+        $this->bypassLock = true;
+        $this->terminalId = null;
+
+        try {
+            return $callback();
+        } finally {
+            $this->bypassLock = $previousBypass;
+            $this->terminalId = $previousTerminalId;
+        }
+    }
+
+    public function lockedTerminalId(): ?int
+    {
+        if ($this->bypassLock || ! app(FeatureService::class)->multiTerminalEnabled()) {
+            return null;
+        }
+
+        return UserTerminalLock::forUser();
+    }
+
     public function id(): ?int
     {
-        return $this->terminalId;
+        if (! app(FeatureService::class)->multiTerminalEnabled()) {
+            return null;
+        }
+
+        return $this->lockedTerminalId() ?? $this->terminalId;
     }
 
     public function active(): bool
     {
-        return $this->terminalId !== null;
+        return $this->id() !== null;
     }
 
     /**
@@ -63,8 +103,8 @@ class ReportTerminalScope
      */
     public function orders(Builder $query, string $column = 'orders.terminal_id'): Builder
     {
-        if ($this->terminalId !== null) {
-            $query->where($column, $this->terminalId);
+        if (($id = $this->id()) !== null) {
+            $query->where($column, $id);
         }
 
         return $query;
@@ -78,7 +118,7 @@ class ReportTerminalScope
      */
     public function money(Builder $query, string $column = 'terminal_session_id'): Builder
     {
-        if ($this->terminalId !== null) {
+        if ($this->id() !== null) {
             $query->whereIn($column, $this->sessionIds());
         }
 
@@ -87,7 +127,9 @@ class ReportTerminalScope
 
     public function sessionIds(): QueryBuilder
     {
-        return DB::table('terminal_sessions')->select('terminal_sessions.id')->where('terminal_sessions.terminal_id', $this->terminalId);
+        return DB::table('terminal_sessions')
+            ->select('terminal_sessions.id')
+            ->where('terminal_sessions.terminal_id', $this->id());
     }
 
     /**
@@ -98,33 +140,50 @@ class ReportTerminalScope
     public function openingCash(QueryBuilder|array $shiftIds): float
     {
         return (float) TerminalSession::query()
-            ->where('terminal_id', $this->terminalId)
+            ->where('terminal_id', $this->id())
             ->whereIn('shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds)
             ->sum('opening_cash');
     }
 
     /**
      * Tabs for the reports: «الكل» plus each sales point that had a drawer
-     * session in these shifts. Empty while there is at most one sales point.
+     * session in these shifts (or every sales point when $shiftIds is null).
+     * For a locked user, always includes the locked sales point and stays
+     * visible even when only one sales point is present.
      *
-     * @param  QueryBuilder|array<int|string>  $shiftIds
+     * @param  QueryBuilder|array<int|string>|null  $shiftIds
      * @return array<string, string>
      */
-    public static function tabs(QueryBuilder|array $shiftIds): array
+    public static function tabs(QueryBuilder|array|null $shiftIds = null): array
     {
         if (! app(FeatureService::class)->multiTerminalEnabled()) {
             return [];
         }
 
-        $terminals = Terminal::query()
-            ->whereIn('id', TerminalSession::query()
-                ->select('terminal_id')
-                ->whereIn('shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds))
-            ->orderBy('sort')
-            ->orderBy('id')
-            ->pluck('name', 'id');
+        $lockedId = app(self::class)->lockedTerminalId();
 
-        if ($terminals->count() < 2) {
+        $query = Terminal::query()->orderBy('sort')->orderBy('id');
+
+        if ($shiftIds !== null) {
+            $sessionTerminals = TerminalSession::query()
+                ->select('terminal_id')
+                ->whereIn('shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds);
+
+            $query->where(function ($sub) use ($sessionTerminals, $lockedId): void {
+                $sub->whereIn('id', $sessionTerminals);
+                if ($lockedId !== null) {
+                    $sub->orWhere('id', $lockedId);
+                }
+            });
+        }
+
+        $terminals = $query->pluck('name', 'id');
+
+        if ($lockedId === null && $terminals->count() < 2) {
+            return [];
+        }
+
+        if ($terminals->isEmpty()) {
             return [];
         }
 

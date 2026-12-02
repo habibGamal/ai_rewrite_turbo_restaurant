@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Models\OrderFee;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -26,9 +27,12 @@ class CustomFeesReportService
     public function linesQuery(QueryBuilder|array $shiftIds): Builder
     {
         return OrderFee::query()
-            ->whereHas('order', fn (Builder $query) => $query
-                ->where('status', OrderStatus::COMPLETED)
-                ->whereIn('shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds));
+            ->whereHas('order', fn (Builder $query) => app(ReportTerminalScope::class)->orders(
+                $query
+                    ->where('status', OrderStatus::COMPLETED)
+                    ->whereIn('shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds),
+                'orders.terminal_id',
+            ));
     }
 
     /**
@@ -89,7 +93,10 @@ class CustomFeesReportService
     public function refundsByName(QueryBuilder|array $shiftIds): array
     {
         return app(ReturnsAggregates::class)->feeRefundsByName(
-            DB::table('order_returns')->whereIn('order_returns.shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds),
+            app(ReportTerminalScope::class)->money(
+                DB::table('order_returns')->whereIn('order_returns.shift_id', $shiftIds instanceof QueryBuilder ? clone $shiftIds : $shiftIds),
+                'order_returns.terminal_session_id',
+            ),
         );
     }
 }

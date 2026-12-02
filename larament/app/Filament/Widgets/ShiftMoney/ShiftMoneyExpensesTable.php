@@ -5,6 +5,7 @@ namespace App\Filament\Widgets\ShiftMoney;
 use App\Filament\Widgets\ShiftMoney\Concerns\InteractsWithSelectedShift;
 use App\Models\ExpenceType;
 use App\Models\Expense;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
@@ -35,7 +36,10 @@ class ShiftMoneyExpensesTable extends BaseWidget
         $shiftId = $this->selectedShift()->id ?? 0;
 
         return $table
-            ->query(Expense::query()->where('shift_id', $shiftId)->with(['expenceType', 'terminalSession.terminal']))
+            ->query(app(ReportTerminalScope::class)->money(
+                Expense::query()->where('shift_id', $shiftId)->with(['expenceType', 'terminalSession.terminal']),
+                'expenses.terminal_session_id',
+            ))
             ->columns([
                 TextColumn::make('expenceType.name')->label('نوع المصروف'),
                 $this->drawerColumn(),

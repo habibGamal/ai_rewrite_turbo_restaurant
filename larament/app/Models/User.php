@@ -12,6 +12,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -74,6 +75,7 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
         'email',
         'password',
         'badge_pin',
+        'terminal_id',
     ];
 
     /**
@@ -101,6 +103,7 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
             'is_vendor' => 'boolean',
             'badge_issued_at' => 'datetime',
             'badge_pin' => 'hashed',
+            'terminal_id' => 'integer',
         ];
     }
 
@@ -167,6 +170,12 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
     public function canAccessKitchen(): bool
     {
         return $this->can('kitchen.access');
+    }
+
+    /** @return BelongsTo<Terminal, $this> */
+    public function terminal(): BelongsTo
+    {
+        return $this->belongsTo(Terminal::class);
     }
 
     public function shifts()

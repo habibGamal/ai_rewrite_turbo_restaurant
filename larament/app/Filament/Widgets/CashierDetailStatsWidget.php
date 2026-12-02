@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\User;
 use App\Services\CashierCommissionReportService;
+use App\Services\Reports\ReportTerminalScope;
 use Carbon\Carbon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -20,6 +21,8 @@ class CashierDetailStatsWidget extends BaseWidget
 
     public string $filterType = 'period';
 
+    public ?string $terminal = null;
+
     public bool $hasFilter = false;
 
     public function mount(
@@ -28,6 +31,7 @@ class CashierDetailStatsWidget extends BaseWidget
         ?string $startDate = null,
         ?string $endDate = null,
         string $filterType = 'period',
+        ?string $terminal = null,
         bool $hasFilter = false
     ): void {
         $this->record = $record;
@@ -35,6 +39,7 @@ class CashierDetailStatsWidget extends BaseWidget
         $this->startDate = $startDate;
         $this->endDate = $endDate;
         $this->filterType = $filterType;
+        $this->terminal = $terminal;
         $this->hasFilter = $hasFilter;
     }
 
@@ -43,6 +48,8 @@ class CashierDetailStatsWidget extends BaseWidget
         if (! $this->record) {
             return [];
         }
+
+        app(ReportTerminalScope::class)->setFromFilters([ReportTerminalScope::FILTER => $this->terminal]);
 
         $service = app(CashierCommissionReportService::class);
 

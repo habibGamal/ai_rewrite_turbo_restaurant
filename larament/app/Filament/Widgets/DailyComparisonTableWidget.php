@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Order;
 use App\Services\DailyComparisonReportService;
 use App\Services\FeatureService;
@@ -24,6 +25,7 @@ class DailyComparisonTableWidget extends BaseWidget
     protected static bool $isLazy = false;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected DailyComparisonReportService $reportService;
 
@@ -102,6 +104,8 @@ class DailyComparisonTableWidget extends BaseWidget
 
     public function getTableRecords(): Collection
     {
+        $this->reportTerminal();
+
         $startDate = $this->pageFilters['startDate'] ?? now()->startOfMonth()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfMonth()->toDateString();
         $viewType = $this->pageFilters['viewType'] ?? 'by_date';

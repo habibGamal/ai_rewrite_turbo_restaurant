@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\ProductsSalesReportService;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Support\ReportVisibility;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -22,6 +23,9 @@ class ProductsSalesTableExporter extends Exporter
     {
         $component = app('livewire')->current();
         $filters = $component instanceof ProductsSalesTableWidget ? ($component->pageFilters ?? []) : null;
+        if ($filters !== null) {
+            app(ReportTerminalScope::class)->setFromFilters($filters);
+        }
         $types = $filters === null
             ? app(ReportOrderTypesService::class)->forQuery(Order::query()->where('status', OrderStatus::COMPLETED))
             : app(ProductsSalesReportService::class)->getReportOrderTypes($filters['startDate'] ?? now()->subDays(30)->toDateString(), $filters['endDate'] ?? now()->toDateString(), ($filters['filterType'] ?? 'period') === 'shifts' ? ($filters['shifts'] ?? []) : null);

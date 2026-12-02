@@ -31,10 +31,14 @@ use App\Mcp\Tools\ShiftsTool;
 use App\Mcp\Tools\StaffPerformanceTool;
 use App\Mcp\Tools\WebOrdersSummaryTool;
 use App\Services\FeatureService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\SettingsService;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\ServerContext;
+use Laravel\Mcp\Transport\JsonRpcRequest;
+use Laravel\Mcp\Transport\JsonRpcResponse;
 
 /**
  * Read-only business analytics for one shop, for AI clients (ChatGPT, Claude,
@@ -97,6 +101,18 @@ class BusinessServer extends Server
             '{shop}' => app(SettingsService::class)->getRestaurantName() ?: 'the shop',
             '{type}' => $features->businessType()->label(),
         ]);
+    }
+
+    /**
+     * MCP analytics stay whole-shop regardless of the user's assigned terminal.
+     *
+     * @return iterable<JsonRpcResponse>|JsonRpcResponse
+     */
+    protected function runMethodHandle(JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
+    {
+        return app(ReportTerminalScope::class)->unscoped(
+            fn (): iterable|JsonRpcResponse => parent::runMethodHandle($request, $context),
+        );
     }
 
     public const INSTRUCTIONS = <<<'MARKDOWN'

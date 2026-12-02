@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Reports\ReportTerminalScope;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -14,19 +15,24 @@ class CashierCommissionReportService
      */
     public function getCashierCommissionQuery(array $shiftIds = [], ?Carbon $startDate = null, ?Carbon $endDate = null): Builder
     {
+        $terminalScope = app(ReportTerminalScope::class);
+
         // 1. Orders subquery
-        $ordersSub = DB::table('orders')
-            ->select([
-                'user_id',
-                DB::raw('COUNT(id) as orders_count'),
-                DB::raw('COALESCE(SUM(total), 0) as orders_total_value'),
-                DB::raw('COUNT(CASE WHEN discount > 0 THEN 1 END) as orders_with_discount_count'),
-                DB::raw('COALESCE(SUM(CASE WHEN discount > 0 THEN total ELSE 0 END), 0) as orders_with_discount_value'),
-                DB::raw('COUNT(CASE WHEN discount = 0 OR discount IS NULL THEN 1 END) as orders_without_discount_count'),
-                DB::raw('COALESCE(SUM(CASE WHEN discount = 0 OR discount IS NULL THEN total ELSE 0 END), 0) as orders_without_discount_value'),
-                DB::raw('COALESCE(SUM(discount), 0) as total_discount_amount'),
-            ])
-            ->whereNotNull('user_id');
+        $ordersSub = $terminalScope->orders(
+            DB::table('orders')
+                ->select([
+                    'user_id',
+                    DB::raw('COUNT(id) as orders_count'),
+                    DB::raw('COALESCE(SUM(total), 0) as orders_total_value'),
+                    DB::raw('COUNT(CASE WHEN discount > 0 THEN 1 END) as orders_with_discount_count'),
+                    DB::raw('COALESCE(SUM(CASE WHEN discount > 0 THEN total ELSE 0 END), 0) as orders_with_discount_value'),
+                    DB::raw('COUNT(CASE WHEN discount = 0 OR discount IS NULL THEN 1 END) as orders_without_discount_count'),
+                    DB::raw('COALESCE(SUM(CASE WHEN discount = 0 OR discount IS NULL THEN total ELSE 0 END), 0) as orders_without_discount_value'),
+                    DB::raw('COALESCE(SUM(discount), 0) as total_discount_amount'),
+                ])
+                ->whereNotNull('user_id'),
+            'orders.terminal_id',
+        );
 
         if (! empty($shiftIds)) {
             $ordersSub->whereIn('shift_id', $shiftIds);
@@ -46,11 +52,20 @@ class CashierCommissionReportService
             ])
             ->whereNotNull('order_item_changes.user_id');
 
+        $joinedOrders = false;
         if (! empty($shiftIds)) {
             $changesSub->join('orders', 'orders.id', '=', 'order_item_changes.order_id')
                 ->whereIn('orders.shift_id', $shiftIds);
+            $joinedOrders = true;
         } elseif ($startDate && $endDate) {
             $changesSub->whereBetween('order_item_changes.created_at', [$startDate, $endDate]);
+        }
+
+        if ($terminalScope->active()) {
+            if (! $joinedOrders) {
+                $changesSub->join('orders', 'orders.id', '=', 'order_item_changes.order_id');
+            }
+            $terminalScope->orders($changesSub, 'orders.terminal_id');
         }
         $changesSub->groupBy('order_item_changes.user_id');
 

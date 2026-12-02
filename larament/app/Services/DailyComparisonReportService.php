@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Core\Orders\GuestStats;
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,14 +21,17 @@ class DailyComparisonReportService
      */
     public function getOrdersQuery(?string $startDate = null, ?string $endDate = null): Builder
     {
-        return Order::query()
-            ->where('status', OrderStatus::COMPLETED)
-            ->when($startDate, function (Builder $query) use ($startDate) {
-                $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay());
-            })
-            ->when($endDate, function (Builder $query) use ($endDate) {
-                $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay());
-            });
+        return app(ReportTerminalScope::class)->orders(
+            Order::query()
+                ->where('status', OrderStatus::COMPLETED)
+                ->when($startDate, function (Builder $query) use ($startDate) {
+                    $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay());
+                })
+                ->when($endDate, function (Builder $query) use ($endDate) {
+                    $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay());
+                }),
+            'orders.terminal_id',
+        );
     }
 
     /**

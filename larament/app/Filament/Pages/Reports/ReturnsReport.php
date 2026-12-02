@@ -3,10 +3,12 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Filament\Components\PeriodWithShiftFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\Returns\ReturnedProductsTable;
 use App\Filament\Widgets\Returns\ReturnLinesTable;
 use App\Filament\Widgets\Returns\ReturnsReportStats;
+use App\Services\ShiftsReportService;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Schemas\Schema;
@@ -34,14 +36,15 @@ class ReturnsReport extends BaseDashboard
     public function filtersForm(Schema $schema): Schema
     {
         return $schema
-            ->components(
-                PeriodWithShiftFilterFormComponent::make(
+            ->components([
+                ReportTerminalTabs::make(fn () => app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->filters)),
+                ...PeriodWithShiftFilterFormComponent::make(
                     'اختر الفترة الزمنية لعرض المرتجعات',
                     'اختر الشفتات المحددة',
                     'last_7_days',
                     6
-                )
-            );
+                ),
+            ]);
     }
 
     public function getWidgets(): array

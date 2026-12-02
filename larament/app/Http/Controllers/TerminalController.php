@@ -12,6 +12,7 @@ use App\Terminals\TerminalDeviceService;
 use App\Terminals\TerminalException;
 use App\Terminals\TerminalSessionResolver;
 use App\Terminals\TerminalSessionService;
+use App\Terminals\UserTerminalLock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -94,16 +95,25 @@ class TerminalController extends Controller
         $shift = $this->shifts->getCurrentShift();
         $canEndShift = $user?->can('shift.end') ?? false;
         $canCloseOthers = $user?->can('terminal.close_others') ?? false;
+        $lockedId = UserTerminalLock::forUser($user);
+        $lockError = UserTerminalLock::allowsTerminal($user, (int) $terminal->getKey())
+            ? null
+            : UserTerminalLock::denialMessage($user);
 
         return Inertia::render('Terminals/OpenDrawer', [
             'terminal' => $terminal->only(['id', 'name']),
             'hasShift' => $shift !== null,
-            'canOpen' => $user?->can('terminal.open') ?? false,
+            'canOpen' => ($user?->can('terminal.open') ?? false) && $lockError === null,
+            'lockError' => $lockError,
             'canEndShift' => $shift !== null && $canEndShift,
             'canCloseOthers' => $canCloseOthers,
             // The shift's drawers, for whoever ends the shift or closes drawers.
             'sessions' => $shift !== null && ($canEndShift || $canCloseOthers)
-                ? $shift->terminalSessions()->with(['terminal', 'user'])->orderBy('id')->get()
+                ? $shift->terminalSessions()
+                    ->when($lockedId !== null, fn ($query) => $query->where('terminal_id', $lockedId))
+                    ->with(['terminal', 'user'])
+                    ->orderBy('id')
+                    ->get()
                     ->map(fn (TerminalSession $s): array => [
                         'id' => $s->id,
                         'terminal' => $s->terminal->name,
@@ -169,11 +179,17 @@ class TerminalController extends Controller
             return redirect()->route('orders.index');
         }
 
+        $user = $request->user();
+        $lockError = UserTerminalLock::allowsTerminal($user, (int) $session->terminal_id)
+            ? null
+            : UserTerminalLock::denialMessage($user);
+
         return Inertia::render('Terminals/Handover', [
             'terminal' => $session->terminal->only(['id', 'name']),
             'holder' => $session->user === null ? null : ($session->user->name ?: $session->user->email),
             'openedAt' => $session->opened_at->toIso8601String(),
-            'canOpen' => $request->user()?->can('terminal.open') ?? false,
+            'canOpen' => ($user?->can('terminal.open') ?? false) && $lockError === null,
+            'lockError' => $lockError,
         ]);
     }
 
@@ -225,6 +241,10 @@ class TerminalController extends Controller
     public function closeOther(Request $request, TerminalSession $session): RedirectResponse
     {
         $this->features->abortUnlessEnabled(OptionalFeature::MULTI_TERMINAL, 404);
+
+        if (! UserTerminalLock::allowsTerminal($request->user(), (int) $session->terminal_id)) {
+            return back()->withErrors(['error' => UserTerminalLock::denialMessage($request->user())]);
+        }
 
         $data = $request->validate(['note' => ['required', 'string', 'max:1000']]);
 

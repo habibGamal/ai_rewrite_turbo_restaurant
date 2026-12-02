@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\Reports\CustomerReportThresholds;
 use Filament\Widgets\ChartWidget;
@@ -14,6 +15,7 @@ class CustomerSegmentsWidget extends ChartWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ?string $heading = 'تقسيم العملاء حسب الأداء';
 
@@ -30,6 +32,8 @@ class CustomerSegmentsWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         [$defaultStart, $defaultEnd] = CustomersPerformanceReportService::defaultPeriod();
         $startDate = $this->pageFilters['startDate'] ?? $defaultStart;
         $endDate = $this->pageFilters['endDate'] ?? $defaultEnd;

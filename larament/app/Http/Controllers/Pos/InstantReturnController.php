@@ -15,6 +15,7 @@ use App\Services\Orders\ReturnRules;
 use App\Services\PrintService;
 use App\Services\ShiftService;
 use App\Terminals\TerminalSeparation;
+use App\Terminals\UserTerminalLock;
 use Illuminate\Contracts\Validation\Validator as ValidationValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,16 +37,24 @@ class InstantReturnController extends Controller
     {
         app(FeatureService::class)->abortUnlessEnabled(OptionalFeature::RETURNS, 404);
 
-        $this->authorizeReturns($request);
+        $user = $this->authorizeReturns($request);
         $validated = $request->validate(['number' => ['required', 'string', 'max:32']]);
         $shiftId = $this->shift($shifts);
 
         $found = $returns->candidates($validated['number'], $shiftId);
         $separation = app(TerminalSeparation::class);
-        $candidates = array_values(array_filter($found, fn (Order $order): bool => $separation->canAct($order)));
+        $candidates = array_values(array_filter(
+            $found,
+            fn (Order $order): bool => UserTerminalLock::allowsOrder($user, $order) && $separation->canAct($order),
+        ));
 
         if ($candidates === [] && $found !== []) {
-            return response()->json(['message' => $separation->denialMessage($found[0])], 403);
+            $first = $found[0];
+            $message = ! UserTerminalLock::allowsOrder($user, $first)
+                ? UserTerminalLock::denialMessage($user)
+                : $separation->denialMessage($first);
+
+            return response()->json(['message' => $message], 403);
         }
 
         if ($candidates === []) {
@@ -126,6 +135,7 @@ class InstantReturnController extends Controller
         }
 
         $order = Order::query()->findOrFail($validated['order_id']);
+        abort_unless(UserTerminalLock::allowsOrder($user, $order), 403, UserTerminalLock::denialMessage($user));
         $separation = app(TerminalSeparation::class);
         abort_unless($separation->canAct($order), 403, $separation->denialMessage($order));
         $rules->assertAgeAllowed($order, $user);

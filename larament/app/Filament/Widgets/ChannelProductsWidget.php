@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
@@ -15,6 +16,7 @@ use Filament\Widgets\Widget;
 class ChannelProductsWidget extends Widget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -35,6 +37,8 @@ class ChannelProductsWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $service = app(ChannelPerformanceReportService::class);
         $filters = ChannelReportFilters::fromArray($this->pageFilters);
         $by = $this->by === 'quantity' ? 'quantity' : 'sales';

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
 use App\Support\ReportVisibility;
@@ -15,6 +16,7 @@ class ProductsSalesGroupedWidget extends Widget
     protected static ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected string $view = 'filament.widgets.products-sales-grouped';
 
@@ -43,6 +45,8 @@ class ProductsSalesGroupedWidget extends Widget
 
     public function expandAll(): void
     {
+        $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
         $startDate = $this->pageFilters['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();
@@ -87,6 +91,8 @@ class ProductsSalesGroupedWidget extends Widget
      */
     protected function getViewData(): array
     {
+        $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
         $startDate = $this->pageFilters['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();

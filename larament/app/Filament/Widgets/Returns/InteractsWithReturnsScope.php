@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets\Returns;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ShiftsReportService;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 trait InteractsWithReturnsScope
 {
+    use ScopesReportToTerminal;
+
     protected function shiftScope(): QueryBuilder
     {
         return app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->pageFilters ?? []);
@@ -19,6 +22,9 @@ trait InteractsWithReturnsScope
 
     protected function returnsScope(): QueryBuilder
     {
-        return DB::table('order_returns')->whereIn('order_returns.shift_id', $this->shiftScope());
+        return $this->reportTerminal()->money(
+            DB::table('order_returns')->whereIn('order_returns.shift_id', $this->shiftScope()),
+            'order_returns.terminal_session_id',
+        );
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CashierCommissionReportService;
 use App\Services\ShiftsReportService;
 use Carbon\Carbon;
@@ -16,6 +17,7 @@ class CashierCommissionStatsWidget extends BaseWidget
     protected ?string $pollingInterval = null;
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected ShiftsReportService $shiftsReportService;
 
@@ -34,6 +36,8 @@ class CashierCommissionStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
+        $this->reportTerminal();
+
         $filterType = $this->pageFilters['filterType'] ?? 'period';
         $shiftIds = [];
         $startDate = null;

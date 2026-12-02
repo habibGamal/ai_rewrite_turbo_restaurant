@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Reports;
 
 use App\Exports\ChannelComparisonExport;
 use App\Filament\Components\PeriodFilterFormComponent;
+use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\ChannelChangeWidget;
 use App\Filament\Widgets\ChannelComparisonTableWidget;
@@ -16,6 +17,7 @@ use App\Filament\Widgets\ChannelTrendWidget;
 use App\Filament\Widgets\NoCustomersSalesInPeriodWidget;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -49,6 +51,7 @@ class ChannelPerformanceReport extends BaseDashboard
     {
         return $schema
             ->components([
+                ReportTerminalTabs::make(),
                 PeriodFilterFormComponent::make(
                     'اختر الفترة الزمنية لتحليل أداء قنوات البيع والمقارنة بينها',
                     'last_30_days',
@@ -82,6 +85,7 @@ class ChannelPerformanceReport extends BaseDashboard
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
                 ->action(function (): BinaryFileResponse {
+                    app(ReportTerminalScope::class)->setFromFilters($this->filters);
                     $filters = ChannelReportFilters::fromArray($this->filters);
                     $report = app(ChannelPerformanceReportService::class)->report($filters);
 
@@ -95,6 +99,7 @@ class ChannelPerformanceReport extends BaseDashboard
 
     public function getWidgets(): array
     {
+        app(ReportTerminalScope::class)->setFromFilters($this->filters);
         $service = app(ChannelPerformanceReportService::class);
         $filters = ChannelReportFilters::fromArray($this->filters);
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -96,14 +97,17 @@ class PeakHoursPerformanceReportService
      */
     public function getOrdersQuery(?string $startDate = null, ?string $endDate = null): Builder
     {
-        return Order::query()
-            ->where('status', OrderStatus::COMPLETED)
-            ->when($startDate, function (Builder $query) use ($startDate) {
-                $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay());
-            })
-            ->when($endDate, function (Builder $query) use ($endDate) {
-                $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay());
-            });
+        return app(ReportTerminalScope::class)->orders(
+            Order::query()
+                ->where('status', OrderStatus::COMPLETED)
+                ->when($startDate, function (Builder $query) use ($startDate) {
+                    $query->where('orders.created_at', '>=', Carbon::parse($startDate)->startOfDay());
+                })
+                ->when($endDate, function (Builder $query) use ($endDate) {
+                    $query->where('orders.created_at', '<=', Carbon::parse($endDate)->endOfDay());
+                }),
+            'orders.terminal_id',
+        );
     }
 
     /**
@@ -113,7 +117,7 @@ class PeakHoursPerformanceReportService
      */
     public function getHourlyPerformance(?string $startDate = null, ?string $endDate = null): Collection
     {
-        $cacheKey = ($startDate ?? 'null').'|'.($endDate ?? 'null');
+        $cacheKey = ($startDate ?? 'null').'|'.($endDate ?? 'null').'|'.(app(ReportTerminalScope::class)->id() ?? 'all');
         if (isset($this->hourlyCache[$cacheKey])) {
             return $this->hourlyCache[$cacheKey];
         }
@@ -174,7 +178,7 @@ class PeakHoursPerformanceReportService
      */
     public function getDailyPerformance(?string $startDate = null, ?string $endDate = null): Collection
     {
-        $cacheKey = ($startDate ?? 'null').'|'.($endDate ?? 'null');
+        $cacheKey = ($startDate ?? 'null').'|'.($endDate ?? 'null').'|'.(app(ReportTerminalScope::class)->id() ?? 'all');
         if (isset($this->dailyCache[$cacheKey])) {
             return $this->dailyCache[$cacheKey];
         }

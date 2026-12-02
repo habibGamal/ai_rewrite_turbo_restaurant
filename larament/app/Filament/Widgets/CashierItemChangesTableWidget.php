@@ -6,6 +6,7 @@ use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\CashierItemChangesTableExporter;
 use App\Models\OrderItemChange;
 use App\Models\User;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\Exports\Enums\ExportFormat;
@@ -39,6 +40,8 @@ class CashierItemChangesTableWidget extends BaseWidget
 
     public string $filterType = 'period';
 
+    public ?string $terminal = null;
+
     public bool $hasFilter = false;
 
     public function mount(
@@ -48,6 +51,7 @@ class CashierItemChangesTableWidget extends BaseWidget
         ?string $startDate = null,
         ?string $endDate = null,
         string $filterType = 'period',
+        ?string $terminal = null,
         bool $hasFilter = false
     ): void {
         $this->userId = $userId ?? $record?->id;
@@ -55,23 +59,30 @@ class CashierItemChangesTableWidget extends BaseWidget
         $this->startDate = $startDate;
         $this->endDate = $endDate;
         $this->filterType = $filterType;
+        $this->terminal = $terminal;
         $this->hasFilter = $hasFilter;
     }
 
     public function table(Table $table): Table
     {
+        $scope = app(ReportTerminalScope::class);
+        $scope->setFromFilters([ReportTerminalScope::FILTER => $this->terminal]);
+
         $query = OrderItemChange::query()
             ->where('user_id', $this->userId ?? 0)
             ->with(['order', 'product']);
 
         if ($this->hasFilter) {
             if (! empty($this->shiftIds)) {
-                $query->whereHas('order', function (Builder $q) {
+                $query->whereHas('order', function (Builder $q) use ($scope) {
                     $q->whereIn('shift_id', $this->shiftIds);
+                    $scope->orders($q, 'orders.terminal_id');
                 });
             } else {
                 $query->whereRaw('1 = 0');
             }
+        } elseif ($scope->active()) {
+            $query->whereHas('order', fn (Builder $q) => $scope->orders($q, 'orders.terminal_id'));
         }
 
         return $table

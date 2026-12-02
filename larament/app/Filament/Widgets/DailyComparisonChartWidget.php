@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\DailyComparisonReportService;
 use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
@@ -20,6 +21,7 @@ class DailyComparisonChartWidget extends ChartWidget
     protected int|string|array $columnSpan = 'full';
 
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected DailyComparisonReportService $reportService;
 
@@ -53,6 +55,8 @@ class DailyComparisonChartWidget extends ChartWidget
 
     protected function getData(): array
     {
+        $this->reportTerminal();
+
         $startDate = $this->pageFilters['startDate'] ?? now()->startOfMonth()->toDateString();
         $endDate = $this->pageFilters['endDate'] ?? now()->endOfMonth()->toDateString();
         $viewType = $this->pageFilters['viewType'] ?? 'by_date';

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets\CustomFees;
 
+use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\CustomFeesReportService;
 use App\Services\FeatureService;
 use App\Services\ShiftsReportService;
@@ -13,6 +14,7 @@ use Filament\Widgets\TableWidget as BaseWidget;
 class CustomFeesSummaryTable extends BaseWidget
 {
     use InteractsWithPageFilters;
+    use ScopesReportToTerminal;
 
     protected static bool $isLazy = false;
 
@@ -22,6 +24,8 @@ class CustomFeesSummaryTable extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $this->reportTerminal();
+
         $scope = app(ShiftsReportService::class)->shiftIdsQueryFromFilters($this->pageFilters);
 
         return $table

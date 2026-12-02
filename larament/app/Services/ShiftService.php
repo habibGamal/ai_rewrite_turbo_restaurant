@@ -10,6 +10,7 @@ use App\Models\Terminal;
 use App\Models\User;
 use App\Orders\Behaviors\OrderTypeBehavior;
 use App\Orders\OrderTypeCatalog;
+use App\Services\Reports\ReportTerminalScope;
 use App\Terminals\TerminalSessionService;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -149,7 +150,9 @@ class ShiftService
             // received in this shift + external cash − seller settlements − expenses. Payments count
             // in the shift that received them, so a pay-later order adds only what was actually paid
             // here, and a later collection adds to the shift that collected it.
-            $endCash = round((float) $this->shiftsReportService->calculateShiftStats($currentShift)['availableCash'], 2);
+            $endCash = app(ReportTerminalScope::class)->unscoped(
+                fn (): float => round((float) $this->shiftsReportService->calculateShiftStats($currentShift)['availableCash'], 2)
+            );
 
             // Positive = shortage, negative = surplus (same sign as Shift::deficit).
             $difference = round($endCash - $realCash, 2);
