@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\RelationManagers;
 
+use App\Support\ReportVisibility;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -69,7 +70,8 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('cost')
                     ->label('التكلفة')
                     ->money('EGP')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('notes')
                     ->label('ملاحظات')

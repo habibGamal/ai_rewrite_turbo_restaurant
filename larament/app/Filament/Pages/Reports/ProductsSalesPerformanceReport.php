@@ -113,7 +113,7 @@ class ProductsSalesPerformanceReport extends BaseDashboard
         return [
             ProductsSalesStatsWidget::class,
             TopProductsBySalesWidget::class,
-            TopProductsByProfitWidget::class,
+            ...(TopProductsByProfitWidget::canView() ? [TopProductsByProfitWidget::class] : []),
             OrderTypePerformanceWidget::class,
             CategoryPerformanceWidget::class,
             ProductGroupSalesWidget::class,

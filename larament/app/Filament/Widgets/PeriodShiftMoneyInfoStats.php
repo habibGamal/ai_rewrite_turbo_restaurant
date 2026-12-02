@@ -10,6 +10,7 @@ use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\Reports\EquipmentReportService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -52,10 +53,12 @@ class PeriodShiftMoneyInfoStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-receipt-percent')
                 ->color('success'),
 
-            Stat::make('الارباح', number_format($stats['profit'], 2).' جنيه')
-                ->description(number_format($stats['profitPercent'], 2).'% من المبيعات')
-                ->descriptionIcon('heroicon-m-chart-bar')
-                ->color('success'),
+            ...(ReportVisibility::canViewProfit() ? [
+                Stat::make('الارباح', number_format($stats['profit'], 2).' جنيه')
+                    ->description(number_format($stats['profitPercent'], 2).'% من المبيعات')
+                    ->descriptionIcon('heroicon-m-chart-bar')
+                    ->color('success'),
+            ] : []),
 
             ...$this->returnsStats($stats),
 
@@ -143,7 +146,7 @@ class PeriodShiftMoneyInfoStats extends BaseWidget
                 ? [Stat::make('مدفوعات البائعين الخارجيين', number_format($stats['settlements'], 2).' جنيه')]
                 : []),
             Stat::make('النقدية المتاحة', number_format($stats['availableCash'], 2).' جنيه'),
-            $this->netProfitStat($stats),
+            ...(ReportVisibility::canViewProfit() ? [$this->netProfitStat($stats)] : []),
         ];
     }
 

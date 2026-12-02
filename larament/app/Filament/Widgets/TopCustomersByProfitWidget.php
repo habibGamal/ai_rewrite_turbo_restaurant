@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\CustomersPerformanceReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
@@ -21,6 +22,11 @@ class TopCustomersByProfitWidget extends ChartWidget
     protected ?string $maxHeight = '300px';
 
     protected CustomersPerformanceReportService $customersReportService;
+
+    public static function canView(): bool
+    {
+        return parent::canView() && ReportVisibility::canViewProfit();
+    }
 
     public function boot(): void
     {

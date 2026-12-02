@@ -7,6 +7,7 @@ use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ProductsSalesTableExporter;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -121,7 +122,8 @@ class ProductsSalesTableWidget extends BaseWidget
                 TextColumn::make('total_profit')
                     ->label('إجمالي الربح')
                     ->money('EGP')
-                    ->sortable(),
+                    ->sortable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('returned_quantity')
                     ->label('الكمية المرتجعة')
@@ -155,7 +157,8 @@ class ProductsSalesTableWidget extends BaseWidget
                         fn ($record) => $record->total_sales > 0
                             ? number_format(($record->total_profit / $record->total_sales) * 100, 1).'%'
                             : '0%'
-                    ),
+                    )
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 ...array_map(fn (array $type) => TextColumn::make('type_'.$type['code'].'_sales')
                     ->label($type['label'])->money('EGP')->sortable(),

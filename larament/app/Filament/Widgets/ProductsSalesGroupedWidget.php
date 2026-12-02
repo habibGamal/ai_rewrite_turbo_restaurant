@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -80,7 +81,8 @@ class ProductsSalesGroupedWidget extends Widget
      *     }>,
      *     details: array<int, array<string, mixed>>,
      *     expandedCategories: list<int>,
-     *     showBarcode: bool
+     *     showBarcode: bool,
+     *     showProfit: bool
      * }
      */
     protected function getViewData(): array
@@ -125,6 +127,7 @@ class ProductsSalesGroupedWidget extends Widget
             'details' => $details,
             'expandedCategories' => $this->expandedCategories,
             'showBarcode' => app(FeatureService::class)->productBarcodesEnabled(),
+            'showProfit' => ReportVisibility::canViewProfit(),
         ];
     }
 }

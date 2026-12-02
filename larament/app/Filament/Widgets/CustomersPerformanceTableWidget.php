@@ -6,6 +6,7 @@ use App\Filament\Exports\CustomersPerformanceTableExporter;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\CustomerReportThresholds;
+use App\Support\ReportVisibility;
 use Carbon\Carbon;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -81,13 +82,15 @@ class CustomersPerformanceTableWidget extends BaseWidget
                 TextColumn::make('total_profit')
                     ->label('صافي الربح')
                     ->money('EGP')
-                    ->sortable(),
+                    ->sortable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('profit_margin')
                     ->label('هامش الربح')
                     ->state(fn ($record) => $record->total_sales > 0
                         ? number_format(($record->total_profit / $record->total_sales) * 100, 1).'%'
-                        : '0%'),
+                        : '0%')
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('avg_order_value')
                     ->label('متوسط قيمة الطلب')

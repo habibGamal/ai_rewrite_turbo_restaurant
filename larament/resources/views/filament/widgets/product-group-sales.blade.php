@@ -10,7 +10,9 @@
                             <th class="p-2 text-start">الموديل</th>
                             <th class="p-2">الكمية</th>
                             <th class="p-2">المبيعات</th>
-                            <th class="p-2">الربح</th>
+                            @if ($showProfit)
+                                <th class="p-2">الربح</th>
+                            @endif
                             <th class="p-2">أصناف مباعة</th>
                             <th class="p-2 text-start">الأكثر مبيعاً</th>
                         </tr>
@@ -21,7 +23,9 @@
                                 <td class="p-2 font-medium">{{ $group['group_name'] }}</td>
                                 <td class="p-2 text-center">{{ rtrim(rtrim(number_format($group['total_quantity'], 3, '.', ''), '0'), '.') }}</td>
                                 <td class="p-2 text-center">{{ number_format($group['total_sales'], 2) }}</td>
-                                <td class="p-2 text-center">{{ number_format($group['total_profit'], 2) }}</td>
+                                @if ($showProfit)
+                                    <td class="p-2 text-center">{{ number_format($group['total_profit'], 2) }}</td>
+                                @endif
                                 <td class="p-2 text-center">{{ $group['variants_sold'] }} / {{ $group['variants_total'] }}</td>
                                 <td class="p-2">{{ $group['top_variant'] ?? '—' }}</td>
                             </tr>

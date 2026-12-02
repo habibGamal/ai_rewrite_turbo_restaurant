@@ -182,6 +182,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ],
             'التقارير' => [
                 'view_reports' => 'عرض كافة التقارير',
+                'view_profit' => 'عرض الأرباح والتكاليف في التقارير',
                 'view_current_shift_report' => 'تقرير الوردية الحالية (اليوم)',
                 'view_period_shift_report' => 'تقرير الورديات لفترة',
                 'view_shift_logs_report' => 'تقرير سجلات الورديات',
@@ -327,6 +328,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'view_customers',
                 'view_inventory_items',
                 'view_reports',
+                'view_profit',
                 'view_current_shift_report',
                 'view_period_shift_report',
                 'view_daily_comparison_report',

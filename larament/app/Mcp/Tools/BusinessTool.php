@@ -13,6 +13,7 @@ use App\Mcp\Support\ArabicText;
 use App\Mcp\Support\Period;
 use App\Mcp\Support\ToolCallLog;
 use App\Models\Category;
+use App\Support\ReportVisibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -43,6 +44,24 @@ abstract class BusinessTool extends Tool
     ];
 
     public const MAX_LIMIT = 100;
+
+    /** @var list<string> */
+    public const HIDDEN_PROFIT_KEYS = [
+        'profit',
+        'net_profit',
+        'profit_lost',
+        'margin',
+        'unit_margin',
+        'margin_points',
+        'cost',
+        'unit_cost',
+        'total_cost',
+        'old_cost',
+        'new_cost',
+        'cost_changes',
+        'cogs',
+        'net_revenue',
+    ];
 
     /**
      * Report page classes (with a static canAccess()); access to any of them
@@ -91,7 +110,12 @@ abstract class BusinessTool extends Tool
             }
 
             try {
-                return Response::json($this->run($request));
+                $payload = $this->run($request);
+                if (! ReportVisibility::canViewProfit()) {
+                    $payload = self::stripProfitFields($payload);
+                }
+
+                return Response::json($payload);
             } catch (InvalidArgumentException $e) {
                 $error = $e->getMessage();
 
@@ -236,5 +260,58 @@ abstract class BusinessTool extends Tool
     protected static function share(float|int $part, float|int $whole): float
     {
         return $whole != 0 ? round($part / $whole * 100, 2) : 0.0;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    private static function stripProfitFields(array $data): array
+    {
+        $result = [];
+
+        foreach ($data as $key => $value) {
+            if (is_string($key) && in_array($key, self::HIDDEN_PROFIT_KEYS, true)) {
+                continue;
+            }
+
+            if ($key === 'definitions' && is_array($value)) {
+                $definitions = self::stripProfitDefinitions($value);
+                if ($definitions !== []) {
+                    $result[$key] = $definitions;
+                }
+
+                continue;
+            }
+
+            $result[$key] = is_array($value) ? self::stripProfitFields($value) : $value;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $definitions
+     * @return array<array-key, mixed>
+     */
+    private static function stripProfitDefinitions(array $definitions): array
+    {
+        return array_filter(
+            $definitions,
+            static function (mixed $description, int|string $key): bool {
+                if (! is_string($key)) {
+                    return true;
+                }
+
+                foreach (explode('.', $key) as $segment) {
+                    if (in_array($segment, self::HIDDEN_PROFIT_KEYS, true)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            },
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 }

@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Services\FeatureService;
 use App\Services\Reports\EquipmentReportService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -61,19 +62,22 @@ class EquipmentReportTable extends BaseWidget
                     ->label('صافي الإيراد')
                     ->state(fn ($record): float => (float) ($record->revenue ?? 0) - (float) ($record->refunded ?? 0))
                     ->money('EGP')
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
                 TextColumn::make('cost')
                     ->label('التكلفة')
                     ->state(fn ($record): float => (float) ($record->cost ?? 0))
                     ->money('EGP')
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
                 TextColumn::make('profit')
                     ->label('الربح')
                     ->state(fn ($record): float => (float) ($record->revenue ?? 0) - (float) ($record->refunded ?? 0) - (float) ($record->cost ?? 0))
                     ->money('EGP')
                     ->alignCenter()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
             ])
             ->defaultSort('sort_order')
             ->striped()
