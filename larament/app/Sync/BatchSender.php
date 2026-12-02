@@ -5,6 +5,7 @@ namespace App\Sync;
 use App\Models\PlatformConnection;
 use App\Models\SyncBatch;
 use App\Models\SyncOutbox;
+use App\Services\Reports\ReportTerminalScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -83,6 +84,13 @@ class BatchSender
      * Run the sync loop sending pending batches and due outbox rows.
      */
     public function run(int $maxSeconds = 50): SyncRunResult
+    {
+        // Documents describe the whole shop: never narrow them to the sales
+        // point of a locked user who pressed «إرسال الآن».
+        return app(ReportTerminalScope::class)->unscoped(fn (): SyncRunResult => $this->runUnscoped($maxSeconds));
+    }
+
+    private function runUnscoped(int $maxSeconds): SyncRunResult
     {
         $connection = PlatformConnection::active();
         if (! $connection) {
