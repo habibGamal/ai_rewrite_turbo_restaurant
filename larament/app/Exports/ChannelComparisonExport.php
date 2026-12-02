@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -36,6 +37,10 @@ class ChannelComparisonExport implements FromArray, ShouldAutoSize, WithEvents, 
             array_splice($headings, 9, 2);
         }
 
+        if (! ReportVisibility::canViewProfit()) {
+            array_splice($headings, 7, 2);
+        }
+
         if ($this->report['previous_totals'] !== null) {
             array_push($headings, 'تغير الطلبات %', 'تغير صافي المبيعات %', 'تغير متوسط الطلب %');
         }
@@ -55,6 +60,10 @@ class ChannelComparisonExport implements FromArray, ShouldAutoSize, WithEvents, 
 
             if (! app(FeatureService::class)->returnsEnabled()) {
                 array_splice($line, 9, 2);
+            }
+
+            if (! ReportVisibility::canViewProfit()) {
+                array_splice($line, 7, 2);
             }
 
             if ($this->report['previous_totals'] !== null) {

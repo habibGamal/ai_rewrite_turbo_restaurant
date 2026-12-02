@@ -22,6 +22,7 @@ use App\Modules\Module;
 use App\Orders\OrderTypeCatalog;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\IconEntry;
@@ -312,7 +313,8 @@ class OrderResource extends Resource
 
                         TextEntry::make('profit')
                             ->label('الربح')
-                            ->money('EGP'),
+                            ->money('EGP')
+                            ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                         TextEntry::make('total_refunded')
                             ->label('إجمالي المرتجع')

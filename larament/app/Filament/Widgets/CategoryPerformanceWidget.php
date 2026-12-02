@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Exports\CategoryPerformanceExporter;
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Tables\Columns\TextColumn;
@@ -43,9 +44,13 @@ class CategoryPerformanceWidget extends BaseWidget
     {
         return $table
             ->heading('أداء التصنيفات')
-            ->description(fn (): string => $this->categoryMode === 'secondary'
-                ? 'عرض وتحليل مبيعات وأرباح التصنيفات الفرعية'
-                : 'عرض وتحليل مبيعات وأرباح التصنيفات الرئيسية')
+            ->description(function (): string {
+                $showProfit = ReportVisibility::canViewProfit();
+
+                return $this->categoryMode === 'secondary'
+                    ? ($showProfit ? 'عرض وتحليل مبيعات وأرباح التصنيفات الفرعية' : 'عرض وتحليل مبيعات التصنيفات الفرعية')
+                    : ($showProfit ? 'عرض وتحليل مبيعات وأرباح التصنيفات الرئيسية' : 'عرض وتحليل مبيعات التصنيفات الرئيسية');
+            })
             ->query(
                 $this->getCategoryPerformance()
             )
@@ -110,7 +115,8 @@ class CategoryPerformanceWidget extends BaseWidget
                 TextColumn::make('total_profit')
                     ->label('إجمالي الربح')
                     ->money('EGP')
-                    ->sortable(),
+                    ->sortable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('profit_margin')
                     ->label('هامش الربح %')
@@ -118,7 +124,8 @@ class CategoryPerformanceWidget extends BaseWidget
                         return $record->total_sales > 0
                             ? number_format(($record->total_profit / $record->total_sales) * 100, 1).'%'
                             : '0%';
-                    }),
+                    })
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('avg_sales_per_product')
                     ->label('متوسط المبيعات')
@@ -134,7 +141,8 @@ class CategoryPerformanceWidget extends BaseWidget
                         $avg = $record->total_quantity > 0 ? $record->total_profit / $record->total_quantity : 0;
 
                         return number_format($avg, 2).' ج.م';
-                    }),
+                    })
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
             ])
             ->defaultSort('total_sales', 'desc')
             ->paginated([5, 10, 25])

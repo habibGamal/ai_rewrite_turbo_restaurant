@@ -11,8 +11,8 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `admin` | Everything (except `vendor.*` and permissions of switched-off modules). |
 | `cashier` | `pos.access`, `user.badge_login`, `shift.start`, `shift.end`, `terminal.open`, `terminal.close`, `order.create`, `order.complete`, `order.return`, `order.add_fees`, `order.add_equipment`, `customer.manage`, `driver.manage`, `cashier.open_drawer`, `web_order.manage`, `expense.create`, `invoice.print`, all cashier tab permissions. |
 | `kitchen` | `kitchen.access` |
-| `viewer` | Admin panel + all report permissions (including `view_inventory_movements_report`). |
-| `watcher` | Admin panel + orders, customers, inventory items and a few main reports. |
+| `viewer` | Admin panel + all report permissions (including `view_profit` and `view_inventory_movements_report`). |
+| `watcher` | Admin panel + orders, customers, inventory items and a few main reports (including `view_profit`). |
 
 ## Cashier & terminal permissions worth knowing
 
@@ -34,6 +34,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `order.add_equipment` / `order.remove_equipment` | إضافة / تقليل معدات |
 | `shift_money.manage` / `shift_money.edit_closed` | مصروفات وإيرادات الورديات / المغلقة |
 | `view_inventory_movements_report` | تقرير حركة المخزون |
+| `view_profit` | عرض الأرباح والتكاليف في التقارير (hides profit, margin, cost of sales and net/total revenue across reports, exports and MCP while keeping sales totals visible when missing) |
 | `print_labels` | طباعة ملصقات الباركود (feature: label printing) |
 | `view_label_templates` / `create_…` / `update_…` / `delete_label_templates` | تصميمات الملصقات |
 | `use_ai_assistant` | استخدام المساعد الذكي (feature: AI assistant) |

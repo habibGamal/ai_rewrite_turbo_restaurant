@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\DailyComparisonReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
@@ -27,14 +28,27 @@ class DailyComparisonChartWidget extends ChartWidget
         $this->reportService = app(DailyComparisonReportService::class);
     }
 
+    public function getHeading(): ?string
+    {
+        return ReportVisibility::canViewProfit()
+            ? $this->heading
+            : 'مخطط مقارنة الأداء (المبيعات والطلبات ومتوسط الطلب)';
+    }
+
     protected function getFilters(): ?array
     {
-        return [
+        $filters = [
             'all' => 'جميع المؤشرات',
             'sales_profit' => 'المبيعات والأرباح فقط',
             'orders' => 'عدد الطلبات فقط',
             'avg_order' => 'متوسط قيمة الطلب فقط',
         ];
+
+        if (! ReportVisibility::canViewProfit()) {
+            unset($filters['sales_profit']);
+        }
+
+        return $filters;
     }
 
     protected function getData(): array
@@ -101,8 +115,13 @@ class DailyComparisonChartWidget extends ChartWidget
             ],
         ];
 
+        $showProfit = ReportVisibility::canViewProfit();
+        if (! $showProfit) {
+            unset($allDatasets['profit']);
+        }
+
         $selectedDatasets = match ($activeFilter) {
-            'sales_profit' => [$allDatasets['sales'], $allDatasets['profit']],
+            'sales_profit' => $showProfit ? [$allDatasets['sales'], $allDatasets['profit']] : [$allDatasets['sales']],
             'orders' => [$allDatasets['orders']],
             'avg_order' => [$allDatasets['avg_order']],
             default => array_values($allDatasets),

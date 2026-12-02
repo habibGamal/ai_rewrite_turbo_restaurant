@@ -6,6 +6,7 @@ use App\Core\Orders\GuestStats;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Shift;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -43,11 +44,15 @@ class CurrentShiftDoneOrdersStats extends BaseWidget
 
         $types = $this->shiftsReportService->calculateOrderTypeStats($currentShift);
 
-        $stats = array_map(function (array $type): Stat {
+        $showProfit = ReportVisibility::canViewProfit();
+
+        $stats = array_map(function (array $type) use ($showProfit): Stat {
             $average = $type['count'] > 0 ? $type['value'] / $type['count'] : 0;
             $code = json_encode($type['code'], JSON_HEX_APOS | JSON_HEX_QUOT);
 
-            $description = 'بقيمة '.number_format($type['value'], 2).' جنيه - ربح '.number_format($type['profit'], 2).' جنيه - متوسط '.number_format($average, 2).' جنيه';
+            $description = 'بقيمة '.number_format($type['value'], 2).' جنيه'
+                .($showProfit ? ' - ربح '.number_format($type['profit'], 2).' جنيه' : '')
+                .' - متوسط '.number_format($average, 2).' جنيه';
             if (($type['guests_summary'] ?? null) !== null) {
                 $description .= ' - '.$type['guests_summary'];
             }

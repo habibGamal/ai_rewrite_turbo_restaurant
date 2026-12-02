@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Models\Equipment;
 use App\Models\OrderEquipment;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Contracts\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
@@ -119,9 +120,12 @@ class EquipmentReportService
             return [];
         }
 
-        $description = $summary['uses'].' استخدام · تكلفة '.number_format($summary['cost'], 2).' جنيه';
+        $showProfit = ReportVisibility::canViewProfit();
+        $description = $summary['uses'].' استخدام'
+            .($showProfit ? ' · تكلفة '.number_format($summary['cost'], 2).' جنيه' : '');
         if ($summary['refunded'] > 0) {
-            $description .= ' · مرتجع '.number_format($summary['refunded'], 2).' · صافي '.number_format($summary['net_revenue'], 2).' جنيه';
+            $description .= ' · مرتجع '.number_format($summary['refunded'], 2)
+                .($showProfit ? ' · صافي '.number_format($summary['net_revenue'], 2).' جنيه' : ' جنيه');
         }
 
         return [

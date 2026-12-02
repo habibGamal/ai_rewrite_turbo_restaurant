@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -26,6 +27,7 @@ class ProductsSalesStatsWidget extends BaseWidget
     protected function getStats(): array
     {
         $summary = $this->getPeriodSummary();
+        $showProfit = ReportVisibility::canViewProfit();
 
         return [
             Stat::make('إجمالي المنتجات المباعة', $summary['total_products'])
@@ -38,15 +40,17 @@ class ProductsSalesStatsWidget extends BaseWidget
                 ->descriptionIcon('heroicon-m-banknotes', IconPosition::Before)
                 ->color('success'),
 
-            Stat::make('إجمالي الأرباح', number_format($summary['total_profit'], 2).' ج.م')
-                ->description('إجمالي الأرباح المحققة من المبيعات')
-                ->descriptionIcon('heroicon-m-chart-bar', IconPosition::Before)
-                ->color('warning'),
+            ...($showProfit ? [
+                Stat::make('إجمالي الأرباح', number_format($summary['total_profit'], 2).' ج.م')
+                    ->description('إجمالي الأرباح المحققة من المبيعات')
+                    ->descriptionIcon('heroicon-m-chart-bar', IconPosition::Before)
+                    ->color('warning'),
 
-            Stat::make('متوسط هامش الربح', number_format($summary['avg_profit_margin'], 1).'%')
-                ->description('متوسط هامش الربح لجميع المنتجات')
-                ->descriptionIcon('heroicon-m-calculator', IconPosition::Before)
-                ->color('info'),
+                Stat::make('متوسط هامش الربح', number_format($summary['avg_profit_margin'], 1).'%')
+                    ->description('متوسط هامش الربح لجميع المنتجات')
+                    ->descriptionIcon('heroicon-m-calculator', IconPosition::Before)
+                    ->color('info'),
+            ] : []),
 
             Stat::make('إجمالي الكميات المباعة', number_format($summary['total_quantity']))
                 ->description('إجمالي الكميات المباعة لجميع المنتجات')
@@ -60,13 +64,15 @@ class ProductsSalesStatsWidget extends BaseWidget
                 ->descriptionIcon('heroicon-m-trophy', IconPosition::Before)
                 ->color('success'),
 
-            Stat::make('أفضل منتج بالربح', $summary['most_profitable_product']?->name ?? 'لا يوجد')
-                ->description($summary['most_profitable_product'] ?
-                    number_format($summary['most_profitable_product']->total_profit, 2).'
+            ...($showProfit ? [
+                Stat::make('أفضل منتج بالربح', $summary['most_profitable_product']?->name ?? 'لا يوجد')
+                    ->description($summary['most_profitable_product'] ?
+                        number_format($summary['most_profitable_product']->total_profit, 2).'
                     ج.م' :
-                    'لا توجد مبيعات')
-                ->descriptionIcon('heroicon-m-trophy', IconPosition::Before)
-                ->color('success'),
+                        'لا توجد مبيعات')
+                    ->descriptionIcon('heroicon-m-trophy', IconPosition::Before)
+                    ->color('success'),
+            ] : []),
         ];
     }
 

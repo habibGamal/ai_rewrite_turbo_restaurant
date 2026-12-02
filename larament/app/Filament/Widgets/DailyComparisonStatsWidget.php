@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Core\Orders\GuestStats;
 use App\Services\DailyComparisonReportService;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -54,10 +55,12 @@ class DailyComparisonStatsWidget extends BaseWidget
                 ->descriptionIcon('heroicon-m-arrow-uturn-left', IconPosition::Before)
                 ->color($summary['total_refunds'] > 0 ? 'danger' : 'gray')] : []),
 
-            Stat::make('إجمالي الأرباح', number_format($summary['total_profit'], 2).' ج.م')
-                ->description('هامش الربح: '.number_format($summary['profit_margin'], 1).'%'.($returns ? ' · بعد المرتجعات '.number_format($summary['net_profit'], 2) : ''))
-                ->descriptionIcon('heroicon-m-chart-bar', IconPosition::Before)
-                ->color('warning'),
+            ...(ReportVisibility::canViewProfit() ? [
+                Stat::make('إجمالي الأرباح', number_format($summary['total_profit'], 2).' ج.م')
+                    ->description('هامش الربح: '.number_format($summary['profit_margin'], 1).'%'.($returns ? ' · بعد المرتجعات '.number_format($summary['net_profit'], 2) : ''))
+                    ->descriptionIcon('heroicon-m-chart-bar', IconPosition::Before)
+                    ->color('warning'),
+            ] : []),
 
             Stat::make('متوسط قيمة الطلب', number_format($summary['avg_order_value'], 2).' ج.م')
                 ->description('متوسط المبيعات لكل طلب')

@@ -103,9 +103,11 @@
                                     <div class="font-semibold text-gray-950 dark:text-white">
                                         {{ number_format($category['total_sales'], 2) }} ج.م
                                     </div>
-                                    <div class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                                        ربح {{ number_format($category['total_profit'], 2) }} ج.م
-                                    </div>
+                                    @if ($showProfit)
+                                        <div class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                                            ربح {{ number_format($category['total_profit'], 2) }} ج.م
+                                        </div>
+                                    @endif
                                 </div>
 
                                 {{-- Loading Spinner when expanding this specific category --}}
@@ -127,7 +129,7 @@
                                                     {{ $sub['sub_category_name'] ?? 'أصناف التصنيف الرئيسي المباشرة' }}
                                                 </div>
                                                 <div class="text-xs text-gray-500 dark:text-gray-400">
-                                                    {{ number_format($sub['total_quantity'], 3) }} · {{ number_format($sub['total_sales'], 2) }} ج.م · <span class="text-emerald-600 dark:text-emerald-400 font-medium">ربح {{ number_format($sub['total_profit'], 2) }} ج.م</span>
+                                                    {{ number_format($sub['total_quantity'], 3) }} · {{ number_format($sub['total_sales'], 2) }} ج.م@if ($showProfit) · <span class="text-emerald-600 dark:text-emerald-400 font-medium">ربح {{ number_format($sub['total_profit'], 2) }} ج.م</span>@endif
                                                 </div>
                                             </div>
 
@@ -139,7 +141,9 @@
                                                             <th class="py-2 px-3 text-start font-medium">المنتج</th>
                                                             <th class="py-2 px-3 text-end font-medium">الكمية</th>
                                                             <th class="py-2 px-3 text-end font-medium">المبيعات</th>
-                                                            <th class="py-2 px-3 text-end font-medium">الربح</th>
+                                                            @if ($showProfit)
+                                                                <th class="py-2 px-3 text-end font-medium">الربح</th>
+                                                            @endif
                                                         </tr>
                                                     </thead>
                                                     <tbody class="divide-y divide-gray-100 dark:divide-white/5">
@@ -154,9 +158,11 @@
                                                                 <td class="py-2 px-3 text-end font-medium text-gray-900 dark:text-gray-100">
                                                                     {{ number_format($product['total_sales'], 2) }} ج.م
                                                                 </td>
-                                                                <td class="py-2 px-3 text-end font-medium text-emerald-600 dark:text-emerald-400">
-                                                                    {{ number_format($product['total_profit'], 2) }} ج.م
-                                                                </td>
+                                                                @if ($showProfit)
+                                                                    <td class="py-2 px-3 text-end font-medium text-emerald-600 dark:text-emerald-400">
+                                                                        {{ number_format($product['total_profit'], 2) }} ج.م
+                                                                    </td>
+                                                                @endif
                                                             </tr>
                                                         @endforeach
                                                     </tbody>

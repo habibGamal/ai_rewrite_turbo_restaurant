@@ -48,12 +48,14 @@
                             <td class="p-2 text-center font-semibold">{{ $money($type['total']) }}</td>
                         </tr>
                     @endforeach
-                    <tr class="border-b border-gray-200 dark:border-gray-700 font-semibold text-success-600 dark:text-success-400">
-                        <td class="p-2">إجمالي الإيرادات</td>
-                        <td class="p-2"></td>
-                        <td class="p-2"></td>
-                        <td class="p-2 text-center">{{ $money($summary['total_revenues']) }}</td>
-                    </tr>
+                    @if ($showProfit)
+                        <tr class="border-b border-gray-200 dark:border-gray-700 font-semibold text-success-600 dark:text-success-400">
+                            <td class="p-2">إجمالي الإيرادات</td>
+                            <td class="p-2"></td>
+                            <td class="p-2"></td>
+                            <td class="p-2 text-center">{{ $money($summary['total_revenues']) }}</td>
+                        </tr>
+                    @endif
                     <tr class="bg-gray-50 dark:bg-white/5">
                         <td class="p-2 font-semibold" colspan="4">المصروفات</td>
                     </tr>
@@ -71,12 +73,14 @@
                         <td class="p-2"></td>
                         <td class="p-2 text-center">{{ $money($summary['expenses']) }}</td>
                     </tr>
-                    <tr class="font-bold text-base">
-                        <td class="p-2">الصافي (الإيرادات − المصروفات)</td>
-                        <td class="p-2"></td>
-                        <td class="p-2"></td>
-                        <td class="p-2 text-center" data-testid="expenses-revenues-net">{{ $money($summary['net']) }}</td>
-                    </tr>
+                    @if ($showProfit)
+                        <tr class="font-bold text-base">
+                            <td class="p-2">الصافي (الإيرادات − المصروفات)</td>
+                            <td class="p-2"></td>
+                            <td class="p-2"></td>
+                            <td class="p-2 text-center" data-testid="expenses-revenues-net">{{ $money($summary['net']) }}</td>
+                        </tr>
+                    @endif
                 </tbody>
             </table>
         </div>

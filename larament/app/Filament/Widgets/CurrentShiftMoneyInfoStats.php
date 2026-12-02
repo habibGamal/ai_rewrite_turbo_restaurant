@@ -12,6 +12,7 @@ use App\Models\Shift;
 use App\Services\FeatureService;
 use App\Services\Reports\EquipmentReportService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -60,10 +61,12 @@ class CurrentShiftMoneyInfoStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-receipt-percent')
                 ->color('success'),
 
-            Stat::make('الارباح', number_format($stats['profit'], 2).' جنيه')
-                ->description(number_format($stats['profitPercent'], 2).'% من المبيعات')
-                ->descriptionIcon('heroicon-m-chart-bar')
-                ->color('success'),
+            ...(ReportVisibility::canViewProfit() ? [
+                Stat::make('الارباح', number_format($stats['profit'], 2).' جنيه')
+                    ->description(number_format($stats['profitPercent'], 2).'% من المبيعات')
+                    ->descriptionIcon('heroicon-m-chart-bar')
+                    ->color('success'),
+            ] : []),
 
             ...$this->returnsStats($stats),
 

@@ -12,6 +12,7 @@ use App\Orders\OrderTypeCatalog;
 use App\Services\FeatureService;
 use App\Services\PrintService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -168,7 +169,8 @@ class CurrentShiftOrdersTable extends BaseWidget
                     ->suffix(' جنيه')
                     ->color('success')
                     ->alignCenter()
-                    ->toggleable(),
+                    ->toggleable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 $this->scopedPaymentMethodsSummaryColumn(),
 

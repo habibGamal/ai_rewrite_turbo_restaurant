@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Concerns;
 
 use App\Filament\Widgets\Returns\ShiftReturnsTable;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
@@ -53,10 +54,12 @@ trait ReturnsStats
                 ->descriptionIcon('heroicon-m-scale')
                 ->color('success'),
 
-            Stat::make('الأرباح بعد المرتجعات', number_format((float) ($stats['netProfit'] ?? 0), 2).' جنيه')
-                ->description('الأرباح − أثر المرتجعات (التالف يُخصم بالكامل)')
-                ->descriptionIcon('heroicon-m-chart-bar')
-                ->color('success'),
+            ...(ReportVisibility::canViewProfit() ? [
+                Stat::make('الأرباح بعد المرتجعات', number_format((float) ($stats['netProfit'] ?? 0), 2).' جنيه')
+                    ->description('الأرباح − أثر المرتجعات (التالف يُخصم بالكامل)')
+                    ->descriptionIcon('heroicon-m-chart-bar')
+                    ->color('success'),
+            ] : []),
         ];
     }
 }

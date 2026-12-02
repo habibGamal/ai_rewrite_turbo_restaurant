@@ -9,6 +9,7 @@ use App\Mcp\Support\Period;
 use App\Services\FeatureService;
 use App\Services\Reports\ExpensesRevenuesReportService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
@@ -80,6 +81,8 @@ class ExpensesRevenuesTool extends BusinessTool
             'change_percent' => $previous !== null ? self::change($row['total'], $previousByType->get($row['name'])['total'] ?? null) : null,
         ], $expenseTypes);
 
+        $showProfit = ReportVisibility::canViewProfit();
+
         $data = [
             'order_revenue' => [
                 'orders' => $current['orders']['count'],
@@ -90,8 +93,11 @@ class ExpensesRevenuesTool extends BusinessTool
             'expenses_total' => $current['expenses'],
             'expenses_share_of_net_sales' => self::share($current['expenses'], $current['orders']['net']),
             'expense_types' => array_map(fn ($row) => array_filter($row, fn ($v) => $v !== null), $expenseRows),
-            'net' => $current['net'],
         ];
+
+        if ($showProfit) {
+            $data['net'] = $current['net'];
+        }
 
         if ($this->features->revenuesEnabled()) {
             $data['other_revenues_total'] = $current['other_revenues'];
@@ -99,11 +105,15 @@ class ExpensesRevenuesTool extends BusinessTool
         }
 
         if ($previous !== null) {
-            $data['previous'] = ['net_sales' => $previous['orders']['net'], 'expenses_total' => $previous['expenses'], 'net' => $previous['net']];
-            $data['change_percent'] = [
+            $data['previous'] = array_filter([
+                'net_sales' => $previous['orders']['net'],
+                'expenses_total' => $previous['expenses'],
+                'net' => $showProfit ? $previous['net'] : null,
+            ], fn ($v) => $v !== null);
+            $data['change_percent'] = array_filter([
                 'expenses_total' => self::change($current['expenses'], $previous['expenses']),
-                'net' => self::change($current['net'], $previous['net']),
-            ];
+                'net' => $showProfit ? self::change($current['net'], $previous['net']) : null,
+            ], fn ($v) => $v !== null);
         }
 
         if ((bool) $request->get('by_day') && $period->days() <= 93) {
@@ -118,15 +128,19 @@ class ExpensesRevenuesTool extends BusinessTool
             $caveats[] = "No expense type matches \"{$type}\". Names: ".implode(', ', array_column($current['expense_types'], 'name')).'.';
         }
 
+        $definitions = [
+            'order_revenue.net' => 'Completed orders of the period\'s shifts minus refunds those shifts paid.',
+            'share_of_net_sales' => 'amount / order revenue net, percent.',
+            'period' => 'Shifts that started in the period (the expenses report\'s rule).',
+        ];
+        if ($showProfit) {
+            $definitions['net'] = 'order revenue net + other revenues − expenses.';
+        }
+
         return $this->envelope(
             $period,
             $data,
-            [
-                'order_revenue.net' => 'Completed orders of the period\'s shifts minus refunds those shifts paid.',
-                'net' => 'order revenue net + other revenues − expenses.',
-                'share_of_net_sales' => 'amount / order revenue net, percent.',
-                'period' => 'Shifts that started in the period (the expenses report\'s rule).',
-            ],
+            $definitions,
             $caveats,
             $type === '' ? [] : ['expense_type' => $type],
             $comparison !== null ? ['from' => $comparison->from->toDateString(), 'to' => $comparison->to->toDateString()] : null,
