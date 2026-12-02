@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Support;
 
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,10 +14,16 @@ use Illuminate\Support\Facades\DB;
  * addresses. Each view comes with column notes for describe_data_model.
  *
  * The SQL is portable between MySQL/MariaDB and SQLite. On MySQL the
- * migration creates them; when a view changes, add a migration that calls
- * install() again. On SQLite (tests, local installs) they are created on
- * first use by ensure() instead, because SQLite refuses the table rebuilds
- * later migrations do while a view reads the table.
+ * migrations create them; when a view changes, add a migration that calls
+ * installAvailable() again. On SQLite (tests, local installs) they are
+ * created on first use by ensure() instead, because SQLite refuses the table
+ * rebuilds later migrations do while a view reads the table.
+ *
+ * Migrations must call installAvailable(), never install(): definitions()
+ * always describes the latest schema, so an older migration may run before
+ * the tables or columns a view reads exist (for example ai_payment_methods
+ * before payment_methods is created). Those views are skipped and created
+ * by a later migration or by ensure() on first use.
  */
 final class AiViews
 {
@@ -201,6 +208,35 @@ final class AiViews
         }
     }
 
+    /**
+     * Create or replace every view whose tables and columns exist now, and
+     * skip the rest. For migrations: they may run before a later migration
+     * adds what a view reads.
+     *
+     * @return list<string> the views that were skipped
+     */
+    public static function installAvailable(?Connection $connection = null): array
+    {
+        $connection ??= DB::connection();
+        self::drop($connection);
+
+        $skipped = [];
+
+        foreach (self::definitions() as $name => $view) {
+            try {
+                $connection->statement("CREATE VIEW {$name} AS {$view['sql']}");
+            } catch (QueryException $e) {
+                if (! self::isMissingTableOrColumn($e)) {
+                    throw $e;
+                }
+
+                $skipped[] = $name;
+            }
+        }
+
+        return $skipped;
+    }
+
     public static function drop(?Connection $connection = null): void
     {
         $connection ??= DB::connection();
@@ -208,5 +244,17 @@ final class AiViews
         foreach (self::names() as $name) {
             $connection->statement("DROP VIEW IF EXISTS {$name}");
         }
+    }
+
+    /** Base table or view not found (42S02) or unknown column (42S22); SQLite reports both as HY000. */
+    private static function isMissingTableOrColumn(QueryException $e): bool
+    {
+        $state = $e->errorInfo[0] ?? $e->getCode();
+
+        if (in_array($state, ['42S02', '42S22'], true)) {
+            return true;
+        }
+
+        return str_contains($e->getMessage(), 'no such table') || str_contains($e->getMessage(), 'no such column');
     }
 }
