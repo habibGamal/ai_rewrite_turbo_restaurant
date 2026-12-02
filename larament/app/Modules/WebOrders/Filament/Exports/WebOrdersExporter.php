@@ -3,7 +3,7 @@
 namespace App\Modules\WebOrders\Filament\Exports;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
+use App\Filament\Exports\Concerns\ScopedExportPayments;
 use App\Models\Order;
 use App\Support\ReportVisibility;
 use Filament\Actions\Exports\ExportColumn;
@@ -12,6 +12,8 @@ use Filament\Actions\Exports\Models\Export;
 
 class WebOrdersExporter extends Exporter
 {
+    use ScopedExportPayments;
+
     protected static ?string $model = Order::class;
 
     public static function getColumns(): array
@@ -68,37 +70,7 @@ class WebOrdersExporter extends Exporter
                     ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
             ] : []),
 
-            ExportColumn::make('payment_methods')
-                ->label('طرق الدفع')
-                ->state(function ($record) {
-                    $methods = $record->payments
-                        ->pluck('method')
-                        ->map(fn ($method) => $method instanceof PaymentMethod ? $method->label() : $method)
-                        ->unique()
-                        ->implode(', ');
-
-                    return $methods ?: 'غير محدد';
-                }),
-
-            ExportColumn::make('cash_amount')
-                ->label('مدفوع كاش (جنيه)')
-                ->state(function ($record) {
-                    $amount = $record->payments
-                        ->where('method', PaymentMethod::CASH)
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
-
-            ExportColumn::make('card_amount')
-                ->label('مدفوع فيزا (جنيه)')
-                ->state(function ($record) {
-                    $amount = $record->payments
-                        ->where('method', PaymentMethod::CARD)
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
+            ...self::dynamicPaymentMethodExportColumns(),
 
             ExportColumn::make('employee_name')
                 ->label('الموظف')

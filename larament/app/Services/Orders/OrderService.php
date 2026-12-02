@@ -65,7 +65,7 @@ class OrderService
     public function getOrderDetails(int $orderId): Order
     {
         $order = $this->orderRepository->findByIdOrFail($orderId);
-        $order->load(['items.product', 'user', 'customer', 'driver', 'table', 'payments', 'kitchenTicket.items', 'fees']);
+        $order->load(['items.product', 'user', 'customer', 'driver', 'table', 'payments', 'kitchenTicket.items', 'fees', 'externalOrders.collections']);
 
         return $order;
     }
@@ -198,10 +198,11 @@ class OrderService
      * OrderCompleted. Callers hold a transaction and the order's row lock.
      *
      * @param  array<string, mixed>  $paymentsData
+     * @param  list<string>  $ignoreOrderTypeMethods
      */
-    public function finishCompletion(Order $order, array $paymentsData, bool $shouldPrint = false): Order
+    public function finishCompletion(Order $order, array $paymentsData, bool $shouldPrint = false, array $ignoreOrderTypeMethods = []): Order
     {
-        $completedOrder = $this->orderCompletionService->complete($order, $paymentsData, $shouldPrint);
+        $completedOrder = $this->orderCompletionService->complete($order, $paymentsData, $shouldPrint, $ignoreOrderTypeMethods);
 
         // Remove stock items after successful completion
         $this->orderStockConversionService->removeStockWithRealCostsForCompletedOrder($completedOrder);

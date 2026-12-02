@@ -100,14 +100,18 @@ class InstantSaleService
         $order = $this->calculator->calculateOrderTotals($order);
 
         $tenders = $data->tenders;
+        $ignoreOrderTypeMethods = [];
         $credit = min(max(0.0, $data->credit), (float) $order->total);
         if ($credit > 0) {
+            if ((float) ($tenders[$data->creditMethod] ?? 0) <= 0) {
+                $ignoreOrderTypeMethods[] = $data->creditMethod;
+            }
             $tenders[$data->creditMethod] = ($tenders[$data->creditMethod] ?? 0) + $credit;
         }
         $tenders = $this->trimCashOverpayment($tenders, (float) $order->total);
 
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-        $completed = $this->orders->finishCompletion($locked, $tenders, $data->print);
+        $completed = $this->orders->finishCompletion($locked, $tenders, $data->print, $ignoreOrderTypeMethods);
 
         if ($data->heldSaleId !== null) {
             HeldSale::query()

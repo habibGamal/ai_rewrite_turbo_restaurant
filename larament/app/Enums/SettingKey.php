@@ -15,6 +15,7 @@ enum SettingKey: string
     case WEBSITE_URL = 'website_url';
     case CASHIER_PRINTER_IP = 'cashier_printer_ip';
     case RECEIPT_FOOTER = 'receipt_footer';
+    case SHOW_PAYMENT_METHODS_ON_RECEIPT = 'show_payment_methods_on_receipt';
     case DINE_IN_SERVICE_CHARGE = 'dine_in_service_charge';
     case RESTAURANT_NAME = 'restaurant_name';
     case RESTAURANT_PRINT_LOGO = 'restaurant_print_logo';
@@ -76,6 +77,7 @@ enum SettingKey: string
             self::WEBSITE_URL => 'http://127.0.0.1:38794',
             self::CASHIER_PRINTER_IP => '192.168.1.100',
             self::RECEIPT_FOOTER => 'شكراً لزيارتكم، نتطلع لخدمتكم مرة أخرى',
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'true',
             self::DINE_IN_SERVICE_CHARGE => '0.12',
             self::RESTAURANT_NAME => '-------',
             self::RESTAURANT_PRINT_LOGO => '',
@@ -139,6 +141,7 @@ enum SettingKey: string
             self::WEBSITE_URL => ['required', 'url', 'max:255'],
             self::CASHIER_PRINTER_IP => ['required', 'ip', 'max:15'],
             self::RECEIPT_FOOTER => ['nullable', 'string', 'max:500'],
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => self::storedBooleanRules(),
             self::DINE_IN_SERVICE_CHARGE => ['required', 'numeric', 'min:0', 'max:1'],
             self::RESTAURANT_NAME => ['required', 'string', 'max:255'],
             self::RESTAURANT_PRINT_LOGO => ['nullable', 'string', 'max:255'],
@@ -205,6 +208,7 @@ enum SettingKey: string
             self::WEBSITE_URL => 'رابط الموقع',
             self::CASHIER_PRINTER_IP => 'عنوان IP لطابعة الكاشير',
             self::RECEIPT_FOOTER => 'تذييل الفاتورة',
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'إظهار طرق الدفع في الفاتورة',
             self::DINE_IN_SERVICE_CHARGE => 'رسوم الخدمة للطعام الداخلي',
             self::RESTAURANT_NAME => 'اسم المطعم',
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة',
@@ -269,6 +273,7 @@ enum SettingKey: string
             self::WEBSITE_URL => 'الرابط الأساسي للموقع الإلكتروني',
             self::CASHIER_PRINTER_IP => 'عنوان IP الخاص بطابعة الكاشير لطباعة الفواتير',
             self::RECEIPT_FOOTER => 'النص الذي يظهر في نهاية كل فاتورة مطبوعة',
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'عند التفعيل، تظهر طرق الدفع والمبالغ المسددة بكل طريقة في فاتورة العميل (أو «غير مدفوع» إذا لم يُسدد الطلب)',
             self::DINE_IN_SERVICE_CHARGE => 'نسبة رسوم الخدمة للطعام الداخلي (مثال: 0.12 تعني 12%)',
             self::RESTAURANT_NAME => 'اسم المطعم الذي سيظهر في الفواتير والتقارير',
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة (يفضل ملف خفيف وبالأبيض والأسود PNG للطابعات)',
@@ -333,6 +338,7 @@ enum SettingKey: string
             self::WEBSITE_URL => 'http://127.0.0.1:38794',
             self::CASHIER_PRINTER_IP => '192.168.1.100',
             self::RECEIPT_FOOTER => 'أدخل النص الذي تريد أن يظهر في نهاية الفاتورة...',
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'تفعيل',
             self::DINE_IN_SERVICE_CHARGE => '0.12',
             self::RESTAURANT_NAME => 'أدخل اسم المطعم...',
             self::RESTAURANT_PRINT_LOGO => 'رفع شعار للطباعة',
@@ -396,6 +402,7 @@ enum SettingKey: string
             self::WEBSITE_URL => filter_var($value, FILTER_VALIDATE_URL) !== false,
             self::CASHIER_PRINTER_IP => filter_var($value, FILTER_VALIDATE_IP) !== false,
             self::RECEIPT_FOOTER => true, // Always valid for text
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT => self::isStoredBoolean($value),
             self::DINE_IN_SERVICE_CHARGE => is_numeric($value) && $value >= 0 && $value <= 1,
             self::RESTAURANT_NAME => is_string($value) && strlen($value) > 0,
             self::RESTAURANT_PRINT_LOGO => true, // Always valid for file path
@@ -449,6 +456,7 @@ enum SettingKey: string
     public function isBooleanSetting(): bool
     {
         return match ($this) {
+            self::SHOW_PAYMENT_METHODS_ON_RECEIPT,
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER,
             self::KDS_ITEM_TRACKING,
             self::KDS_AUTO_FINISH_ON_COMPLETE,

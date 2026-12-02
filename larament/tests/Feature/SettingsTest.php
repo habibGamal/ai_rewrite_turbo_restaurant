@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Costing\CostingMethod;
+use App\Enums\SettingKey;
 use App\Models\Setting;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,13 +35,24 @@ class SettingsTest extends TestCase
 
     public function test_can_get_default_costing_method(): void
     {
-        $this->assertSame(\App\Costing\CostingMethod::Immediate, $this->settingsService->getCostingMethod());
+        $this->assertSame(CostingMethod::Immediate, $this->settingsService->getCostingMethod());
     }
 
     public function test_can_disable_automatic_costing(): void
     {
-        $this->settingsService->set(\App\Enums\SettingKey::COSTING_METHOD->value, 'off');
-        $this->assertSame(\App\Costing\CostingMethod::Off, $this->settingsService->getCostingMethod());
+        $this->settingsService->set(SettingKey::COSTING_METHOD->value, 'off');
+        $this->assertSame(CostingMethod::Off, $this->settingsService->getCostingMethod());
+    }
+
+    public function test_show_payment_methods_on_receipt_defaults_to_true_and_toggles(): void
+    {
+        $this->assertTrue($this->settingsService->showPaymentMethodsOnReceipt());
+
+        $this->settingsService->set(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value, false);
+        $this->assertFalse($this->settingsService->showPaymentMethodsOnReceipt());
+
+        $this->settingsService->set(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value, true);
+        $this->assertTrue($this->settingsService->showPaymentMethodsOnReceipt());
     }
 
     public function test_can_set_and_get_setting(): void

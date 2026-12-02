@@ -8,6 +8,7 @@ use App\Models\OrderReturnItem;
 use App\Models\Product;
 use App\Models\Refund;
 use App\Models\User;
+use App\Orders\PaymentMethodCatalog;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -99,10 +100,15 @@ class ReturnLinesTable extends BaseWidget
 
                 TextColumn::make('refund_method')
                     ->label('طريقة الرد')
-                    ->state(fn (OrderReturnItem $record) => self::header($record)?->refunds
-                        ->map(fn (Refund $refund) => $refund->method->getLabel())
-                        ->unique()
-                        ->implode('، ') ?: '-'),
+                    ->state(function (OrderReturnItem $record): string {
+                        $catalog = app(PaymentMethodCatalog::class);
+
+                        return self::header($record)?->refunds
+                            ->map(fn ($refund): string => ! $refund instanceof Refund ? '' : $catalog->labelFor((string) $refund->method))
+                            ->filter()
+                            ->unique()
+                            ->implode('، ') ?: '-';
+                    }),
 
                 TextColumn::make('exchange')
                     ->label('استبدال')

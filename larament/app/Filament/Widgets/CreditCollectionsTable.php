@@ -2,10 +2,10 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\PaymentMethod;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use App\Services\ShiftsReportService;
 use Filament\Tables\Columns\Summarizers\Sum;
@@ -105,7 +105,9 @@ abstract class CreditCollectionsTable extends BaseWidget
 
                 TextColumn::make('method')
                     ->label('طريقة الدفع')
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => $state !== null ? app(PaymentMethodCatalog::class)->labelFor((string) $state) : '-')
+                    ->color(fn (mixed $state): string => $state !== null ? app(PaymentMethodCatalog::class)->badgeColorFor((string) $state) : 'gray'),
 
                 TextColumn::make('remaining_now')
                     ->label('المتبقي الآن')
@@ -138,7 +140,7 @@ abstract class CreditCollectionsTable extends BaseWidget
             ->filters([
                 SelectFilter::make('method')
                     ->label('طريقة الدفع')
-                    ->options(PaymentMethod::class),
+                    ->options(fn (): array => app(PaymentMethodCatalog::class)->options()),
             ])
             ->defaultSort('created_at', 'desc')
             ->striped()

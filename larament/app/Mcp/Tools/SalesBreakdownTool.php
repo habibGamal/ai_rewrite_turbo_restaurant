@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Enums\PaymentMethod;
 use App\Filament\Pages\Reports\ChannelPerformanceReport;
 use App\Mcp\Support\Period;
 use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\ReturnsAggregates;
 use App\Services\Reports\SqlDates;
@@ -40,11 +40,14 @@ class SalesBreakdownTool extends BusinessTool
 
     private readonly ReturnsAggregates $returns;
 
+    private readonly PaymentMethodCatalog $paymentMethods;
+
     /** Services come from the container when the tool is built without them. */
-    public function __construct(?ChannelPerformanceReportService $channels = null, ?ReturnsAggregates $returns = null)
+    public function __construct(?ChannelPerformanceReportService $channels = null, ?ReturnsAggregates $returns = null, ?PaymentMethodCatalog $paymentMethods = null)
     {
         $this->channels = $channels ?? app(ChannelPerformanceReportService::class);
         $this->returns = $returns ?? app(ReturnsAggregates::class);
+        $this->paymentMethods = $paymentMethods ?? app(PaymentMethodCatalog::class);
     }
 
     protected function reportPages(): array
@@ -320,9 +323,10 @@ class SalesBreakdownTool extends BusinessTool
 
         $rows = [];
         foreach ($methods as $method => $amount) {
+            $code = (string) $method;
             $rows[] = [
-                'payment_method' => (string) $method,
-                'label' => PaymentMethod::tryFrom((string) $method)?->label() ?? (string) $method,
+                'payment_method' => $code,
+                'label' => $this->paymentMethods->labelFor($code),
                 'sales' => round($amount, 2),
                 'share' => self::share($amount, $total),
             ];

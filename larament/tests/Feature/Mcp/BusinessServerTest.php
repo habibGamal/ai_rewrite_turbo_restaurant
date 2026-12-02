@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Mcp\Servers\BusinessServer;
 use App\Mcp\Support\ArabicText;
 use App\Mcp\Tools\FindEntitiesTool;
@@ -13,6 +12,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\PaymentMethod as PaymentMethodModel;
 use App\Models\Product;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -71,7 +71,9 @@ describe('registration and access', function () {
 });
 
 describe('get_business_context', function () {
-    it('returns today, channels and the data range', function () {
+    it('returns today, channels, active payment methods and the data range', function () {
+        PaymentMethodModel::query()->create(['code' => 'instapay', 'label' => 'إنستاباي', 'sort_order' => 10, 'is_active' => true]);
+        PaymentMethodModel::query()->create(['code' => 'old_wallet', 'label' => 'محفظة قديمة', 'sort_order' => 11, 'is_active' => false]);
         mcpOrder('dine_in', 100, '2026-11-10 13:00:00');
 
         $data = mcpJson(BusinessServer::actingAs($this->admin)->tool(GetBusinessContextTool::class)->assertOk())['data'];
@@ -79,7 +81,9 @@ describe('get_business_context', function () {
         expect($data['now']['date'])->toBe('2026-11-19')
             ->and($data['data_range']['first_order'])->toBe('2026-11-10')
             ->and($data['data_range']['completed_orders'])->toBe(1)
-            ->and(collect($data['order_types'])->pluck('code'))->toContain('dine_in');
+            ->and(collect($data['order_types'])->pluck('code'))->toContain('dine_in')
+            ->and(collect($data['payment_methods'])->pluck('code'))->toContain('cash', 'card', 'instapay')
+            ->not->toContain('old_wallet');
     });
 });
 
@@ -168,9 +172,11 @@ describe('sales_breakdown', function () {
     });
 
     it('splits by hour, weekday and payment method', function () {
+        PaymentMethodModel::query()->create(['code' => 'instapay', 'label' => 'إنستاباي', 'sort_order' => 10, 'is_active' => true]);
         $order = mcpOrder('dine_in', 300, '2026-11-06 13:15:00'); // Friday
-        mcpOrder('dine_in', 100, '2026-11-07 20:00:00'); // Saturday
-        Payment::factory()->create(['order_id' => $order->id, 'method' => PaymentMethod::CARD, 'amount' => 300]);
+        $sat = mcpOrder('dine_in', 100, '2026-11-07 20:00:00'); // Saturday
+        Payment::factory()->create(['order_id' => $order->id, 'method' => 'card', 'amount' => 300]);
+        Payment::factory()->create(['order_id' => $sat->id, 'method' => 'instapay', 'amount' => 100]);
 
         $hours = mcpJson(BusinessServer::actingAs($this->admin)->tool(SalesBreakdownTool::class, [
             'group_by' => 'hour', 'from' => '2026-11-01', 'to' => '2026-11-15', 'weekday' => 'Friday',
@@ -187,7 +193,8 @@ describe('sales_breakdown', function () {
         $payments = mcpJson(BusinessServer::actingAs($this->admin)->tool(SalesBreakdownTool::class, [
             'group_by' => 'payment_method', 'from' => '2026-11-01', 'to' => '2026-11-15',
         ]))['data']['rows'];
-        expect($payments[0])->toMatchArray(['payment_method' => 'card', 'sales' => 300, 'share' => 100]);
+        expect($payments[0])->toMatchArray(['payment_method' => 'card', 'label' => 'فيزا', 'sales' => 300, 'share' => 75])
+            ->and($payments[1])->toMatchArray(['payment_method' => 'instapay', 'label' => 'إنستاباي', 'sales' => 100, 'share' => 25]);
     });
 
     it('rejects an unknown dimension and long daily ranges', function () {

@@ -4,9 +4,9 @@ namespace App\Services\HistoryImport;
 
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\OrderTypeRow;
+use App\Models\PaymentMethod;
 use App\Orders\OrderTypeCatalog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -277,14 +277,14 @@ final class Validator
                 $total = null;
             }
 
-            $paymentMethod = PaymentMethod::CASH->value;
+            $paymentMethod = PaymentMethod::CODE_CASH;
             $rawMethod = HistoryImportHelper::scalarToString($row['payment_method']);
             if ($rawMethod !== null) {
                 $normMethod = HistoryImportHelper::normalizeArabic($rawMethod);
                 if ($normMethod === 'نقدي') {
-                    $paymentMethod = PaymentMethod::CASH->value;
+                    $paymentMethod = PaymentMethod::CODE_CASH;
                 } elseif ($normMethod === 'بطاقه') {
-                    $paymentMethod = PaymentMethod::CARD->value;
+                    $paymentMethod = PaymentMethod::CODE_CARD;
                 } else {
                     $errors[] = new ImportError(
                         HistoryImportHelper::SHEET_ORDERS,

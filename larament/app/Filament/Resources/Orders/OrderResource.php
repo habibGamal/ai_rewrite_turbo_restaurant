@@ -20,6 +20,7 @@ use App\Models\KitchenTicketRound;
 use App\Models\Order;
 use App\Modules\Module;
 use App\Orders\OrderTypeCatalog;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use App\Support\ReportVisibility;
 use Filament\Actions\ViewAction;
@@ -164,6 +165,17 @@ class OrderResource extends Resource
                 SelectFilter::make('return_status')
                     ->label('حالة الإرجاع')
                     ->options(ReturnStatus::class),
+
+                SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(fn (): array => app(PaymentMethodCatalog::class)->options())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, mixed $value): Builder => $query->whereHas(
+                            'payments',
+                            fn (Builder $payments): Builder => $payments->where('method', (string) $value),
+                        ),
+                    )),
 
                 Filter::make('created_at')
                     ->label('تاريخ الإنشاء')

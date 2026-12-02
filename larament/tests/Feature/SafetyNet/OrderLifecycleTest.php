@@ -152,7 +152,7 @@ describe('completing an order', function () {
         expect($completed->status)->toBe(OrderStatus::COMPLETED)
             ->and($completed->payment_status)->toBe(PaymentStatus::FULL_PAID)
             ->and((float) $completed->payments()->sum('amount'))->toBe(220.0)
-            ->and($completed->payments()->pluck('method')->map->value->sort()->values()->all())->toBe(['card', 'cash'])
+            ->and($completed->payments()->pluck('method')->sort()->values()->all())->toBe(['card', 'cash'])
             ->and($completed->payments()->pluck('shift_id')->unique()->all())->toBe([$this->shift->id])
             ->and(SafetyNet::stock($burger))->toBe(8.0)
             ->and((float) $completed->fresh()->profit)->toBe(140.0)

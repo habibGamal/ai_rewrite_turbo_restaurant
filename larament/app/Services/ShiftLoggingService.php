@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Shift;
+use App\Orders\PaymentMethodCatalog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -445,10 +446,16 @@ class ShiftLoggingService
      */
     private function translatePaymentMethod(string $method): string
     {
+        $resolved = app(PaymentMethodCatalog::class)->findByCode($method);
+
+        if ($resolved !== null) {
+            return $resolved->label;
+        }
+
         $translations = [
-            'cash' => 'نقدي',
-            'card' => 'كارت',
-            'talabat_card' => 'كارت طلبات',
+            'cash' => 'كاش',
+            'card' => 'فيزا',
+            'talabat_card' => 'فيزا طلبات',
         ];
 
         return $translations[$method] ?? $method;

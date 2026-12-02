@@ -516,7 +516,7 @@ class PrintService
             Log::info("Printing order receipt for order {$order->id} using {$this->printStrategy->getName()}");
 
             // Load order with relationships
-            $order->load(['user', 'customer', 'driver', 'items.product', 'table', 'payments']);
+            $order->load(['user', 'customer', 'driver', 'items.product', 'table', 'payments', 'externalOrders.collections']);
             $receiptView = ReceiptView::forOrder($order);
 
             $itemCount = $order->items->count();

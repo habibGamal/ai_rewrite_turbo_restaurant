@@ -5,6 +5,7 @@
     $receiptFooter = setting(SettingKey::RECEIPT_FOOTER);
     $receiptPayment = $receiptPayment ?? \App\Orders\ReceiptPayment::forOrder($order);
     $receiptView = $receiptView ?? \App\Orders\ReceiptView::forOrder($order);
+    $hasExternalOrders = count($receiptView['external_orders'] ?? []) > 0;
 
     $qrLogoPath =
         setting(SettingKey::RESTAURANT_QR_LOGO) !== '' ? Storage::disk('public')->path(setting(SettingKey::RESTAURANT_QR_LOGO)) : null;
@@ -173,10 +174,20 @@
                         <td class="number-cell">{{ number_format($receiptPayment->remaining, 2) }}</td>
                     </tr>
                 @endif
+                @if (! $hasExternalOrders)
+                    @include('print.receipt-payment-rows', ['receiptPayment' => $receiptPayment])
+                @endif
             </tbody>
         </table>
 
         @include('print.receipt-external')
+        @if ($hasExternalOrders && $receiptPayment->showPaymentMethods && (count($receiptPayment->methods) > 0 || $receiptPayment->unpaid))
+            <table>
+                <tbody>
+                    @include('print.receipt-payment-rows', ['receiptPayment' => $receiptPayment])
+                </tbody>
+            </table>
+        @endif
         @include('print.receipt-reference')
         @if ($order->order_notes)
             <p>{{ $order->order_notes }}</p>

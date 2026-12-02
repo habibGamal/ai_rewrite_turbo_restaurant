@@ -16,6 +16,7 @@ Admin page: «الإعدادات» (`/admin/settings`, `manage_settings`). CLI: 
 | `scale_barcode_prefix` | بادئة باركود الميزان | `23` | Prefix of price/weight-embedded scale barcodes. |
 | `returns_max_days` | أقصى عدد أيام للمرتجع | `0` | 0 = no limit. Older returns need `order.return_any_age`. |
 | `receipt_footer` | تذييل الفاتورة | Thank-you text | Printed at the end of receipts. |
+| `show_payment_methods_on_receipt` | إظهار طرق الدفع في الفاتورة | `true` | Shows recorded payment methods (or «غير مدفوع») on customer receipts. |
 
 ### إعدادات المطعم / المتجر
 

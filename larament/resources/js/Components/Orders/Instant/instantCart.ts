@@ -8,9 +8,9 @@ import type {
 } from "@/types";
 import { calculateOrderTotals } from "@/utils/orderCalculations";
 
-export type Tenders = { cash: number; card: number; talabat_card: number };
+export type Tenders = Record<string, number>;
 
-export const ZERO_TENDERS: Tenders = { cash: 0, card: 0, talabat_card: 0 };
+export const ZERO_TENDERS: Tenders = {};
 
 export const newClientUuid = (): string => {
     try {

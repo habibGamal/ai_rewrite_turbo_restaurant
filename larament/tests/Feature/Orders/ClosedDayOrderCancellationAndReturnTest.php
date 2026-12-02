@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProductType;
 use App\Models\Category;
@@ -17,6 +16,7 @@ use App\Models\Product;
 use App\Models\Refund;
 use App\Models\Shift;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\InventoryDailyAggregationService;
 use App\Services\Orders\OrderReturnService;
 use App\Services\Orders\OrderService;
@@ -58,7 +58,7 @@ beforeEach(function () {
 
     // Set initial inventory
     InventoryItem::updateOrCreate(
-        ['product_id' => $this->product->id, 'warehouse_id' => \App\Models\Warehouse::default()->id],
+        ['product_id' => $this->product->id, 'warehouse_id' => Warehouse::default()->id],
         ['quantity' => 100.0]
     );
 
@@ -91,7 +91,7 @@ beforeEach(function () {
     $this->payment = Payment::create([
         'order_id' => $this->completedOrder->id,
         'amount' => 50.00,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
         'shift_id' => $this->shift->id,
     ]);
 
@@ -257,14 +257,14 @@ describe('Phase 2: Closed Day Order Cancellation and Return', function () {
         ]);
 
         InventoryItem::updateOrCreate(
-            ['product_id' => $product->id, 'warehouse_id' => \App\Models\Warehouse::default()->id],
+            ['product_id' => $product->id, 'warehouse_id' => Warehouse::default()->id],
             ['quantity' => 80.0]
         );
 
         $yesterday = Carbon::yesterday();
         InventoryItemMovementDaily::create([
             'product_id' => $product->id,
-            'warehouse_id' => \App\Models\Warehouse::default()->id,
+            'warehouse_id' => Warehouse::default()->id,
             'date' => $yesterday->toDateString(),
             'start_quantity' => 100.0,
             'incoming_quantity' => 0.0,

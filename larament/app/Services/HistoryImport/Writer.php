@@ -3,8 +3,8 @@
 namespace App\Services\HistoryImport;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\ReturnStatus;
+use App\Models\PaymentMethod;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,7 +110,7 @@ final class Writer
                 // 2. Sum day's cash payments from completed orders.
                 $dayCashPayments = 0.0;
                 foreach ($newOrders as $order) {
-                    if ($order['status'] === OrderStatus::COMPLETED->value && $order['payment_method'] === PaymentMethod::CASH->value) {
+                    if ($order['status'] === OrderStatus::COMPLETED->value && $order['payment_method'] === PaymentMethod::CODE_CASH) {
                         $dayCashPayments = round($dayCashPayments + $order['total'], 2);
                     }
                 }

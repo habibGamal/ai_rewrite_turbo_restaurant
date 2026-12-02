@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Category;
 use App\Models\Customer;
@@ -199,7 +198,7 @@ describe('pos:import-history execution, rollback, and push', function () {
 
         // Payments only for completed orders
         expect(Payment::query()->count())->toBe(3)
-            ->and(Payment::query()->where('order_id', $order101->id)->value('method'))->toBe(PaymentMethod::CARD)
+            ->and(Payment::query()->where('order_id', $order101->id)->value('method'))->toBe('card')
             ->and((float) Payment::query()->where('order_id', $order102->id)->value('amount'))->toBe(310.0);
 
         // Customers: existing untouched, new has created_at = first order date

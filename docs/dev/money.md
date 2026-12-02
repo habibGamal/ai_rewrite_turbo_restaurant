@@ -18,6 +18,8 @@ opening cash
 
 Payments count in the shift that **received** them, so a pay-later order adds only what was paid, and a later collection adds to the collecting shift.
 
+Order payments, refunds, and external seller collections reference configurable `PaymentMethod` records by immutable string `code` (see ADR 0004). Only `code = 'cash'` affects `availableCash` (and `TerminalSessionService::breakdown()`), while `ShiftsReportService` (`paymentMethods`) and `ReturnsAggregates` (`refundMethods`) aggregate all active and historically used methods dynamically via `PaymentMethodCatalog`. Misc shift `revenues` (`App\Enums\RevenueMethod`) and `WebOrders` checkout intentionally stay on their dedicated flows.
+
 At shift end (`ShiftService::endShift`):
 
 - `end_cash` = expected cash, `real_cash` = counted cash.

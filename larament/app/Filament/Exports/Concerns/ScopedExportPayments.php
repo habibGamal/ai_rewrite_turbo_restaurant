@@ -5,10 +5,12 @@ namespace App\Filament\Exports\Concerns;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use App\Services\ShiftsReportService;
 use Filament\Actions\Exports\ExportColumn;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Exports of a shift / period report count only payments taken inside the report's shifts,
@@ -52,6 +54,45 @@ trait ScopedExportPayments
             ->map(fn (mixed $id): int => (int) $id)
             ->values()
             ->all();
+    }
+
+    /**
+     * Dynamic `payment_methods` summary and per-method amount export columns
+     * covering every active method and any archived or historical method used
+     * in payments, ordered by sort_order.
+     *
+     * @return list<ExportColumn>
+     */
+    protected static function dynamicPaymentMethodExportColumns(): array
+    {
+        $usedCodes = DB::table('payments')
+            ->distinct()
+            ->pluck('method')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->all();
+
+        $methods = app(PaymentMethodCatalog::class)->summarizeAmounts([], $usedCodes);
+
+        $columns = [
+            ExportColumn::make('payment_methods')
+                ->label('طرق الدفع')
+                ->state(fn (Order $record, array $options): string => app(PaymentMethodCatalog::class)->formatPaymentsSummary(self::scopedPayments($record, $options))),
+        ];
+
+        foreach ($methods as $method) {
+            $code = (string) $method['code'];
+            $columns[] = ExportColumn::make($code.'_amount')
+                ->label('مدفوع '.$method['label'].' (جنيه)')
+                ->state(function (Order $record, array $options) use ($code): string {
+                    $amount = (float) self::scopedPayments($record, $options)
+                        ->where('method', $code)
+                        ->sum('amount');
+
+                    return number_format($amount, 2);
+                });
+        }
+
+        return $columns;
     }
 
     /**

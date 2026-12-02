@@ -93,6 +93,7 @@ Service charge and discounts apply to items only. Fee and equipment services upd
 ## Order type catalog, tabs and floor plan
 
 - `App\Orders\OrderTypeCatalog` caches `order_types` (`OrderTypeRow`) per request and filters by active status and module availability.
+- `App\Orders\PaymentMethodCatalog` caches `payment_methods` (`App\Models\PaymentMethod`) per request, filters active methods by `OrderTypeRow` restrictions, and resolves labels (including archived methods) by immutable string `code`.
 - `App\Orders\OrderDisplay` provides the display flags (`label`, `color`, `icon`, `showTable`, `showCustomer`, `showAddress`, `showDriver`, `chargesService`, `chargesDeliveryFee`) used across the cashier UI, Blade receipts and KDS.
 - `App\Orders\CashierTabLayout` merges `SettingKey::CASHIER_TABS` with active order types and system tabs (`receivables`, `expenses`, `cancelled`, `completed`). Hidden tabs that still have open orders in the active shift are marked `forcedVisible` until those orders close; `resolveFor()` filters by user tab permissions.
 - `App\Services\Reports\ReportOrderTypesService` builds `type_{code}_{metric}` report columns in tab-layout order for active types plus inactive types that have sales in the queried period.
@@ -104,7 +105,7 @@ When the `external_sellers` module (`feature_outsourced_orders_enabled`) is enab
 
 - Tables: `external_sellers`, `external_products`, `external_orders` (one per seller per host order), `external_order_items`, `external_order_collections` (linked to `shift_id` and `method`), and `external_seller_settlements`.
 - `ExternalOrderService` blocks adding external orders to credit-enabled order types.
-- `App\Orders\GuestBill` (`GuestBillTenderSplitter`) computes combined guest due (`due()`) and splits tenders (`split()`): seller shares are allocated first from `cash`, then `card`, then `talabat_card`, leaving the remaining tenders for the restaurant order.
+- `App\Orders\GuestBill` (`GuestBillTenderSplitter`) computes combined guest due (`due()`) and splits tenders (`split()`): seller shares are allocated first from `cash`, then remaining tendered methods in configured `sort_order`, leaving the remaining tenders for the restaurant order.
 - `App\Orders\ReceiptView` provides the combined receipt view model (`restaurant_total`, `external_orders`, `external_total`, `guest_total`, `equipment_lines`, `fee_lines`) for Blade and React receipts.
 - Cancelling the host order triggers `ReverseSellerSettlements` to record reversing negative settlements if collections were already settled.
 

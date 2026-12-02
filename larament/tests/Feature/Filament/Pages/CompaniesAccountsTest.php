@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Filament\Pages\CompaniesAccounts;
 use App\Models\Customer;
@@ -31,7 +30,7 @@ it('lists the outstanding balance of customers with partly paid companies orders
         'order_id' => $order->id,
         'shift_id' => $order->shift_id,
         'amount' => 60,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
     ]);
 
     $settled = Customer::factory()->create(['name' => 'عميل مسدد']);

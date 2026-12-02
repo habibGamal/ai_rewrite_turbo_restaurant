@@ -65,6 +65,11 @@ class RolesAndPermissionsSeeder extends Seeder
                 'update_order_types' => 'تعديل نوع طلب',
                 'delete_order_types' => 'حذف نوع طلب',
 
+                'view_payment_methods' => 'عرض طرق الدفع',
+                'create_payment_methods' => 'إضافة طريقة دفع',
+                'update_payment_methods' => 'تعديل طريقة دفع',
+                'delete_payment_methods' => 'حذف طريقة دفع',
+
                 'view_external_sellers' => 'عرض المتاجر المتعاونة والطلبات الخارجية',
                 'create_external_sellers' => 'إضافة متجر متعاون',
                 'update_external_sellers' => 'تعديل متجر متعاون وتسوية الحسابات',

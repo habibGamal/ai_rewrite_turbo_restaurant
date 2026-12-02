@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\PaymentMethod;
 use App\Models\Concerns\BelongsToTerminalSession;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,9 +19,14 @@ class Payment extends Model
     ];
 
     protected $casts = [
-        'method' => PaymentMethod::class,
+        'method' => 'string',
         'amount' => 'decimal:2',
     ];
+
+    protected function setMethodAttribute(string $value): void
+    {
+        $this->attributes['method'] = $value;
+    }
 
     public function order(): BelongsTo
     {

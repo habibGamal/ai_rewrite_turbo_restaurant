@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Filament\Pages\Reports\CurrentShiftReport;
 use App\Filament\Widgets\CurrentShiftCreditCollectionsTable;
 use App\Filament\Widgets\CurrentShiftDoneOrdersStats;
@@ -202,14 +201,14 @@ it('calculates correct shift statistics with orders and expenses', function () {
         'order_id' => $order1->id,
         'shift_id' => $shift->id,
         'amount' => 150.50,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
     ]);
 
     Payment::factory()->create([
         'order_id' => $order2->id,
         'shift_id' => $shift->id,
         'amount' => 200.00,
-        'method' => PaymentMethod::CARD,
+        'method' => 'card',
     ]);
 
     // Create expenses
@@ -350,14 +349,14 @@ it('handles multiple payment methods correctly', function () {
         'order_id' => $order1->id,
         'shift_id' => $shift->id,
         'amount' => 100.00,
-        'method' => PaymentMethod::CASH,
+        'method' => 'cash',
     ]);
 
     Payment::factory()->create([
         'order_id' => $order1->id,
         'shift_id' => $shift->id,
         'amount' => 200.00,
-        'method' => PaymentMethod::CARD,
+        'method' => 'card',
     ]);
 
     $component = livewire(CurrentShiftReport::class);
@@ -648,7 +647,7 @@ it('handles decimal precision correctly', function () {
 it('handles all payment methods', function () {
     $shift = Shift::factory()->active()->create();
 
-    foreach ([PaymentMethod::CASH, PaymentMethod::CARD, PaymentMethod::TALABAT_CARD] as $method) {
+    foreach (['cash', 'card', 'talabat_card'] as $method) {
         $order = Order::factory()->create([
             'shift_id' => $shift->id,
             'status' => OrderStatus::COMPLETED,

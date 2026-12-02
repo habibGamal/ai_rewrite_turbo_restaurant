@@ -3,7 +3,6 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Filament\Exports\CurrentShiftOrdersExporter;
 use App\Filament\Widgets\Concerns\ScopedOrderPayments;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
@@ -173,58 +172,9 @@ class CurrentShiftOrdersTable extends BaseWidget
                     ->toggleable()
                     ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
-                TextColumn::make('payments')
-                    ->label('طرق الدفع')
-                    ->state(function ($record) {
-                        // dd($record->payments);
-                        $methods = $record->payments
-                            ->pluck('method')
-                            ->map(fn ($method) => $method->label())
-                            ->unique()
-                            ->implode(', ');
+                $this->scopedPaymentMethodsSummaryColumn(),
 
-                        return $methods ?: 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
-
-                TextColumn::make('cash')
-                    ->label('مدفوع كاش')
-                    ->state(function ($record) {
-                        $methods = $record->payments
-                            ->where('method', PaymentMethod::CASH)
-                            ->pluck('amount')
-                            ->sum();
-
-                        return $methods ?: 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
-                TextColumn::make('card')
-                    ->label('مدفوع فيزا')
-                    ->state(function ($record) {
-                        $methods = $record->payments
-                            ->where('method', PaymentMethod::CARD)
-                            ->pluck('amount')
-                            ->sum();
-
-                        return $methods ?: 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
-
-                TextColumn::make('talabat_card')
-                    ->label('مدفوع بطاقة طلبات')
-                    ->state(function ($record) {
-                        $methods = $record->payments
-                            ->where('method', PaymentMethod::TALABAT_CARD)
-                            ->pluck('amount')
-                            ->sum();
-
-                        return $methods ?: 'غير محدد';
-                    })
-                    ->color('primary')
-                    ->toggleable(),
+                ...$this->scopedPerMethodPaymentColumns($scope),
 
                 ...$this->scopedPaymentColumns('الشفت'),
 

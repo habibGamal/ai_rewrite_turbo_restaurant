@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\PaymentMethod;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shift;
@@ -17,7 +16,7 @@ class PaymentFactory extends Factory
         return [
             'order_id' => Order::factory(),
             'amount' => $this->faker->randomFloat(2, 10, 200),
-            'method' => $this->faker->randomElement(PaymentMethod::cases())->value,
+            'method' => $this->faker->randomElement(['cash', 'card', 'talabat_card']),
             'shift_id' => Shift::factory(),
         ];
     }

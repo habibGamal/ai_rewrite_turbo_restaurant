@@ -1,6 +1,7 @@
 import { Order, OrderItemData } from "@/types";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
+import ReceiptPaymentRows, { ExternalReceiptPaymentTable } from "./ReceiptPaymentRows";
 import { useReceiptOrderTitle, useTerms } from "@/lib/wording";
 
 export enum PartType {
@@ -24,6 +25,7 @@ export default function PartialReceiptTemplate({
 }) {
     const terms = useTerms();
     const orderTitle = useReceiptOrderTitle(order.order_number);
+    const hasExternalOrders = (order.receiptView?.external_orders?.length ?? 0) > 0;
     return (
         <div
             id={`receipt_${index}`}
@@ -178,9 +180,11 @@ export default function PartialReceiptTemplate({
                                     </tr>
                                 </>
                             )}
+                            {!hasExternalOrders && <ReceiptPaymentRows order={order} />}
                         </tbody>
                     </table>
                     <ExternalReceipt receipt={order.receiptView} />
+                    {hasExternalOrders && <ExternalReceiptPaymentTable order={order} />}
                     <p className="whitespace-pre-line mt-4 text-center">
                         {receiptFooter}
                     </p>

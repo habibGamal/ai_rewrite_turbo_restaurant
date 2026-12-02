@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Core\Orders\GuestStats;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReturnsAggregates;
@@ -457,10 +457,22 @@ class ChannelPerformanceReportService
             $result[$code]['total'] = round($result[$code]['total'] + (float) $row->amount, 2);
         }
 
-        // Methods in a fixed order: cash, card, Talabat card, then anything else.
-        $order = array_flip(array_map(fn (PaymentMethod $method) => $method->value, PaymentMethod::cases()));
+        // Methods in configured sort_order (active + archived), then any unknown codes.
+        $catalogCodes = app(PaymentMethodCatalog::class)
+            ->all()
+            ->pluck('code')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->values()
+            ->all();
+        $order = array_flip($catalogCodes);
+        $fallback = count($order);
+
         foreach ($result as $code => $mix) {
-            uksort($mix['methods'], fn (string $a, string $b) => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
+            uksort($mix['methods'], function (string $a, string $b) use ($order, $fallback): int {
+                $cmp = ($order[$a] ?? $fallback) <=> ($order[$b] ?? $fallback);
+
+                return $cmp !== 0 ? $cmp : strcmp($a, $b);
+            });
             $result[$code]['methods'] = $mix['methods'];
         }
 

@@ -4,10 +4,10 @@ namespace App\Services\Orders;
 
 use App\Core\Events\PaymentRecorded;
 use App\DTOs\Orders\PaymentDTO;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Exceptions\OrderException;
 use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
 use App\Orders\Tenders;
 use App\Repositories\PaymentRepository;
 use App\Services\OrderHistoryService;
@@ -16,15 +16,21 @@ class OrderPaymentService
 {
     public function __construct(
         private readonly PaymentRepository $paymentRepository,
+        private readonly PaymentMethodCatalog $paymentMethods,
     ) {}
 
-    public function pay(Order $order, Tenders $tenders, int $shiftId): Order
+    /**
+     * @param  list<string>  $ignoreOrderTypeMethods
+     */
+    public function pay(Order $order, Tenders $tenders, int $shiftId, array $ignoreOrderTypeMethods = []): Order
     {
         if ($tenders->isEmpty()) {
             $this->updateOrderPaymentStatus($order);
 
             return $order->refresh();
         }
+
+        $this->assertTendersAllowedForOrder($order, $tenders, $ignoreOrderTypeMethods);
 
         $totalPaid = $this->paymentRepository->getTotalPaidForOrder($order->id);
         $remaining = $order->total - $totalPaid;
@@ -60,11 +66,28 @@ class OrderPaymentService
         return $order->refresh();
     }
 
+    /**
+     * @param  list<string>  $ignoreOrderTypeMethods
+     */
+    private function assertTendersAllowedForOrder(Order $order, Tenders $tenders, array $ignoreOrderTypeMethods = []): void
+    {
+        $orderTypeCode = (string) $order->type;
+
+        foreach (array_keys($tenders->amounts()) as $code) {
+            $effectiveOrderType = in_array($code, $ignoreOrderTypeMethods, true) ? null : $orderTypeCode;
+            $reason = $this->paymentMethods->rejectionReason($code, $effectiveOrderType);
+
+            if ($reason !== null) {
+                throw new OrderException($reason);
+            }
+        }
+    }
+
     private function recordPayment(Order $order, string $method, float $amount, int $shiftId): void
     {
         $payment = $this->paymentRepository->create(new PaymentDTO(
             amount: $amount,
-            method: PaymentMethod::from($method),
+            method: $method,
             orderId: $order->id,
             shiftId: $shiftId,
         ));

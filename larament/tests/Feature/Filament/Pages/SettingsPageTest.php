@@ -150,7 +150,8 @@ it('has all general settings fields', function () {
         ->assertSchemaComponentExists(SettingKey::CASHIER_PRINTER_IP->value)
         ->assertSchemaComponentExists(SettingKey::DINE_IN_SERVICE_CHARGE->value)
         ->assertSchemaComponentExists(SettingKey::SCALE_BARCODE_PREFIX->value)
-        ->assertSchemaComponentExists(SettingKey::RECEIPT_FOOTER->value);
+        ->assertSchemaComponentExists(SettingKey::RECEIPT_FOOTER->value)
+        ->assertSchemaComponentExists(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value);
 });
 
 it('has all restaurant settings fields', function () {
@@ -203,6 +204,7 @@ it('loads boolean settings correctly', function () {
     livewire(Settings::class)
         ->assertSchemaStateSet([
             SettingKey::ALLOW_WEB_ORDERS_SHIFT_TRANSFER->value => false,
+            SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value => true,
             SettingKey::COSTING_METHOD->value => 'immediate',
         ]);
 });
@@ -263,6 +265,7 @@ it('can save boolean settings', function () {
     livewire(Settings::class)
         ->fillForm([
             SettingKey::ALLOW_WEB_ORDERS_SHIFT_TRANSFER->value => true,
+            SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value => false,
             SettingKey::COSTING_METHOD->value => 'off',
         ])
         ->call('save')
@@ -270,6 +273,8 @@ it('can save boolean settings', function () {
 
     expect(Setting::where('key', SettingKey::ALLOW_WEB_ORDERS_SHIFT_TRANSFER->value)->first()->value)
         ->toBe('true');
+    expect(Setting::where('key', SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value)->first()->value)
+        ->toBe('false');
     expect(Setting::where('key', SettingKey::COSTING_METHOD->value)->first()->value)
         ->toBe('off');
 });

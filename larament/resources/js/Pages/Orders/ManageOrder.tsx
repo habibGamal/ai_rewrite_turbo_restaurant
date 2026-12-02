@@ -79,10 +79,11 @@ export default function ManageOrder({
     canAddFees: typeAllowsFees = false,
     feeSuggestions = [],
     credit,
+    paymentMethods,
     equipmentLines = [],
     equipmentOptions = [],
 }: ManageOrderProps) {
-    const { auth, features, receiptFooter } =
+    const { auth, features, receiptFooter, paymentMethods: pagePaymentMethods } =
         usePage<ManageOrderProps>().props;
     const restaurantEnabled = useModule("restaurant");
     const deliveryEnabled = useModule("delivery");
@@ -811,6 +812,8 @@ export default function ManageOrder({
                     onCancel={() => setIsPaymentModalOpen(false)}
                     order={orderWithDisplay}
                     orderItems={orderItems}
+                    orderTypeCode={order.type}
+                    paymentMethods={paymentMethods ?? pagePaymentMethods}
                     guestDue={externalOrders.length > 0 ? guestDue : undefined}
                     credit={credit}
                 />

@@ -4,10 +4,10 @@ namespace App\Services;
 
 use App\Core\Orders\GuestStats;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Models\Order;
-use App\Models\Payment;
+use App\Models\PaymentMethod;
 use App\Models\Shift;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
@@ -160,30 +160,18 @@ class ShiftsReportService
         $discounts = $completedOrders->sum('discount');
         $fees = (float) $completedOrders->sum('fees_total');
 
-        // Payments belong to the shift that took the money, not the order's shift.
-        $cashPayments = 0;
-        $cardPayments = 0;
-        $talabatCardPayments = 0;
+        // Refunds paid by this shift, whatever shift sold the order.
+        $returns = app(ReturnsAggregates::class)->forShifts([$shift->id]);
 
-        foreach ($this->terminal()->money(Payment::query()->where('shift_id', $shift->id))->get() as $payment) {
-            if ($payment->method === PaymentMethod::CASH) {
-                $cashPayments += $payment->amount;
-            } elseif ($payment->method === PaymentMethod::CARD) {
-                $cardPayments += $payment->amount;
-            } elseif ($payment->method === PaymentMethod::TALABAT_CARD) {
-                $talabatCardPayments += $payment->amount;
-            }
-        }
+        // Payments belong to the shift that took the money, not the order's shift.
+        $payments = $this->paymentMethodBreakdown([$shift->id], $returns);
 
         // Calculate expenses
         $expenses = $this->terminal()->money($shift->expenses()->getQuery())->sum('amount');
-        $externalCash = (float) $this->terminal()->money(DB::table('external_order_collections')->where('shift_id', $shift->id)->where('method', 'cash'))->sum('amount');
+        $externalCash = (float) $this->terminal()->money(DB::table('external_order_collections')->where('shift_id', $shift->id)->where('method', PaymentMethod::CODE_CASH))->sum('amount');
         $settlements = (float) $this->terminal()->money(DB::table('external_seller_settlements')->where('shift_id', $shift->id))->sum('amount');
         $startCash = $this->terminal()->active() ? $this->terminal()->openingCash([$shift->id]) : (float) $shift->start_cash;
         $revenues = $this->revenueTotals([$shift->id]);
-
-        // Refunds paid by this shift, whatever shift sold the order.
-        $returns = app(ReturnsAggregates::class)->forShifts([$shift->id]);
 
         // Calculate average receipt value
         $avgReceiptValue = $completedOrders->count() > 0 ? $sales / $completedOrders->count() : 0;
@@ -197,12 +185,14 @@ class ShiftsReportService
             'expenses' => $expenses,
             'discounts' => $discounts,
             'fees' => $fees,
-            'cashPayments' => $cashPayments,
+            'cashPayments' => $payments['cashPayments'],
             'externalCash' => $externalCash,
             'settlements' => $settlements,
-            'availableCash' => $startCash + $cashPayments + $externalCash + $revenues['cashRevenues'] - $settlements - $expenses - $returns['cashRefunds'],
-            'cardPayments' => $cardPayments,
-            'talabatCardPayments' => $talabatCardPayments,
+            'availableCash' => round($startCash + $payments['cashPayments'] + $externalCash + $revenues['cashRevenues'] - $settlements - $expenses - $returns['cashRefunds'], 2),
+            'cardPayments' => $payments['cardPayments'],
+            'talabatCardPayments' => $payments['talabatCardPayments'],
+            'totalPayments' => $payments['totalPayments'],
+            'paymentMethods' => $payments['paymentMethods'],
             'avgReceiptValue' => $avgReceiptValue,
             'profitPercent' => $profitPercent,
         ] + $this->netOfReturns((float) $sales, (float) $profit, $returns) + $returns + $revenues + $this->creditReconciliation([$shift->id]);
@@ -307,17 +297,6 @@ class ShiftsReportService
                     ->where('orders.status', OrderStatus::COMPLETED))
             )->first();
 
-        $paymentsData = (clone $shiftsQuery)
-            ->select([
-                DB::raw("SUM(CASE WHEN payments.method = 'cash' THEN payments.amount ELSE 0 END) as cash_payments"),
-                DB::raw("SUM(CASE WHEN payments.method = 'card' THEN payments.amount ELSE 0 END) as card_payments"),
-                DB::raw("SUM(CASE WHEN payments.method = 'talabat_card' THEN payments.amount ELSE 0 END) as talabat_card_payments"),
-            ])
-            ->leftJoin(
-                'payments',
-                fn ($join) => $this->terminal()->money($join->on('shifts.id', '=', 'payments.shift_id'), 'payments.terminal_session_id')
-            )->first();
-
         $expensesData = (clone $shiftsQuery)
             ->select([
                 DB::raw('SUM(expenses.amount) as expenses'),
@@ -327,12 +306,13 @@ class ShiftsReportService
                 fn ($join) => $this->terminal()->money($join->on('shifts.id', '=', 'expenses.shift_id'), 'expenses.terminal_session_id')
             )->first();
 
-        $externalCash = (float) $this->terminal()->money(DB::table('external_order_collections')->whereIn('shift_id', clone $scope)->where('method', 'cash'))->sum('amount');
+        $externalCash = (float) $this->terminal()->money(DB::table('external_order_collections')->whereIn('shift_id', clone $scope)->where('method', PaymentMethod::CODE_CASH))->sum('amount');
         $settlements = (float) $this->terminal()->money(DB::table('external_seller_settlements')->whereIn('shift_id', clone $scope))->sum('amount');
         $startCash = $this->terminal()->active()
             ? $this->terminal()->openingCash($scope)
             : (float) (clone $shiftsQuery)->sum('shifts.start_cash');
         $returns = app(ReturnsAggregates::class)->forShifts(clone $scope);
+        $payments = $this->paymentMethodBreakdown(clone $scope, $returns);
         $revenues = $this->revenueTotals($scope);
         $totalStats = [
             'sales' => $ordersData->sales ?? 0,
@@ -341,12 +321,14 @@ class ShiftsReportService
             'discounts' => $ordersData->discounts ?? 0,
             'fees' => (float) ($ordersData->fees ?? 0),
 
-            'cashPayments' => $paymentsData->cash_payments ?? 0,
+            'cashPayments' => $payments['cashPayments'],
             'externalCash' => $externalCash,
             'settlements' => $settlements,
-            'availableCash' => $startCash + (float) ($paymentsData->cash_payments ?? 0) + $externalCash + $revenues['cashRevenues'] - $settlements - (float) ($expensesData->expenses ?? 0) - $returns['cashRefunds'],
-            'cardPayments' => $paymentsData->card_payments ?? 0,
-            'talabatCardPayments' => $paymentsData->talabat_card_payments ?? 0,
+            'availableCash' => round($startCash + $payments['cashPayments'] + $externalCash + $revenues['cashRevenues'] - $settlements - (float) ($expensesData->expenses ?? 0) - $returns['cashRefunds'], 2),
+            'cardPayments' => $payments['cardPayments'],
+            'talabatCardPayments' => $payments['talabatCardPayments'],
+            'totalPayments' => $payments['totalPayments'],
+            'paymentMethods' => $payments['paymentMethods'],
 
             'avgReceiptValue' => ($ordersData->total_orders ?? 0) > 0 ? ($ordersData->sales ?? 0) / ($ordersData->total_orders ?? 1) : 0,
             'profitPercent' => ($ordersData->sales ?? 0) > 0 ? (($ordersData->profit ?? 0) / ($ordersData->sales ?? 1)) * 100 : 0,
@@ -358,6 +340,49 @@ class ShiftsReportService
             + $returns
             + $revenues
             + $this->creditReconciliation($scope);
+    }
+
+    /**
+     * Aggregate payments in scope by method code, preserving active methods in
+     * sort_order plus any archived/unknown methods that have payments or refunds.
+     *
+     * @param  QueryBuilder|array<int|string>  $shiftIds
+     * @param  array<string, mixed>  $returns
+     * @return array{cashPayments: float, cardPayments: float, talabatCardPayments: float, totalPayments: float, paymentMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>}
+     */
+    private function paymentMethodBreakdown(QueryBuilder|array $shiftIds, array $returns): array
+    {
+        $rows = $this->terminal()->money(
+            DB::table('payments')->whereIn('payments.shift_id', $this->cloneScope($shiftIds)),
+            'payments.terminal_session_id',
+        )
+            ->select('payments.method')
+            ->selectRaw('COALESCE(SUM(payments.amount), 0) as total')
+            ->groupBy('payments.method')
+            ->get();
+
+        $amountsByMethod = [];
+        foreach ($rows as $row) {
+            $amountsByMethod[(string) $row->method] = round((float) $row->total, 2);
+        }
+
+        $refundedCodes = array_values(array_map(
+            fn (array $entry): string => (string) $entry['code'],
+            array_filter(
+                $returns['refundMethods'] ?? [],
+                fn (array $entry): bool => abs((float) ($entry['amount'] ?? 0)) > 0.0001,
+            ),
+        ));
+
+        $paymentMethods = app(PaymentMethodCatalog::class)->summarizeAmounts($amountsByMethod, $refundedCodes);
+
+        return [
+            'cashPayments' => round((float) ($amountsByMethod[PaymentMethod::CODE_CASH] ?? 0.0), 2),
+            'cardPayments' => round((float) ($amountsByMethod[PaymentMethod::CODE_CARD] ?? 0.0), 2),
+            'talabatCardPayments' => round((float) ($amountsByMethod[PaymentMethod::CODE_TALABAT_CARD] ?? 0.0), 2),
+            'totalPayments' => round(array_sum($amountsByMethod), 2),
+            'paymentMethods' => $paymentMethods,
+        ];
     }
 
     /**
