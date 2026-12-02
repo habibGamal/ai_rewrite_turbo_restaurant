@@ -25,14 +25,12 @@ trait ReturnsStats
         $amount = (float) ($stats['returnsAmount'] ?? 0);
         $count = (int) ($stats['returnsCount'] ?? 0);
 
-        $methods = array_filter([
-            'كاش' => (float) ($stats['cashRefunds'] ?? 0),
-            'فيزا' => (float) ($stats['cardRefunds'] ?? 0),
-            'فيزا طلبات' => (float) ($stats['talabatCardRefunds'] ?? 0),
-        ], fn (float $value): bool => abs($value) > 0.0001);
+        $methods = array_filter(
+            $stats['refundMethods'] ?? [],
+            fn (array $method): bool => abs((float) ($method['amount'] ?? 0)) > 0.0001,
+        );
         $split = implode(' · ', array_map(
-            fn (string $label, float $value): string => $label.' '.number_format($value, 2),
-            array_keys($methods),
+            fn (array $method): string => $method['label'].' '.number_format((float) $method['amount'], 2),
             $methods,
         ));
 

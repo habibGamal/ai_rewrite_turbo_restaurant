@@ -141,6 +141,60 @@ final class PaymentMethodCatalog
             ->all();
     }
 
+    /**
+     * Build an ordered per-method summary covering every active method plus
+     * any archived or unknown method with recorded activity in scope.
+     *
+     * @param  array<string, float|int|string>  $amountsByCode
+     * @param  list<string>  $alsoIncludeCodes
+     * @return list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>
+     */
+    public function summarizeAmounts(array $amountsByCode, array $alsoIncludeCodes = []): array
+    {
+        $amounts = [];
+        foreach ($amountsByCode as $code => $amount) {
+            $amounts[(string) $code] = round((float) $amount, 2);
+        }
+
+        $extraSet = array_flip($alsoIncludeCodes);
+        $seen = [];
+        $result = [];
+
+        foreach ($this->all() as $method) {
+            $hasActivity = array_key_exists($method->code, $amounts) || isset($extraSet[$method->code]);
+            if (! $method->is_active && ! $hasActivity) {
+                continue;
+            }
+
+            $result[] = [
+                'code' => $method->code,
+                'label' => $method->label,
+                'amount' => round((float) ($amounts[$method->code] ?? 0.0), 2),
+                'is_cash' => $method->isCash(),
+                'is_active' => (bool) $method->is_active,
+            ];
+            $seen[$method->code] = true;
+        }
+
+        foreach (array_unique(array_merge(array_keys($amounts), $alsoIncludeCodes)) as $code) {
+            $code = (string) $code;
+            if (isset($seen[$code])) {
+                continue;
+            }
+
+            $result[] = [
+                'code' => $code,
+                'label' => $code,
+                'amount' => round((float) ($amounts[$code] ?? 0.0), 2),
+                'is_cash' => $this->isCash($code),
+                'is_active' => false,
+            ];
+            $seen[$code] = true;
+        }
+
+        return $result;
+    }
+
     public function flush(): void
     {
         $this->rows = null;
