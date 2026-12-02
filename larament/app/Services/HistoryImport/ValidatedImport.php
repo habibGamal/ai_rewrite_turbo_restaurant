@@ -11,7 +11,6 @@ final readonly class ValidatedImport
      *     uuid: string,
      *     date: string,
      *     business_date: string,
-     *     month: string,
      *     type_code: string,
      *     status: string,
      *     payment_status: string,
@@ -26,14 +25,11 @@ final readonly class ValidatedImport
      *     notes: string,
      *     already_imported: bool,
      *     items: list<array{
-     *         row: int,
-     *         uuid: string,
      *         product_id: int,
      *         quantity: float,
      *         price: float,
      *         cost: float,
      *         item_discount: float,
-     *         item_discount_type: ?string,
      *         total: float,
      *         notes: ?string,
      *     }>

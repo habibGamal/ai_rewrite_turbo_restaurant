@@ -96,10 +96,10 @@ final class ProductMatcher
     /**
      * Load and validate rows from «مطابقة الأصناف».
      *
-     * @param  list<array{row: int, old_name: mixed, system_target: mixed}>  $mappingRows
+     * @param  iterable<int, array{row: int, old_name: mixed, system_target: mixed}>  $mappingRows
      * @return list<ImportError>
      */
-    public function loadMappings(array $mappingRows): array
+    public function loadMappings(iterable $mappingRows): array
     {
         $this->loadCatalog();
         $this->mappingExact = [];

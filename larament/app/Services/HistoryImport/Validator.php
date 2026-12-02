@@ -124,7 +124,9 @@ final class Validator
         $seenOrderNumbers = [];
         $parsedOrders = [];
 
+        $totalOrdersInFile = 0;
         foreach ($workbook->orders as $row) {
+            $totalOrdersInFile++;
             $rowNum = $row['row'];
             $oldNumber = HistoryImportHelper::scalarToString($row['old_number']);
 
@@ -428,13 +430,11 @@ final class Validator
 
             if ($oldOrderNumber !== null) {
                 $itemsByOrder[$oldOrderNumber][] = [
-                    'row' => $rowNum,
                     'product_id' => $matchedProduct !== null ? $matchedProduct['id'] : 0,
                     'quantity' => $qty ?? 0.0,
                     'price' => $price ?? 0.0,
                     'cost' => $explicitCost ?? ($matchedProduct['cost'] ?? 0.0),
                     'item_discount' => $itemDiscount ?? 0.0,
-                    'item_discount_type' => ($itemDiscount ?? 0.0) > 0 ? 'value' : null,
                     'total' => $lineTotal,
                     'notes' => $itemNotes,
                     'valid_numbers' => $qty !== null && $price !== null && $itemDiscount !== null,
@@ -450,8 +450,13 @@ final class Validator
         $salesPerMonth = [];
         $skippedOrdersCount = 0;
 
-        foreach ($parsedOrders as $oldNo => $order) {
+        // Walk the keys and free each parsed order and its item lines once they are
+        // turned into a validated order, so the intermediate arrays shrink while
+        // the result grows instead of both being held at full size.
+        foreach (array_keys($parsedOrders) as $oldNo) {
+            $order = $parsedOrders[$oldNo];
             $orderItems = $itemsByOrder[$oldNo] ?? [];
+            unset($parsedOrders[$oldNo], $itemsByOrder[$oldNo]);
             if ($orderItems === []) {
                 $errors[] = new ImportError(
                     HistoryImportHelper::SHEET_ORDERS,
@@ -544,7 +549,6 @@ final class Validator
                 }
             } else {
                 $businessDate = '';
-                $month = '';
             }
 
             $uuid = HistoryImportHelper::orderUuid($oldNo);
@@ -555,23 +559,16 @@ final class Validator
 
             $linesSum = 0.0;
             $costSum = 0.0;
-            $preparedItems = [];
-            foreach ($orderItems as $idx => $item) {
+            // Item lines are kept to a few keys (one small hash table each) and
+            // reused in place, because large files hold hundreds of thousands of
+            // lines; the line UUID and discount type are derived by the Writer.
+            foreach ($orderItems as &$item) {
                 $linesSum += $item['total'];
                 $costSum += $item['cost'] * $item['quantity'];
-                $preparedItems[] = [
-                    'row' => $item['row'],
-                    'uuid' => HistoryImportHelper::itemUuid($oldNo, $idx + 1),
-                    'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'price' => $item['price'],
-                    'cost' => $item['cost'],
-                    'item_discount' => $item['item_discount'],
-                    'item_discount_type' => $item['item_discount_type'],
-                    'total' => $item['total'],
-                    'notes' => $item['notes'],
-                ];
+                unset($item['valid_numbers']);
             }
+            unset($item);
+            $preparedItems = $orderItems;
 
             $orderTotal = $order['total'] ?? 0.0;
             $profit = $order['status'] === OrderStatus::COMPLETED->value
@@ -589,7 +586,6 @@ final class Validator
                 'uuid' => $uuid,
                 'date' => $orderDateStr ?? '',
                 'business_date' => $businessDate,
-                'month' => $month,
                 'type_code' => $order['type_code'] ?? '',
                 'status' => $order['status'],
                 'payment_status' => $order['status'] === OrderStatus::COMPLETED->value
@@ -643,7 +639,7 @@ final class Validator
             errors: $errors,
             unmatchedProducts: $unmatchedProducts,
             liveShiftDates: $liveShiftDates,
-            totalOrdersInFile: count($workbook->orders),
+            totalOrdersInFile: $totalOrdersInFile,
             skippedOrdersCount: $skippedOrdersCount,
             totalItemsCount: $totalItemsCount,
             matchedCustomersCount: count($matchedCustomerPhones),
