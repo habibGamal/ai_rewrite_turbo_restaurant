@@ -491,6 +491,215 @@ describe('POS desk and drawers enforcement for locked users', function () {
             ->assertRedirect(route('orders.index'));
         expect($s1->fresh()->user_id)->toBe($this->lockedUser->id);
     });
+
+    it('refuses locked users from saving, completing, cancelling or printing another terminal order while allowing own terminal and unlocked/feature-off', function () {
+        app(SettingsService::class)->set(SettingKey::FEATURE_TERMINAL_SEPARATION_ENABLED->value, false);
+
+        $shift = app(ShiftService::class)->startShift(100, $this->lockedUser, $this->t1);
+        $s1 = $shift->terminalSessions()->sole();
+        app(TerminalSessionService::class)->openDrawer($this->t2, User::factory()->cashier()->create(), 50);
+
+        $product = Product::factory()->create(['category_id' => Category::factory()->create()->id, 'price' => 50, 'cost' => 20]);
+
+        $ownOrder = Order::factory()->create([
+            'shift_id' => $shift->id,
+            'terminal_id' => $this->t1->id,
+            'user_id' => $this->lockedUser->id,
+            'type' => 'takeaway',
+            'status' => OrderStatus::PROCESSING,
+            'total' => 50,
+            'sub_total' => 50,
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $ownOrder->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'price' => 50,
+            'cost' => 20,
+            'total' => 50,
+        ]);
+
+        $otherOrder = Order::factory()->create([
+            'shift_id' => $shift->id,
+            'terminal_id' => $this->t2->id,
+            'user_id' => $this->unlockedAdmin->id,
+            'type' => 'takeaway',
+            'status' => OrderStatus::PROCESSING,
+            'total' => 50,
+            'sub_total' => 50,
+        ]);
+        OrderItem::factory()->create([
+            'order_id' => $otherOrder->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'price' => 50,
+            'cost' => 20,
+            'total' => 50,
+        ]);
+
+        $tokenT1 = (string) app(TerminalDeviceService::class)->bind(request(), $this->t1, $this->lockedUser)->getValue();
+        $expectedMessage = UserTerminalLock::denialMessage($this->lockedUser);
+
+        actingAs($this->lockedUser);
+
+        // Refused on another terminal's order across save, complete, cancel, manage, print
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->get(route('orders.manage', $otherOrder))
+            ->assertForbidden();
+
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->postJson(route('orders.save', $otherOrder), [
+                'items' => [['product_id' => $product->id, 'quantity' => 1, 'price' => 50]],
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->postJson(route('orders.complete', $otherOrder), [
+                'cash' => 50,
+                'print' => false,
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->postJson(route('orders.cancel', $otherOrder))
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->postJson(route('print', $otherOrder))
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+
+        // Allowed on own terminal's order
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->post(route('orders.save', $ownOrder), [
+                'items' => [['product_id' => $product->id, 'quantity' => 1, 'price' => 50]],
+            ])
+            ->assertRedirect();
+
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->post(route('orders.complete', $ownOrder), [
+                'cash' => 50,
+                'print' => false,
+            ])
+            ->assertRedirect();
+        expect($ownOrder->fresh()->status)->toBe(OrderStatus::COMPLETED);
+
+        // Unlocked admin restores full access when multi-terminal is back on
+        app(TerminalSessionService::class)->handover($s1, $this->unlockedAdmin);
+        actingAs($this->unlockedAdmin);
+        app()->forgetScopedInstances();
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->post(route('orders.cancel', $otherOrder))
+            ->assertRedirect();
+        expect($otherOrder->fresh()->status)->toBe(OrderStatus::CANCELLED);
+
+        // Multi-terminal off restores access for user even with terminal_id saved
+        app(TerminalSessionService::class)->closeAllOpen($shift, $this->unlockedAdmin);
+        app(ShiftService::class)->endShift(0);
+        enableMultiTerminal(false);
+        $singleShift = app(ShiftService::class)->startShift(100, $this->lockedUser);
+        app()->forgetScopedInstances();
+        actingAs($this->lockedUser);
+        $this->get(route('orders.manage', $otherOrder))->assertOk();
+    });
+
+    it('filters instant return candidates and refuses returning another terminal order for locked users', function () {
+        app(SettingsService::class)->set(SettingKey::FEATURE_TERMINAL_SEPARATION_ENABLED->value, false);
+        app(SettingsService::class)->set(SettingKey::FEATURE_RETURNS_ENABLED->value, true);
+
+        $product = Product::factory()->create(['category_id' => Category::factory()->create()->id, 'price' => 100, 'cost' => 50]);
+
+        // Shift 1: receipt #77 on t1
+        $shift1 = app(ShiftService::class)->startShift(100, $this->unlockedAdmin, $this->t1);
+        $s1 = $shift1->terminalSessions()->sole();
+        $ownOrder = lockSale($s1, 100, $this->lockedUser, $product);
+        $ownOrder->update(['order_number' => 77]);
+        app(TerminalSessionService::class)->closeAllOpen($shift1, $this->unlockedAdmin);
+        app(ShiftService::class)->endShift(0);
+
+        // Shift 2: receipt #77 on t2
+        $shift2 = app(ShiftService::class)->startShift(50, $this->unlockedAdmin, $this->t2);
+        $s2 = $shift2->terminalSessions()->sole();
+        $otherOrder = lockSale($s2, 100, $this->unlockedAdmin, $product);
+        $otherOrder->update(['order_number' => 77]);
+        app(TerminalSessionService::class)->closeAllOpen($shift2, $this->unlockedAdmin);
+        app(ShiftService::class)->endShift(0);
+
+        // Shift 3 (current shift, opened by lockedUser on t1, also t2 opened by another cashier)
+        $currentShift = app(ShiftService::class)->startShift(100, $this->lockedUser, $this->t1);
+        app(TerminalSessionService::class)->openDrawer($this->t2, User::factory()->cashier()->create(), 50);
+
+        $tokenT1 = (string) app(TerminalDeviceService::class)->bind(request(), $this->t1, $this->lockedUser)->getValue();
+        $expectedMessage = UserTerminalLock::denialMessage($this->lockedUser);
+        app()->forgetScopedInstances();
+
+        actingAs($this->lockedUser);
+
+        // Lookup by exact #otherOrder->id returns 403 JSON with denialMessage
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->withCredentials()
+            ->getJson(route('pos.instant-returns.lookup', ['number' => '#'.$otherOrder->id]))
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+        app()->forgetScopedInstances();
+
+        // Lookup by receipt number 77 across prior shifts returns ONLY ownOrder (otherOrder filtered out)
+        actingAs($this->lockedUser);
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->withCredentials()
+            ->getJson(route('pos.instant-returns.lookup', ['number' => '77']))
+            ->assertOk()
+            ->assertJsonPath('order.id', $ownOrder->id);
+        app()->forgetScopedInstances();
+
+        // Unlocked admin looking up 77 sees both candidates (t1 and t2)
+        app(TerminalSessionService::class)->handover($currentShift->terminalSessions()->where('terminal_id', $this->t1->id)->firstOrFail(), $this->unlockedAdmin);
+        actingAs($this->unlockedAdmin);
+        app()->forgetScopedInstances();
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->withCredentials()
+            ->getJson(route('pos.instant-returns.lookup', ['number' => '77']))
+            ->assertOk()
+            ->assertJsonCount(2, 'candidates');
+        app()->forgetScopedInstances();
+
+        // Switch back to lockedUser for return execution checks
+        app(TerminalSessionService::class)->handover($currentShift->terminalSessions()->where('terminal_id', $this->t1->id)->firstOrFail(), $this->lockedUser);
+        actingAs($this->lockedUser);
+        app()->forgetScopedInstances();
+
+        // Instant return store on another terminal's order is refused (403 + denialMessage)
+        $otherItem = $otherOrder->items()->sole();
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->withCredentials()
+            ->postJson(route('pos.instant-returns.store'), [
+                'order_id' => $otherOrder->id,
+                'items' => [['order_item_id' => $otherItem->id, 'quantity' => 1, 'restocked' => true]],
+                'tenders' => [],
+                'reason' => 'تجربة',
+                'refund_method' => 'cash',
+            ])
+            ->assertForbidden()
+            ->assertJsonPath('message', $expectedMessage);
+        app()->forgetScopedInstances();
+
+        // Instant return store on own terminal's order succeeds
+        $ownItem = $ownOrder->items()->sole();
+        actingAs($this->lockedUser);
+        $this->withCookie(TerminalDeviceService::COOKIE, $tokenT1)
+            ->withCredentials()
+            ->postJson(route('pos.instant-returns.store'), [
+                'order_id' => $ownOrder->id,
+                'items' => [['order_item_id' => $ownItem->id, 'quantity' => 1, 'restocked' => true]],
+                'tenders' => [],
+                'reason' => 'مرتجع سليم',
+                'refund_method' => 'cash',
+            ])
+            ->assertOk();
+    });
 });
 
 describe('ShiftMoney scoping for locked users', function () {

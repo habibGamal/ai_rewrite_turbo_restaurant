@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Order;
 use App\Models\User;
 use App\Terminals\TerminalSeparation;
+use App\Terminals\UserTerminalLock;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,6 +33,10 @@ class EnsureOrderTabAccess
 
         if ($order instanceof Order && (! $user instanceof User || ! $user->canAccessOrder($order))) {
             abort(403, 'غير مسموح لك بهذا النوع من الطلبات');
+        }
+
+        if ($order instanceof Order && ! UserTerminalLock::allowsOrder($user, $order)) {
+            abort(403, UserTerminalLock::denialMessage($user));
         }
 
         $separation = app(TerminalSeparation::class);

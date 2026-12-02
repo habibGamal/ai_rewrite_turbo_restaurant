@@ -113,14 +113,13 @@ class OrderController extends Controller
     private function deskOrders(Shift $currentShift, User $user): array
     {
         $separation = app(TerminalSeparation::class);
-        $lockedTerminalId = UserTerminalLock::forUser($user);
 
         $orders = [];
         foreach ($this->orderService->getShiftOrders($currentShift->id) as $order) {
-            if (! $order instanceof Order || ! $this->orderVisibleOnDesk($order, $user) || ! $separation->canAct($order)) {
-                continue;
-            }
-            if ($lockedTerminalId !== null && (int) $order->terminal_id !== $lockedTerminalId) {
+            if (! $order instanceof Order
+                || ! $this->orderVisibleOnDesk($order, $user)
+                || ! $separation->canAct($order)
+                || ! UserTerminalLock::allowsOrder($user, $order)) {
                 continue;
             }
 
@@ -143,13 +142,9 @@ class OrderController extends Controller
         }
 
         $separation = app(TerminalSeparation::class);
-        $lockedTerminalId = UserTerminalLock::forUser($user);
         $receivables = [];
         foreach ($this->orderRepository->receivablesForTypes($this->catalog->creditCodes()) as $order) {
-            if (! $separation->canAct($order)) {
-                continue;
-            }
-            if ($lockedTerminalId !== null && (int) $order->terminal_id !== $lockedTerminalId) {
+            if (! $separation->canAct($order) || ! UserTerminalLock::allowsOrder($user, $order)) {
                 continue;
             }
             $receivables[] = $this->receivablePayload($order);

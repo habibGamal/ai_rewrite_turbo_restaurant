@@ -2,6 +2,7 @@
 
 namespace App\Terminals;
 
+use App\Models\Order;
 use App\Models\Terminal;
 use App\Models\User;
 use App\Services\FeatureService;
@@ -53,6 +54,13 @@ final class UserTerminalLock
         $lockedId = self::forUser($user);
 
         return $lockedId === null || $lockedId === $terminalId;
+    }
+
+    public static function allowsOrder(?User $user, Order $order): bool
+    {
+        $lockedId = self::forUser($user);
+
+        return $lockedId === null || (int) $order->terminal_id === $lockedId;
     }
 
     public static function denialMessage(?User $user = null): string
