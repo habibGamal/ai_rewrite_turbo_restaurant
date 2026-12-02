@@ -350,7 +350,10 @@ describe('Scoped report services, tabs and Livewire report pages', function () {
         app(ShiftLoggingService::class)->logAction('حفظ تعديلات الطلب', ['order_id' => $this->o1->id]);
         app(TerminalSessionResolver::class)->setCurrent($this->s2);
         app(ShiftLoggingService::class)->logAction('حفظ تعديلات الطلب', ['order_id' => $this->o2->id]);
-        app(TerminalSessionResolver::class)->flush();
+        app(TerminalSessionResolver::class)->setCurrent(null);
+        app(TerminalSessionResolver::class)->setTerminal(null);
+        app(ShiftLoggingService::class)->logAction('حفظ تعديلات الطلب', ['order_id' => 999999]);
+        app(ShiftLoggingService::class)->logAction('ملاحظة عامة للوردية', ['note' => 'shift-wide']);
 
         // Create another shift exclusively on t2
         app(TerminalSessionService::class)->closeAllOpen($this->shift, $this->unlockedAdmin);
@@ -364,7 +367,9 @@ describe('Scoped report services, tabs and Livewire report pages', function () {
         $entries = $component->get('logEntries');
         $orderIdsInLog = collect($entries)->pluck('context.order_id')->filter()->values()->all();
         expect($orderIdsInLog)->toContain($this->o1->id)
-            ->and($orderIdsInLog)->not->toContain($this->o2->id);
+            ->and($orderIdsInLog)->not->toContain($this->o2->id)
+            ->and($orderIdsInLog)->not->toContain(999999)
+            ->and(collect($entries)->pluck('message')->implode(' '))->toContain('ملاحظة عامة للوردية');
 
         // Switching to a shift that t1 never participated in clears logEntries
         $component->set('data.shift_id', $t2OnlyShift->id);

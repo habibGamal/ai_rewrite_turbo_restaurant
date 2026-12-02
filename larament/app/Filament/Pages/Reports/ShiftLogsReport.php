@@ -220,14 +220,14 @@ class ShiftLogsReport extends Page implements HasForms
 
             if (isset($context['order_id']) && is_numeric($context['order_id'])) {
                 $oid = (int) $context['order_id'];
-                if (array_key_exists($oid, $orderTerminals) && (int) $orderTerminals[$oid] !== $terminalId) {
+                if (! array_key_exists($oid, $orderTerminals) || (int) $orderTerminals[$oid] !== $terminalId) {
                     return false;
                 }
             }
 
             if (isset($context['expense_id']) && is_numeric($context['expense_id'])) {
                 $eid = (int) $context['expense_id'];
-                if (array_key_exists($eid, $expenseTerminals) && (int) $expenseTerminals[$eid] !== $terminalId) {
+                if (! array_key_exists($eid, $expenseTerminals) || $expenseTerminals[$eid] === null || (int) $expenseTerminals[$eid] !== $terminalId) {
                     return false;
                 }
             }
