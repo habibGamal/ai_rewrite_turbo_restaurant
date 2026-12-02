@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -78,7 +79,8 @@ class ProductsSalesGroupedWidget extends Widget
      *         products_count: int
      *     }>,
      *     details: array<int, array<string, mixed>>,
-     *     expandedCategories: list<int>
+     *     expandedCategories: list<int>,
+     *     showProfit: bool
      * }
      */
     protected function getViewData(): array
@@ -122,6 +124,7 @@ class ProductsSalesGroupedWidget extends Widget
             'categories' => $categories,
             'details' => $details,
             'expandedCategories' => $this->expandedCategories,
+            'showProfit' => ReportVisibility::canViewProfit(),
         ];
     }
 }

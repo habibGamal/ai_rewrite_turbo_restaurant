@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
+use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -53,8 +54,10 @@ class ChannelKpisWidget extends BaseWidget
                 fallback: 'صافي المبيعات ÷ الطلبات')
                 ->chart($sparkAvg),
 
-            $this->stat('هامش الربح', self::percent($now['margin']), $before ? round($now['margin'] - $before['margin'], 1) : null, ' نقطة', higherIsBetter: true,
-                fallback: 'مجمل الربح '.self::money($now['net_profit'])),
+            ...(ReportVisibility::canViewProfit() ? [
+                $this->stat('هامش الربح', self::percent($now['margin']), $before ? round($now['margin'] - $before['margin'], 1) : null, ' نقطة', higherIsBetter: true,
+                    fallback: 'مجمل الربح '.self::money($now['net_profit'])),
+            ] : []),
 
             ...($returns ? [$this->stat('نسبة المرتجع', self::percent($now['refund_rate']), $before ? round($now['refund_rate'] - $before['refund_rate'], 2) : null, ' نقطة', higherIsBetter: false,
                 fallback: number_format($now['refunds_count']).' مرتجع بـ '.self::money($now['refunds']))] : []),

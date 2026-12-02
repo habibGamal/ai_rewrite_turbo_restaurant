@@ -3,6 +3,7 @@
 namespace App\Filament\Exports;
 
 use App\Models\Category;
+use App\Support\ReportVisibility;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -13,6 +14,8 @@ class CategoryPerformanceExporter extends Exporter
 
     public static function getColumns(): array
     {
+        $showProfit = ReportVisibility::canViewProfit();
+
         return [
             ExportColumn::make('category_name')
                 ->label('التصنيف')
@@ -44,20 +47,22 @@ class CategoryPerformanceExporter extends Exporter
                     return number_format($record->total_sales ?? 0, 2);
                 }),
 
-            ExportColumn::make('total_profit')
-                ->label('إجمالي الربح (ج.م)')
-                ->state(function ($record) {
-                    return number_format($record->total_profit ?? 0, 2);
-                }),
+            ...($showProfit ? [
+                ExportColumn::make('total_profit')
+                    ->label('إجمالي الربح (ج.م)')
+                    ->state(function ($record) {
+                        return number_format($record->total_profit ?? 0, 2);
+                    }),
 
-            ExportColumn::make('profit_margin')
-                ->label('هامش الربح %')
-                ->state(function ($record) {
-                    $totalSales = $record->total_sales ?? 0;
-                    $totalProfit = $record->total_profit ?? 0;
+                ExportColumn::make('profit_margin')
+                    ->label('هامش الربح %')
+                    ->state(function ($record) {
+                        $totalSales = $record->total_sales ?? 0;
+                        $totalProfit = $record->total_profit ?? 0;
 
-                    return $totalSales > 0 ? number_format(($totalProfit / $totalSales) * 100, 1).'%' : '0%';
-                }),
+                        return $totalSales > 0 ? number_format(($totalProfit / $totalSales) * 100, 1).'%' : '0%';
+                    }),
+            ] : []),
 
             ExportColumn::make('avg_sales_per_product')
                 ->label('متوسط المبيعات/منتج (ج.م)')
@@ -69,15 +74,17 @@ class CategoryPerformanceExporter extends Exporter
                     return number_format($avg, 2);
                 }),
 
-            ExportColumn::make('avg_profit_per_product')
-                ->label('متوسط الربح/منتج (ج.م)')
-                ->state(function ($record) {
-                    $quantity = $record->total_quantity ?? 0;
-                    $totalProfit = $record->total_profit ?? 0;
-                    $avg = $quantity > 0 ? $totalProfit / $quantity : 0;
+            ...($showProfit ? [
+                ExportColumn::make('avg_profit_per_product')
+                    ->label('متوسط الربح/منتج (ج.م)')
+                    ->state(function ($record) {
+                        $quantity = $record->total_quantity ?? 0;
+                        $totalProfit = $record->total_profit ?? 0;
+                        $avg = $quantity > 0 ? $totalProfit / $quantity : 0;
 
-                    return number_format($avg, 2);
-                }),
+                        return number_format($avg, 2);
+                    }),
+            ] : []),
 
             ExportColumn::make('avg_quantity_per_product')
                 ->label('متوسط الكمية/منتج')

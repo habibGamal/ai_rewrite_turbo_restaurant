@@ -10,6 +10,7 @@ use App\Mcp\Support\ArabicText;
 use App\Models\Customer;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\FeatureService;
+use App\Support\ReportVisibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -114,7 +115,12 @@ class CustomerInsightsTool extends BusinessTool
     private function top(Request $request): array
     {
         $period = $this->period($request, 'last_30_days', 'none');
-        $rank = match ((string) ($request->get('rank_by') ?? 'sales')) {
+        $requestedRank = (string) ($request->get('rank_by') ?? 'sales');
+        if (! ReportVisibility::canViewProfit() && $requestedRank === 'profit') {
+            throw new InvalidArgumentException('You do not have permission to rank by profit.');
+        }
+
+        $rank = match ($requestedRank) {
             'orders' => 'total_orders',
             'profit' => 'total_profit',
             default => 'total_sales',

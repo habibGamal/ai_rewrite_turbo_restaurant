@@ -5,6 +5,7 @@ namespace App\Modules\WebOrders\Filament\Exports;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Order;
+use App\Support\ReportVisibility;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
@@ -61,9 +62,11 @@ class WebOrdersExporter extends Exporter
                 ->label('الإجمالي (جنيه)')
                 ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
 
-            ExportColumn::make('profit')
-                ->label('الربح (جنيه)')
-                ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
+            ...(ReportVisibility::canViewProfit() ? [
+                ExportColumn::make('profit')
+                    ->label('الربح (جنيه)')
+                    ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
+            ] : []),
 
             ExportColumn::make('payment_methods')
                 ->label('طرق الدفع')

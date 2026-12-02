@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Services\CustomersPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\ReportOrderTypesService;
+use App\Support\ReportVisibility;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -41,12 +42,14 @@ class CustomersPerformanceTableExporter extends Exporter
                 ->state($money('total_quantity')),
             ExportColumn::make('total_sales')->label('صافي المبيعات (ج.م)')
                 ->state($money('total_sales')),
-            ExportColumn::make('total_profit')->label('صافي الربح (ج.م)')
-                ->state($money('total_profit')),
-            ExportColumn::make('profit_margin')->label('هامش الربح %')
-                ->state(fn ($record): float => ($record->total_sales ?? 0) > 0
-                    ? round($record->total_profit / $record->total_sales * 100, 1)
-                    : 0.0),
+            ...(ReportVisibility::canViewProfit() ? [
+                ExportColumn::make('total_profit')->label('صافي الربح (ج.م)')
+                    ->state($money('total_profit')),
+                ExportColumn::make('profit_margin')->label('هامش الربح %')
+                    ->state(fn ($record): float => ($record->total_sales ?? 0) > 0
+                        ? round($record->total_profit / $record->total_sales * 100, 1)
+                        : 0.0),
+            ] : []),
             ExportColumn::make('avg_order_value')->label('متوسط قيمة الطلب (ج.م)')
                 ->state($money('avg_order_value')),
             ExportColumn::make('total_discount')->label('الخصومات (ج.م)')

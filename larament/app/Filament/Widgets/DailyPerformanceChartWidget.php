@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\PeakHoursPerformanceReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
@@ -75,13 +76,13 @@ class DailyPerformanceChartWidget extends ChartWidget
                     'borderColor' => 'rgb(16, 185, 129)',
                     'borderWidth' => 2,
                 ],
-                [
+                ...(ReportVisibility::canViewProfit() ? [[
                     'label' => 'الأرباح (ج.م)',
                     'data' => $profitData,
                     'backgroundColor' => 'rgba(245, 158, 11, 0.6)',
                     'borderColor' => 'rgb(245, 158, 11)',
                     'borderWidth' => 2,
-                ],
+                ]] : []),
                 [
                     'label' => 'عدد الطلبات',
                     'data' => $ordersData,
@@ -116,7 +117,7 @@ class DailyPerformanceChartWidget extends ChartWidget
                     'position' => 'left',
                     'title' => [
                         'display' => true,
-                        'text' => 'المبيعات والأرباح (ج.م)',
+                        'text' => ReportVisibility::canViewProfit() ? 'المبيعات والأرباح (ج.م)' : 'المبيعات (ج.م)',
                     ],
                 ],
                 'y1' => [

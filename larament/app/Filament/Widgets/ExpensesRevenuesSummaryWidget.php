@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Services\FeatureService;
 use App\Services\Reports\ExpensesRevenuesReportService;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -31,7 +32,7 @@ class ExpensesRevenuesSummaryWidget extends Widget
     }
 
     /**
-     * @return array{summary: array<string, mixed>}
+     * @return array{summary: array<string, mixed>, showProfit: bool}
      */
     protected function getViewData(): array
     {
@@ -39,6 +40,7 @@ class ExpensesRevenuesSummaryWidget extends Widget
 
         return [
             'summary' => app(ExpensesRevenuesReportService::class)->summary($shiftIds),
+            'showProfit' => ReportVisibility::canViewProfit(),
         ];
     }
 }

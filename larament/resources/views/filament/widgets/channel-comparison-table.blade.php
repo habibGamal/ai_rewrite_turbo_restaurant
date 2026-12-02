@@ -30,8 +30,8 @@
         'avg_order' => ['متوسط الطلب', true],
         'discount' => ['الخصومات', true],
         'charges' => ['خدمة ورسوم ومعدات', $columns['charges']],
-        'net_profit' => ['مجمل الربح', true],
-        'margin' => ['الهامش', true],
+        'net_profit' => ['مجمل الربح', $showProfit],
+        'margin' => ['الهامش', $showProfit],
         'refunds' => ['المرتجعات', $columns['refunds']],
         'cancel_rate' => ['الملغي', $columns['cancelled']],
         'customers' => ['العملاء', $columns['customers']],
@@ -114,8 +114,10 @@
                             @if ($columns['charges'])
                                 <td class="p-2 text-center">{{ $money($row['charges']) }}</td>
                             @endif
-                            <td class="p-2 text-center">{{ $money($row['net_profit']) }}</td>
-                            <td class="p-2 text-center">{{ $pct($row['margin']) }}</td>
+                            @if ($showProfit)
+                                <td class="p-2 text-center">{{ $money($row['net_profit']) }}</td>
+                                <td class="p-2 text-center">{{ $pct($row['margin']) }}</td>
+                            @endif
                             @if ($columns['refunds'])
                                 <td class="p-2 text-center">
                                     {{ $money($row['refunds']) }}
