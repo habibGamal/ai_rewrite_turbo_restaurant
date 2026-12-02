@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Models\Order;
 use App\Services\FeatureService;
 use App\Services\PeakHoursPerformanceReportService;
+use App\Support\ReportVisibility;
 use Filament\Support\ArrayRecord;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -35,6 +36,9 @@ class HourlyPerformanceTableWidget extends BaseWidget
     {
         return $table
             ->query(Order::query()->whereRaw('1 = 0'))
+            ->description(fn (): string => ReportVisibility::canViewProfit()
+                ? (self::$description ?? '')
+                : 'بيانات تفصيلية لمبيعات وطلبات كل ساعة على مدار 24 ساعة')
             ->columns([
                 TextColumn::make('hour_label')
                     ->label('الساعة')
@@ -76,13 +80,15 @@ class HourlyPerformanceTableWidget extends BaseWidget
                 TextColumn::make('total_profit')
                     ->label('إجمالي الأرباح')
                     ->money('EGP')
-                    ->color('warning'),
+                    ->color('warning')
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('profit_margin')
                     ->label('هامش الربح')
                     ->formatStateUsing(fn ($state) => number_format((float) $state, 1).'%')
                     ->badge()
-                    ->color(fn ($state) => (float) $state >= 30 ? 'success' : ((float) $state >= 15 ? 'warning' : 'gray')),
+                    ->color(fn ($state) => (float) $state >= 30 ? 'success' : ((float) $state >= 15 ? 'warning' : 'gray'))
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('avg_order_value')
                     ->label('متوسط قيمة الطلب')

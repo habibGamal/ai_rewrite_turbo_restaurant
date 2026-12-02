@@ -5,10 +5,11 @@ namespace App\Modules\WebOrders\Filament\Widgets;
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
-use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Models\Order;
+use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Orders\OrderTypeCatalog;
 use App\Services\PrintService;
+use App\Support\ReportVisibility;
 use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ViewAction;
@@ -188,7 +189,8 @@ class WebOrdersTable extends BaseWidget
                     ->suffix(' جنيه')
                     ->color('success')
                     ->alignCenter()
-                    ->toggleable(),
+                    ->toggleable()
+                    ->visible(fn (): bool => ReportVisibility::canViewProfit()),
 
                 TextColumn::make('payments')
                     ->label('طرق الدفع')

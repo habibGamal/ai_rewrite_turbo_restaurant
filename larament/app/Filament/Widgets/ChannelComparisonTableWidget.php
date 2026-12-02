@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\Reports\Channels\ChannelReportFilters;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -33,7 +34,7 @@ class ChannelComparisonTableWidget extends Widget
 
     public function sortBy(string $column): void
     {
-        if (! in_array($column, self::SORTABLE, true)) {
+        if (! in_array($column, $this->sortableColumns(), true)) {
             return;
         }
 
@@ -54,8 +55,9 @@ class ChannelComparisonTableWidget extends Widget
     {
         $report = app(ChannelPerformanceReportService::class)->report(ChannelReportFilters::fromArray($this->pageFilters));
 
+        $showProfit = ReportVisibility::canViewProfit();
         $rows = array_values($report['rows']);
-        $sort = in_array($this->sortColumn, self::SORTABLE, true) ? $this->sortColumn : 'net_sales';
+        $sort = in_array($this->sortColumn, $this->sortableColumns($showProfit), true) ? $this->sortColumn : 'net_sales';
         usort($rows, function (array $a, array $b) use ($sort) {
             $result = $sort === 'label' ? strcmp($a['label'], $b['label']) : $a[$sort] <=> $b[$sort];
 
@@ -76,7 +78,20 @@ class ChannelComparisonTableWidget extends Widget
             'columns' => $report['columns'],
             'sort' => $sort,
             'direction' => $this->direction,
+            'showProfit' => $showProfit,
             'ordersUrl' => fn (string $code): string => OrderResource::getUrl('index', ['filters' => ['type' => ['value' => $code]]]),
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sortableColumns(?bool $showProfit = null): array
+    {
+        $showProfit ??= ReportVisibility::canViewProfit();
+
+        return $showProfit
+            ? self::SORTABLE
+            : array_values(array_diff(self::SORTABLE, ['net_profit', 'margin']));
     }
 }

@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -29,7 +30,7 @@ class ProductGroupSalesWidget extends Widget
     }
 
     /**
-     * @return array{groups: list<array<string, mixed>>}
+     * @return array{groups: list<array<string, mixed>>, showProfit: bool}
      */
     protected function getViewData(): array
     {
@@ -43,6 +44,7 @@ class ProductGroupSalesWidget extends Widget
                 ProductsSalesReportService::nullableFilterId($this->pageFilters['mainCategoryId'] ?? null),
                 ProductsSalesReportService::nullableFilterId($this->pageFilters['subCategoryId'] ?? null),
             ),
+            'showProfit' => ReportVisibility::canViewProfit(),
         ];
     }
 }

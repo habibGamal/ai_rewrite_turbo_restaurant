@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\ShiftsReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -35,10 +36,11 @@ class PeriodShiftOrdersStats extends BaseWidget
         $this->reportTerminal();
 
         $orderStats = $this->calculatePeriodOrderStats();
+        $showProfit = ReportVisibility::canViewProfit();
 
         return [
             Stat::make('الاوردرات المكتملة', $orderStats['completed']['count'].' اوردر')
-                ->description('بقيمة '.number_format($orderStats['completed']['value'], 2).' جنيه - ربح '.number_format($orderStats['completed']['profit'], 2).' جنيه')
+                ->description('بقيمة '.number_format($orderStats['completed']['value'], 2).' جنيه'.($showProfit ? ' - ربح '.number_format($orderStats['completed']['profit'], 2).' جنيه' : ''))
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->extraAttributes([
                     'class' => 'transition hover:scale-105 cursor-pointer',
@@ -50,7 +52,7 @@ class PeriodShiftOrdersStats extends BaseWidget
                 ->color('success'),
 
             Stat::make('الاوردرات تحت التشغيل', $orderStats['processing']['count'].' اوردر')
-                ->description('بقيمة '.number_format($orderStats['processing']['value'], 2).' جنيه - ربح '.number_format($orderStats['processing']['profit'], 2).' جنيه')
+                ->description('بقيمة '.number_format($orderStats['processing']['value'], 2).' جنيه'.($showProfit ? ' - ربح '.number_format($orderStats['processing']['profit'], 2).' جنيه' : ''))
                 ->descriptionIcon('heroicon-m-clock')
                 ->extraAttributes([
                     'class' => 'transition hover:scale-105 cursor-pointer',
@@ -62,7 +64,7 @@ class PeriodShiftOrdersStats extends BaseWidget
                 ->color('warning'),
 
             Stat::make('الاوردرات الملغية', $orderStats['cancelled']['count'].' اوردر')
-                ->description('بقيمة '.number_format($orderStats['cancelled']['value'], 2).' جنيه - خسارة '.number_format($orderStats['cancelled']['profit'], 2).' جنيه')
+                ->description('بقيمة '.number_format($orderStats['cancelled']['value'], 2).' جنيه'.($showProfit ? ' - خسارة '.number_format($orderStats['cancelled']['profit'], 2).' جنيه' : ''))
                 ->descriptionIcon('heroicon-m-x-circle')
                 ->extraAttributes([
                     'class' => 'transition hover:scale-105 cursor-pointer',

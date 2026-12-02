@@ -128,7 +128,7 @@ class CustomersPerformanceReport extends BaseDashboard
             CustomersPerformanceStatsWidget::class,
             CustomersAtRiskTableWidget::class,
             TopCustomersBySalesWidget::class,
-            TopCustomersByProfitWidget::class,
+            ...(TopCustomersByProfitWidget::canView() ? [TopCustomersByProfitWidget::class] : []),
             CustomerSegmentsWidget::class,
             CustomerOrderTypePerformanceWidget::class,
             CustomerActivityTrendWidget::class,

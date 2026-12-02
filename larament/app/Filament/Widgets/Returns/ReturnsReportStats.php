@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Returns;
 
 use App\Services\Reports\ReturnsAggregates;
+use App\Support\ReportVisibility;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -31,7 +32,7 @@ class ReturnsReportStats extends BaseWidget
             Stat::make('قيمة المرتجعات', number_format($stats['returnsAmount'], 2).' جنيه')
                 ->description($stats['feesRefunds'] > 0 || $stats['equipmentRefunds'] > 0
                     ? 'أصناف '.number_format($stats['itemsRefunds'], 2).' · رسوم '.number_format($stats['feesRefunds'], 2).' · معدات '.number_format($stats['equipmentRefunds'], 2)
-                    : 'أثر على الربح '.number_format($stats['returnsProfitImpact'], 2).' جنيه')
+                    : (ReportVisibility::canViewProfit() ? 'أثر على الربح '.number_format($stats['returnsProfitImpact'], 2).' جنيه' : null))
                 ->descriptionIcon('heroicon-m-arrow-uturn-left')
                 ->color('danger'),
 

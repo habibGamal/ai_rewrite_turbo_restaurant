@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\CustomersPerformanceReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
@@ -75,7 +76,7 @@ class CustomerOrderTypePerformanceWidget extends ChartWidget
                     'type' => 'line',
                     'yAxisID' => 'y1',
                 ],
-                [
+                ...(ReportVisibility::canViewProfit() ? [[
                     'label' => 'إجمالي الأرباح (ج.م)',
                     'data' => $totalProfit,
                     'backgroundColor' => 'rgba(255, 193, 7, 0.6)',
@@ -83,7 +84,7 @@ class CustomerOrderTypePerformanceWidget extends ChartWidget
                     'borderWidth' => 2,
                     'type' => 'line',
                     'yAxisID' => 'y1',
-                ],
+                ]] : []),
             ],
             'labels' => $labels,
         ];
@@ -121,7 +122,7 @@ class CustomerOrderTypePerformanceWidget extends ChartWidget
                     'beginAtZero' => true,
                     'title' => [
                         'display' => true,
-                        'text' => 'المبيعات والأرباح (ج.م)',
+                        'text' => ReportVisibility::canViewProfit() ? 'المبيعات والأرباح (ج.م)' : 'المبيعات (ج.م)',
                     ],
                     'grid' => [
                         'drawOnChartArea' => false,

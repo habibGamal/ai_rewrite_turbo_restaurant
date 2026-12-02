@@ -10,6 +10,7 @@ use App\Mcp\Support\Period;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use InvalidArgumentException;
 use Laravel\Mcp\Request;
@@ -68,6 +69,9 @@ class ProductPerformanceTool extends BusinessTool
         }
         if (! in_array($rankBy, self::RANKS, true)) {
             throw new InvalidArgumentException('rank_by must be one of: '.implode(', ', self::RANKS).'.');
+        }
+        if (! ReportVisibility::canViewProfit() && in_array($rankBy, ['net_profit', 'margin'], true)) {
+            throw new InvalidArgumentException('You do not have permission to rank by profit.');
         }
         if ($rankBy === 'no_sales' && $level !== 'product') {
             throw new InvalidArgumentException('rank_by=no_sales works for products only.');

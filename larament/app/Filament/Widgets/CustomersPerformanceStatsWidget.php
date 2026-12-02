@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\CustomersPerformanceReportService;
+use App\Support\ReportVisibility;
 use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -37,9 +38,11 @@ class CustomersPerformanceStatsWidget extends BaseWidget
                 sprintf('%s%% من إجمالي المبيعات', number_format($current['sales_share'], 1)))
                 ->icon('heroicon-o-banknotes'),
 
-            $this->stat('صافي الربح', $this->money($current['profit']), $current['profit'], $previous['profit'],
-                sprintf('هامش %s%%', number_format($current['margin'], 1)))
-                ->icon('heroicon-o-chart-bar'),
+            ...(ReportVisibility::canViewProfit() ? [
+                $this->stat('صافي الربح', $this->money($current['profit']), $current['profit'], $previous['profit'],
+                    sprintf('هامش %s%%', number_format($current['margin'], 1)))
+                    ->icon('heroicon-o-chart-bar'),
+            ] : []),
 
             $this->stat('متوسط قيمة الطلب', $this->money($current['avg_order_value']), $current['avg_order_value'], $previous['avg_order_value'],
                 sprintf('%s طلب', number_format($current['orders'])))

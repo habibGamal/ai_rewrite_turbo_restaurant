@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\ProductsSalesReportService;
+use App\Support\ReportVisibility;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
@@ -19,6 +20,11 @@ class TopProductsByProfitWidget extends ChartWidget
     protected int|string|array $columnSpan = 2;
 
     protected ProductsSalesReportService $productsReportService;
+
+    public static function canView(): bool
+    {
+        return parent::canView() && ReportVisibility::canViewProfit();
+    }
 
     public function boot(): void
     {
