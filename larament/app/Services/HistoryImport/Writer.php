@@ -222,9 +222,9 @@ final class Writer
                     $orderId = $orderIdsByUuid[$order['uuid']];
                     $orderTimestamp = $orderAppTimestamps[$order['uuid']];
 
-                    foreach ($order['items'] as $item) {
+                    foreach ($order['items'] as $idx => $item) {
                         $itemRows[] = [
-                            'uuid' => $item['uuid'],
+                            'uuid' => HistoryImportHelper::itemUuid($order['old_number'], $idx + 1),
                             'order_id' => $orderId,
                             'product_id' => $item['product_id'],
                             'quantity' => $item['quantity'],
@@ -233,7 +233,7 @@ final class Writer
                             'total' => $item['total'],
                             'notes' => $item['notes'],
                             'item_discount' => $item['item_discount'],
-                            'item_discount_type' => $item['item_discount_type'],
+                            'item_discount_type' => $item['item_discount'] > 0 ? 'value' : null,
                             'item_discount_percent' => null,
                             'created_at' => $orderTimestamp,
                             'updated_at' => $orderTimestamp,

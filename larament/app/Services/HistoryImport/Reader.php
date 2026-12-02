@@ -2,15 +2,15 @@
 
 namespace App\Services\HistoryImport;
 
-use Maatwebsite\Excel\Concerns\SkipsUnknownSheets;
-use Maatwebsite\Excel\Concerns\WithEvents;
-use Maatwebsite\Excel\Concerns\WithMultipleSheets;
-use Maatwebsite\Excel\Events\BeforeSheet;
-use Maatwebsite\Excel\Facades\Excel;
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\RichText\RichText;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use DateInterval;
+use DateTimeInterface;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\ErrorCell;
+use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\XLSX\Options;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 final class Reader
 {
@@ -69,86 +69,28 @@ final class Reader
 
     public function read(string $filePath): WorkbookData
     {
-        $import = new class implements SkipsUnknownSheets, WithMultipleSheets
-        {
-            /** @var array<string, list<array<string, mixed>>> */
-            public array $parsed = [
-                HistoryImportHelper::SHEET_CUSTOMERS => [],
-                HistoryImportHelper::SHEET_ORDERS => [],
-                HistoryImportHelper::SHEET_ITEMS => [],
-                HistoryImportHelper::SHEET_MAPPING => [],
-            ];
+        // The file is streamed row by row with OpenSpout instead of loading every
+        // cell into memory. This first pass only reads each sheet's header row;
+        // the rows themselves are read lazily when the validator iterates them.
+        $columnMaps = [];
+        $structureErrors = [];
 
-            /** @var array<string, bool> */
-            public array $foundSheets = [];
-
-            /** @var list<ImportError> */
-            public array $structureErrors = [];
-
-            /**
-             * @return array<string, object>
-             */
-            public function sheets(): array
-            {
-                $sheets = [];
-                foreach ([
-                    HistoryImportHelper::SHEET_CUSTOMERS,
-                    HistoryImportHelper::SHEET_ORDERS,
-                    HistoryImportHelper::SHEET_ITEMS,
-                    HistoryImportHelper::SHEET_MAPPING,
-                ] as $sheetName) {
-                    $sheets[$sheetName] = $this->makeSheetReader($sheetName);
+        $reader = self::open($filePath);
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $sheetName = $sheet->getName();
+                if (! isset(self::SHEET_SCHEMAS[$sheetName]) || array_key_exists($sheetName, $columnMaps)) {
+                    continue;
                 }
 
-                return $sheets;
+                $columnMaps[$sheetName] = self::readHeader($sheet->getRowIterator(), $sheetName, $structureErrors);
             }
-
-            public function onUnknownSheet($sheetName): void
-            {
-                // Handled after import completes so required vs optional sheets are checked consistently.
-            }
-
-            private function makeSheetReader(string $sheetName): object
-            {
-                $onLoaded = function (Worksheet $worksheet) use ($sheetName): void {
-                    $this->foundSheets[$sheetName] = true;
-                    $this->parsed[$sheetName] = Reader::extractSheet(
-                        $worksheet,
-                        $sheetName,
-                        $this->structureErrors,
-                    );
-                };
-
-                return new class($onLoaded) implements WithEvents
-                {
-                    /**
-                     * @param  \Closure(Worksheet): void  $onLoaded
-                     */
-                    public function __construct(
-                        private readonly \Closure $onLoaded,
-                    ) {}
-
-                    /**
-                     * @return array<class-string, callable>
-                     */
-                    public function registerEvents(): array
-                    {
-                        return [
-                            BeforeSheet::class => function (BeforeSheet $event): void {
-                                ($this->onLoaded)($event->sheet->getDelegate());
-                            },
-                        ];
-                    }
-                };
-            }
-        };
-
-        Excel::import($import, $filePath);
-
-        $structureErrors = $import->structureErrors;
+        } finally {
+            $reader->close();
+        }
 
         foreach ([HistoryImportHelper::SHEET_ORDERS, HistoryImportHelper::SHEET_ITEMS] as $requiredSheet) {
-            if (! isset($import->foundSheets[$requiredSheet])) {
+            if (! array_key_exists($requiredSheet, $columnMaps)) {
                 $structureErrors[] = new ImportError(
                     $requiredSheet,
                     1,
@@ -158,14 +100,16 @@ final class Reader
             }
         }
 
-        /** @var list<array{row: int, phone: mixed, name: mixed, address: mixed, region: mixed, has_whatsapp: mixed}> $customers */
-        $customers = $import->parsed[HistoryImportHelper::SHEET_CUSTOMERS];
-        /** @var list<array{row: int, old_number: mixed, date: mixed, type_label: mixed, status_label: mixed, customer_phone: mixed, customer_name: mixed, discount: mixed, tax: mixed, service: mixed, total: mixed, payment_method: mixed, notes: mixed}> $orders */
-        $orders = $import->parsed[HistoryImportHelper::SHEET_ORDERS];
-        /** @var list<array{row: int, old_order_number: mixed, barcode: mixed, product_name: mixed, quantity: mixed, price: mixed, item_discount: mixed, cost: mixed, notes: mixed}> $items */
-        $items = $import->parsed[HistoryImportHelper::SHEET_ITEMS];
-        /** @var list<array{row: int, old_name: mixed, system_target: mixed}> $mappings */
-        $mappings = $import->parsed[HistoryImportHelper::SHEET_MAPPING];
+        $stream = fn (string $sheetName): iterable => self::stream($filePath, $sheetName, $columnMaps[$sheetName] ?? null);
+
+        /** @var iterable<int, array{row: int, phone: mixed, name: mixed, address: mixed, region: mixed, has_whatsapp: mixed}> $customers */
+        $customers = $stream(HistoryImportHelper::SHEET_CUSTOMERS);
+        /** @var iterable<int, array{row: int, old_number: mixed, date: mixed, type_label: mixed, status_label: mixed, customer_phone: mixed, customer_name: mixed, discount: mixed, tax: mixed, service: mixed, total: mixed, payment_method: mixed, notes: mixed}> $orders */
+        $orders = $stream(HistoryImportHelper::SHEET_ORDERS);
+        /** @var iterable<int, array{row: int, old_order_number: mixed, barcode: mixed, product_name: mixed, quantity: mixed, price: mixed, item_discount: mixed, cost: mixed, notes: mixed}> $items */
+        $items = $stream(HistoryImportHelper::SHEET_ITEMS);
+        /** @var iterable<int, array{row: int, old_name: mixed, system_target: mixed}> $mappings */
+        $mappings = $stream(HistoryImportHelper::SHEET_MAPPING);
 
         return new WorkbookData(
             customers: $customers,
@@ -176,38 +120,107 @@ final class Reader
         );
     }
 
+    private static function open(string $filePath): XlsxReader
+    {
+        $options = new Options;
+        // Keeps the iterator key equal to the real sheet row number, so errors
+        // point at the right row even when the sheet has blank rows.
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        $reader = new XlsxReader($options);
+        $reader->open($filePath);
+
+        return $reader;
+    }
+
     /**
-     * @param  list<ImportError>  $structureErrors
-     * @return list<array<string, mixed>>
+     * Re-iterable stream of a sheet's data rows. Each iteration reopens the file,
+     * so only one row is held in memory at a time.
+     *
+     * @param  array<int, string>|null  $columnMap  null when the sheet is missing or unreadable
+     * @return iterable<int, array<string, mixed>>
      */
-    public static function extractSheet(Worksheet $worksheet, string $sheetName, array &$structureErrors): array
+    private static function stream(string $filePath, string $sheetName, ?array $columnMap): iterable
+    {
+        if ($columnMap === null) {
+            return [];
+        }
+
+        return new class($filePath, $sheetName, $columnMap) implements \IteratorAggregate
+        {
+            /**
+             * @param  array<int, string>  $columnMap
+             */
+            public function __construct(
+                private readonly string $filePath,
+                private readonly string $sheetName,
+                private readonly array $columnMap,
+            ) {}
+
+            /**
+             * @return \Generator<int, array<string, mixed>>
+             */
+            public function getIterator(): \Generator
+            {
+                $reader = Reader::openForStreaming($this->filePath);
+                try {
+                    foreach ($reader->getSheetIterator() as $sheet) {
+                        if ($sheet->getName() === $this->sheetName) {
+                            yield from Reader::dataRows($sheet->getRowIterator(), $this->sheetName, $this->columnMap);
+
+                            return;
+                        }
+                    }
+                } finally {
+                    $reader->close();
+                }
+            }
+        };
+    }
+
+    /**
+     * @internal used by the sheet stream
+     */
+    public static function openForStreaming(string $filePath): XlsxReader
+    {
+        return self::open($filePath);
+    }
+
+    /**
+     * Reads row 1 and returns the column index => field key map, or null when the
+     * sheet's rows must not be read (empty header row, or no recognised column
+     * while required ones are missing).
+     *
+     * @param  iterable<int, Row>  $rowIterator  keyed by the 1-based sheet row number
+     * @param  list<ImportError>  $structureErrors
+     * @return array<int, string>|null
+     */
+    private static function readHeader(iterable $rowIterator, string $sheetName, array &$structureErrors): ?array
     {
         $schema = self::SHEET_SCHEMAS[$sheetName];
         $columnMap = [];
         $hasHeaderRow = false;
 
-        foreach ($worksheet->getRowIterator(1, 1) as $headerRow) {
-            $cellIterator = $headerRow->getCellIterator();
-            $cellIterator->setIterateOnlyExistingCells(true);
+        foreach ($rowIterator as $rowIndex => $row) {
+            if ($rowIndex === 1) {
+                foreach ($row->getCells() as $colIndex => $cell) {
+                    $headerStr = HistoryImportHelper::scalarToString(self::cellValue($cell));
+                    if ($headerStr === null) {
+                        continue;
+                    }
 
-            foreach ($cellIterator as $colLetter => $cell) {
-                $rawHeader = self::cellValue($cell);
-                $headerStr = HistoryImportHelper::scalarToString($rawHeader);
-                if ($headerStr === null) {
-                    continue;
-                }
-
-                $hasHeaderRow = true;
-                $normalized = HistoryImportHelper::normalizeHeader($headerStr);
-                if (isset($schema['columns'][$normalized])) {
-                    $columnMap[$colLetter] = $schema['columns'][$normalized];
+                    $hasHeaderRow = true;
+                    $normalized = HistoryImportHelper::normalizeHeader($headerStr);
+                    if (isset($schema['columns'][$normalized])) {
+                        $columnMap[$colIndex] = $schema['columns'][$normalized];
+                    }
                 }
             }
+
+            break;
         }
 
-        $isOptionalSheet = in_array($sheetName, [HistoryImportHelper::SHEET_CUSTOMERS, HistoryImportHelper::SHEET_MAPPING], true);
-
         if (! $hasHeaderRow) {
+            $isOptionalSheet = in_array($sheetName, [HistoryImportHelper::SHEET_CUSTOMERS, HistoryImportHelper::SHEET_MAPPING], true);
             if (! $isOptionalSheet) {
                 $structureErrors[] = new ImportError(
                     $sheetName,
@@ -217,9 +230,67 @@ final class Reader
                 );
             }
 
-            return [];
+            return null;
         }
 
+        return self::checkRequiredColumns($schema, $columnMap, $sheetName, $structureErrors) ? $columnMap : null;
+    }
+
+    /**
+     * Yields one record per non-empty data row (row 2 onwards).
+     *
+     * @internal used by the sheet stream
+     *
+     * @param  iterable<int, Row>  $rowIterator  keyed by the 1-based sheet row number
+     * @param  array<int, string>  $columnMap
+     * @return \Generator<int, array<string, mixed>>
+     */
+    public static function dataRows(iterable $rowIterator, string $sheetName, array $columnMap): \Generator
+    {
+        $defaultRow = ['row' => 0];
+        foreach (self::SHEET_SCHEMAS[$sheetName]['columns'] as $fieldKey) {
+            $defaultRow[$fieldKey] = null;
+        }
+
+        foreach ($rowIterator as $rowIndex => $row) {
+            if ($rowIndex < 2) {
+                continue;
+            }
+
+            $record = $defaultRow;
+            $record['row'] = (int) $rowIndex;
+            $hasAnyValue = false;
+
+            foreach ($columnMap as $colIndex => $fieldKey) {
+                $cell = $row->getCellAtIndex($colIndex);
+                if ($cell === null) {
+                    continue;
+                }
+
+                $val = self::cellValue($cell);
+                if ($val !== null && trim((string) (is_scalar($val) ? $val : '')) !== '') {
+                    $hasAnyValue = true;
+                }
+
+                $record[$fieldKey] = $val;
+            }
+
+            if ($hasAnyValue) {
+                yield $record;
+            }
+        }
+    }
+
+    /**
+     * Adds an error per missing required column. Returns false when the sheet has
+     * no recognised column at all, so its rows are not read.
+     *
+     * @param  array{required: list<string>, columns: array<string, string>}  $schema
+     * @param  array<int, string>  $columnMap
+     * @param  list<ImportError>  $structureErrors
+     */
+    private static function checkRequiredColumns(array $schema, array $columnMap, string $sheetName, array &$structureErrors): bool
+    {
         $presentFields = array_flip($columnMap);
         $missingRequired = false;
         foreach ($schema['required'] as $requiredHeader) {
@@ -235,56 +306,33 @@ final class Reader
             }
         }
 
-        if ($missingRequired && $columnMap === []) {
-            return [];
-        }
-
-        $rows = [];
-        $defaultRow = ['row' => 0];
-        foreach ($schema['columns'] as $fieldKey) {
-            $defaultRow[$fieldKey] = null;
-        }
-
-        if ($worksheet->getHighestRow() >= 2) {
-            foreach ($worksheet->getRowIterator(2) as $row) {
-                $rowIndex = $row->getRowIndex();
-                $cellIterator = $row->getCellIterator();
-                $cellIterator->setIterateOnlyExistingCells(true);
-
-                $record = $defaultRow;
-                $record['row'] = $rowIndex;
-                $hasAnyValue = false;
-
-                foreach ($cellIterator as $colLetter => $cell) {
-                    if (! isset($columnMap[$colLetter])) {
-                        continue;
-                    }
-
-                    $val = self::cellValue($cell);
-                    if ($val !== null && trim((string) (is_scalar($val) ? $val : '')) !== '') {
-                        $hasAnyValue = true;
-                    }
-
-                    $record[$columnMap[$colLetter]] = $val;
-                }
-
-                if ($hasAnyValue) {
-                    $rows[] = $record;
-                }
-            }
-        }
-
-        return $rows;
+        return ! ($missingRequired && $columnMap === []);
     }
 
+    /**
+     * Returns the cell value the way PhpSpreadsheet did: dates and times as Excel
+     * serial numbers, formulas as their cached result, empty cells as null.
+     */
     private static function cellValue(Cell $cell): mixed
     {
-        $val = $cell->getDataType() === DataType::TYPE_FORMULA
-            ? $cell->getCalculatedValue()
-            : $cell->getValue();
+        $val = $cell instanceof FormulaCell ? $cell->getComputedValue() : $cell->getValue();
 
-        if ($val instanceof RichText) {
-            return $val->getPlainText();
+        if ($cell instanceof ErrorCell) {
+            return null;
+        }
+
+        if ($val instanceof DateTimeInterface) {
+            return ExcelDate::PHPToExcel($val);
+        }
+
+        if ($val instanceof DateInterval) {
+            $seconds = ($val->days !== false ? $val->days : $val->d) * 86400 + $val->h * 3600 + $val->i * 60 + $val->s + $val->f;
+
+            return ($val->invert === 1 ? -1 : 1) * $seconds / 86400;
+        }
+
+        if ($val === '') {
+            return null;
         }
 
         return $val;

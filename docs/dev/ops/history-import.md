@@ -22,6 +22,14 @@ php artisan pos:import-history --push=<run>
 | `--rollback=<run>` | Reverts an import run using its run ID or JSON path. Refused if `--push` has already run for that import. |
 | `--push=<run>` | Queues the imported date range into `sync_outbox` for platform sync (`BackfillService::queueRange`). Requires an active `PlatformConnection`. Cannot be undone. |
 
+## Large files
+
+The reader streams the workbook row by row with OpenSpout (`App\Services\HistoryImport\Reader`). It reads only the header rows first, then reads each sheet's rows lazily while the validator works through them, so the file is never loaded into memory cell by cell. The validator keeps only the parsed orders and a few fields per item line, and the error report (`errors.xlsx`) is also written as a stream.
+
+PhpSpreadsheet is no longer used to read the file. It refused sheets whose unpacked XML exceeded a quarter of `memory_limit` («Zip member … over the limit»), and ran out of memory on files of a few megabytes.
+
+As a guide, a file with 100,000 orders and 300,000 item lines peaks at about 530 MB for both `--dry-run` and the real import. For bigger files, raise the limit for that one run: `php -d memory_limit=2G artisan pos:import-history <file> --dry-run`.
+
 ## What it writes
 
 To keep stock ledgers untouched and prevent model observers (`SyncOutboxObserver`, `Order::creating` terminal hook) from firing, the importer writes via chunked `DB::table(...)->insert()` calls inside one database transaction per business day:

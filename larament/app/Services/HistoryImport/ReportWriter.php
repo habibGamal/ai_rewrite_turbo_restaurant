@@ -5,6 +5,15 @@ namespace App\Services\HistoryImport;
 use App\Enums\OrderBehavior;
 use App\Orders\OrderTypeCatalog;
 use Illuminate\Support\Facades\File;
+use OpenSpout\Common\Entity\Cell\NumericCell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\CellAlignment;
+use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
+use OpenSpout\Common\Entity\Style\Color;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Writer as SpoutWriter;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
@@ -27,26 +36,42 @@ final class ReportWriter
      */
     public function writeErrors(string $path, array $errors): void
     {
-        $spreadsheet = new Spreadsheet;
-        $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('الأخطاء');
-        $sheet->setRightToLeft(true);
-        $sheet->freezePane('A2');
+        // Streamed with OpenSpout: a large file can produce tens of thousands of
+        // error rows, which PhpSpreadsheet would hold in memory cell by cell.
+        File::ensureDirectoryExists(dirname($path));
 
-        $headers = ['الورقة', 'الصف', 'العمود', 'الرسالة'];
-        $widths = [20, 10, 26, 65];
-        $this->writeHeaderRow($sheet, $headers, array_fill(0, 4, 'FFC00000'), $widths);
+        $writer = new SpoutWriter;
+        $writer->openToFile($path);
 
-        $rowIdx = 2;
-        foreach ($errors as $error) {
-            $sheet->setCellValueExplicit("A{$rowIdx}", $error->sheet, DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("B{$rowIdx}", $error->row, DataType::TYPE_NUMERIC);
-            $sheet->setCellValueExplicit("C{$rowIdx}", $error->column, DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("D{$rowIdx}", $error->message, DataType::TYPE_STRING);
-            $rowIdx++;
+        try {
+            $sheet = $writer->getCurrentSheet();
+            $sheet->setName('الأخطاء');
+            $sheet->setSheetView((new SheetView)->setRightToLeft(true)->setFreezeRow(2));
+            foreach ([20, 10, 26, 65] as $idx => $width) {
+                $sheet->setColumnWidth($width, $idx + 1);
+            }
+
+            $headerStyle = (new Style)
+                ->setFontBold()
+                ->setFontSize(12)
+                ->setFontColor(Color::WHITE)
+                ->setBackgroundColor('C00000')
+                ->setCellAlignment(CellAlignment::CENTER)
+                ->setCellVerticalAlignment(CellVerticalAlignment::CENTER)
+                ->setShouldWrapText();
+            $writer->addRow(Row::fromValues(['الورقة', 'الصف', 'العمود', 'الرسالة'], $headerStyle)->setHeight(34));
+
+            foreach ($errors as $error) {
+                $writer->addRow(new Row([
+                    new StringCell($error->sheet, null),
+                    new NumericCell($error->row, null),
+                    new StringCell($error->column, null),
+                    new StringCell($error->message, null),
+                ]));
+            }
+        } finally {
+            $writer->close();
         }
-
-        $this->saveSpreadsheet($spreadsheet, $path);
     }
 
     /**

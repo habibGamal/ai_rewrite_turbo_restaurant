@@ -30,6 +30,7 @@
         "laravel/tinker": "^2.9",
         "maatwebsite/excel": "^3.1",
         "mike42/escpos-php": "^4.0",
+        "openspout/openspout": "^4.23",
         "spatie/browsershot": "^5.0",
         "spatie/laravel-permission": "6.25",
         "tightenco/ziggy": "^2.0",
