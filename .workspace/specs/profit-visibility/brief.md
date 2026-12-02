@@ -1,9 +1,10 @@
 # Brief: permission to hide profit in reports
 
 Requested by Habib (2026-12-02): "i want a permission to hide/show the profit or revenue in all reports".
-Scope of THIS brief: **profit** (profit, margin %, cost of sales / unit cost shown next to sales). Revenue
-hiding is pending Habib's answer and is NOT part of this brief. Keep the design so a sibling
-`view_revenue` permission could be added later the same way.
+Scope: **profit** (profit, margin %, cost of sales / unit cost shown next to sales) **and net/total revenue
+figures** (e.g. «صافي الإيراد» in the equipment report, any "net income" total). Habib's answer (2026-12-02):
+total sales stay visible; ONE permission hides anything related to profit or total revenue. Keep visible:
+sales totals, order totals, and the «إيرادات أخرى» cash entries cashiers record in a shift.
 
 App: `larament/` (Laravel 11, Filament 5, Pest 4, spatie/laravel-permission). Another branch is adding
 barcodes to reports in parallel: keep edits minimal and local (no reformatting of untouched code,
