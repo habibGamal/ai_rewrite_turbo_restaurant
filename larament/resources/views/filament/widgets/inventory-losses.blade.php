@@ -59,6 +59,9 @@
                         <thead>
                             <tr class="text-xs text-gray-500 dark:text-gray-400">
                                 <th class="{{ $th }}">الصنف</th>
+                                @if ($barcodes !== null)
+                                    <th class="{{ $th }}">الباركود</th>
+                                @endif
                                 <th class="{{ $th }}">كمية الهالك</th>
                                 <th class="{{ $th }}">صافي عجز الجرد</th>
                                 <th class="{{ $th }}">الفاقد (ج.م)</th>
@@ -75,6 +78,9 @@
                                     <td class="px-2 py-2 font-semibold">
                                         <x-filament::link :href="ItemLedgerReport::getUrl(['filters' => $ledgerFilters($item['product_id'])])">{{ $item['name'] }}</x-filament::link>
                                     </td>
+                                    @if ($barcodes !== null)
+                                        <td class="{{ $td }} font-mono text-gray-600 dark:text-gray-300" dir="ltr">{{ ($barcodes[$item['product_id']] ?? '') !== '' ? $barcodes[$item['product_id']] : '—' }}</td>
+                                    @endif
                                     <td class="{{ $td }}">{{ $qty($item['waste_qty']) }}</td>
                                     <td class="{{ $td }}">{{ $qty($item['shortage_qty']) }}</td>
                                     <td class="{{ $td }} font-semibold">{{ $money($item['loss']) }}</td>
@@ -144,6 +150,9 @@
                         <thead>
                             <tr class="text-xs text-gray-500 dark:text-gray-400">
                                 <th class="{{ $th }}">الصنف</th>
+                                @if ($barcodes !== null)
+                                    <th class="{{ $th }}">الباركود</th>
+                                @endif
                                 <th class="{{ $th }}">مرات العجز</th>
                                 <th class="{{ $th }}">الكمية</th>
                                 <th class="{{ $th }}">القيمة (ج.م)</th>
@@ -156,6 +165,9 @@
                                     <td class="px-2 py-2 font-semibold">
                                         <x-filament::link :href="ItemLedgerReport::getUrl(['filters' => $ledgerFilters($row['product_id'])])">{{ $row['name'] }}</x-filament::link>
                                     </td>
+                                    @if ($barcodes !== null)
+                                        <td class="{{ $td }} font-mono text-gray-600 dark:text-gray-300" dir="ltr">{{ ($barcodes[$row['product_id']] ?? '') !== '' ? $barcodes[$row['product_id']] : '—' }}</td>
+                                    @endif
                                     <td class="{{ $td }}"><x-filament::badge size="sm" color="danger">{{ $row['counts'] }}</x-filament::badge></td>
                                     <td class="{{ $td }}">{{ $qty($row['quantity']) }}</td>
                                     <td class="{{ $td }} font-semibold">{{ $money($row['value']) }}</td>
@@ -178,6 +190,9 @@
                             <thead>
                                 <tr class="text-xs text-gray-500 dark:text-gray-400">
                                     <th class="{{ $th }}">الصنف</th>
+                                    @if ($barcodes !== null)
+                                        <th class="{{ $th }}">الباركود</th>
+                                    @endif
                                     <th class="{{ $th }}">الرصيد</th>
                                     <th class="{{ $th }}">القيمة (ج.م)</th>
                                     <th class="{{ $th }}">آخر بيع</th>
@@ -189,6 +204,9 @@
                                         <td class="px-2 py-2 font-semibold">
                                             <x-filament::link :href="ItemLedgerReport::getUrl(['filters' => $ledgerFilters($row['product_id'])])">{{ $row['name'] }}</x-filament::link>
                                         </td>
+                                        @if ($barcodes !== null)
+                                            <td class="{{ $td }} font-mono text-gray-600 dark:text-gray-300" dir="ltr">{{ ($barcodes[$row['product_id']] ?? '') !== '' ? $barcodes[$row['product_id']] : '—' }}</td>
+                                        @endif
                                         <td class="{{ $td }}">{{ $qty($row['quantity']) }}</td>
                                         <td class="{{ $td }} font-semibold">{{ $money($row['value']) }}</td>
                                         <td class="{{ $td }}">{{ $row['last_sale'] ? $row['last_sale'].' (من '.$row['days'].' يوم)' : 'متباعش خالص' }}</td>

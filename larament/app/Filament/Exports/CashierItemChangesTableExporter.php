@@ -2,6 +2,7 @@
 
 namespace App\Filament\Exports;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\Order;
 use App\Models\OrderItemChange;
 use Filament\Actions\Exports\ExportColumn;
@@ -26,6 +27,8 @@ class CashierItemChangesTableExporter extends Exporter
             ExportColumn::make('product_name')
                 ->label('اسم المنتج')
                 ->state(fn (OrderItemChange $record): string => $record->product_name ?? '—'),
+
+            ...ProductBarcodeColumn::exportWhenEnabled('product.barcode'),
 
             ExportColumn::make('change_type')
                 ->label('نوع الحركة')

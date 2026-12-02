@@ -39,6 +39,7 @@ export interface Product {
     unit: string;
     printer_id?: number;
     legacy: boolean;
+    barcode?: string | null;
 }
 
 export interface Customer {
@@ -69,6 +70,7 @@ export interface OrderItem {
     quantity: number;
     price: number;
     notes?: string;
+    barcode?: string | null;
     product: Product;
     kitchen_status?: 'ready' | 'in_progress' | null;
 }
@@ -236,6 +238,8 @@ export interface OrderItemData {
     notes?: string;
     initial_quantity?: number;
     kitchen_status?: 'ready' | 'in_progress' | null;
+    barcode?: string | null;
+    product?: Product;
 }
 
 export type OrderItemAction =
@@ -267,6 +271,7 @@ export interface FeatureFlags {
     terminal_separation: boolean;
     deferred_payment?: boolean;
     returns?: boolean;
+    product_barcodes?: boolean;
 }
 
 export type ModuleKey =

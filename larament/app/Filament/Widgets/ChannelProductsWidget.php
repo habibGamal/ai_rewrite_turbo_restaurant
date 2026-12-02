@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Services\ChannelPerformanceReportService;
+use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
@@ -46,6 +47,7 @@ class ChannelProductsWidget extends Widget
             'channel' => $channel,
             'by' => $by,
             'products' => $top[$channel] ?? [],
+            'showBarcode' => app(FeatureService::class)->productBarcodesEnabled(),
         ];
     }
 }

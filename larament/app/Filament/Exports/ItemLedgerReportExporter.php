@@ -3,6 +3,7 @@
 namespace App\Filament\Exports;
 
 use App\Enums\InventoryMovementOperation;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\InventoryItemMovement;
 use App\Models\User;
 use App\Services\Reports\Inventory\ItemLedgerReportService;
@@ -23,6 +24,8 @@ class ItemLedgerReportExporter extends Exporter
 
             ExportColumn::make('product.name')
                 ->label('الصنف'),
+
+            ...ProductBarcodeColumn::exportWhenEnabled('product.barcode'),
 
             ExportColumn::make('warehouse.name')
                 ->label('المخزن'),

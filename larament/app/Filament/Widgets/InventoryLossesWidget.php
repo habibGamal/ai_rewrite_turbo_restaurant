@@ -2,6 +2,8 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\Product;
+use App\Services\FeatureService;
 use App\Services\Reports\Inventory\InventoryInsightsReportService;
 use App\Services\Reports\Inventory\InventoryReportFilters;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -32,13 +34,28 @@ class InventoryLossesWidget extends Widget
         $service = app(InventoryInsightsReportService::class);
         $filters = InventoryReportFilters::fromArray($this->pageFilters);
 
+        $items = $service->topLossItems($filters);
+        $repeated = $service->repeatedShortages($filters);
+        $slowMoving = $service->retail() ? $service->slowMoving($filters) : null;
+
+        $barcodes = null;
+        if (app(FeatureService::class)->productBarcodesEnabled()) {
+            $productIds = array_values(array_unique(array_merge(
+                array_column($items, 'product_id'),
+                array_column($repeated, 'product_id'),
+                array_column($slowMoving ?? [], 'product_id'),
+            )));
+            $barcodes = $productIds === [] ? [] : Product::query()->whereIn('id', $productIds)->pluck('barcode', 'id')->all();
+        }
+
         return [
             'trend' => $service->lossTrend($filters),
-            'items' => $service->topLossItems($filters),
+            'items' => $items,
             'reasons' => $service->wasteReasons($filters),
-            'repeated' => $service->repeatedShortages($filters),
+            'repeated' => $repeated,
             'restaurant' => $service->restaurant(),
-            'slowMoving' => $service->retail() ? $service->slowMoving($filters) : null,
+            'slowMoving' => $slowMoving,
+            'barcodes' => $barcodes,
             'slowDays' => InventoryInsightsReportService::SLOW_MOVING_DAYS,
             'ledgerFilters' => fn (int $productId): array => $filters->toLedgerFilters($productId),
         ];

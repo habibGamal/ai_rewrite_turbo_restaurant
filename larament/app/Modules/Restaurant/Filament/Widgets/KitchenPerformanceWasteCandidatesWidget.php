@@ -2,6 +2,7 @@
 
 namespace App\Modules\Restaurant\Filament\Widgets;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\KitchenStation;
 use App\Models\KitchenTicketItem;
 use App\Modules\Restaurant\Services\KitchenPerformanceReportService;
@@ -45,6 +46,9 @@ class KitchenPerformanceWasteCandidatesWidget extends BaseWidget
                     ->weight('bold')
                     ->searchable()
                     ->sortable(),
+
+                ProductBarcodeColumn::make('barcode')
+                    ->searchable(),
 
                 TextColumn::make('quantity')
                     ->label('الكمية')
@@ -96,9 +100,11 @@ class KitchenPerformanceWasteCandidatesWidget extends BaseWidget
         $search = trim((string) ($this->getTableSearch() ?? ''));
         if ($search !== '') {
             $searchLower = mb_strtolower($search);
-            $rows = array_values(array_filter($rows, function (array $row) use ($searchLower): bool {
+            $includeBarcode = ProductBarcodeColumn::enabled();
+            $rows = array_values(array_filter($rows, function (array $row) use ($searchLower, $includeBarcode): bool {
                 return str_contains(mb_strtolower((string) $row['product_name']), $searchLower)
-                    || str_contains(mb_strtolower((string) $row['station_name']), $searchLower);
+                    || str_contains(mb_strtolower((string) $row['station_name']), $searchLower)
+                    || ($includeBarcode && str_contains(mb_strtolower((string) ($row['barcode'] ?? '')), $searchLower));
             }));
         }
 
@@ -139,6 +145,7 @@ class KitchenPerformanceWasteCandidatesWidget extends BaseWidget
             ->map(fn (array $row, int $index): array => [
                 $arrayKeyName => 'waste-'.(($page - 1) * $perPage + $index),
                 'product_name' => $row['product_name'],
+                'barcode' => $row['barcode'] ?? null,
                 'quantity' => $row['quantity'],
                 'station_name' => $row['station_name'],
                 'target_minutes' => $row['target_minutes'],

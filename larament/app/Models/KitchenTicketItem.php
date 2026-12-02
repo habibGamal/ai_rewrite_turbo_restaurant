@@ -7,6 +7,7 @@ use App\Enums\KitchenItemStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Branch-local kitchen ticket line. Not synced (no HasSyncUuid).
@@ -23,15 +24,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property KitchenItemKind $kind
  * @property KitchenItemStatus $status
  * @property int $target_minutes
- * @property \Illuminate\Support\Carbon $sent_at
- * @property \Illuminate\Support\Carbon|null $done_at
- * @property \Illuminate\Support\Carbon|null $voided_at
+ * @property Carbon $sent_at
+ * @property Carbon|null $done_at
+ * @property Carbon|null $voided_at
  * @property int|null $done_by
  * @property bool $voided_after_done
  * @property bool $needs_ack
  * @property bool $auto_finished
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class KitchenTicketItem extends Model
 {
@@ -82,6 +83,7 @@ class KitchenTicketItem extends Model
         return $this->belongsTo(KitchenTicketRound::class, 'kitchen_ticket_round_id');
     }
 
+    /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

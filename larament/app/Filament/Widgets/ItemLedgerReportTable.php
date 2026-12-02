@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\InventoryMovementOperation;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ItemLedgerReportExporter;
 use App\Models\InventoryItemMovement;
 use App\Services\Reports\Inventory\ItemLedgerReportService;
@@ -47,6 +48,9 @@ class ItemLedgerReportTable extends BaseWidget
                     ->label('الصنف')
                     ->searchable()
                     ->toggleable(),
+
+                ProductBarcodeColumn::make('product.barcode')
+                    ->searchable(),
 
                 TextColumn::make('document_type')
                     ->label('نوع المستند')

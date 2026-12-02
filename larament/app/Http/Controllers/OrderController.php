@@ -323,6 +323,8 @@ class OrderController extends Controller
                 $productId = (int) $item->getAttribute('product_id');
                 $itemArray = $item->toArray();
                 $itemArray['kitchen_status'] = $order->getItemKitchenStatus($productId);
+                $product = $item->relationLoaded('product') ? $item->getRelation('product') : null;
+                $itemArray['barcode'] = $product instanceof Product ? $product->barcode : null;
 
                 return $itemArray;
             })->all();

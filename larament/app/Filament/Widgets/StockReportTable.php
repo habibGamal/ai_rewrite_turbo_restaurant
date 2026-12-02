@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\StockReportExporter;
 use App\Services\Reports\StockReportService;
 use Filament\Actions\Action;
@@ -63,6 +64,11 @@ class StockReportTable extends BaseWidget
                     })
                     ->weight('medium')
                     ->color('primary'),
+
+                ProductBarcodeColumn::make('barcode')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where('products.barcode', 'like', "%{$search}%");
+                    }),
 
                 TextColumn::make('category.name')
                     ->label('التصنيف')

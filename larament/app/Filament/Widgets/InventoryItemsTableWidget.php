@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Pages\Reports\ItemLedgerReport;
 use App\Models\Product;
 use App\Services\Reports\Inventory\InventoryMovementsReportService;
@@ -43,6 +44,8 @@ class InventoryItemsTableWidget extends TableWidget
                     ->sortable()
                     ->weight('medium')
                     ->description(fn (Product $record): string => trim(($record->getAttribute('category_name') ?? '').' · '.($units[$record->unit] ?? $record->unit), ' ·')),
+                ProductBarcodeColumn::make('barcode')
+                    ->searchable(),
                 $quantity(TextColumn::make('opening_qty')->label('أول المدة')),
                 $quantity(TextColumn::make('in_qty')->label('وارد'))->color('success'),
                 $quantity(TextColumn::make('out_qty')->label('صادر'))->color('warning'),

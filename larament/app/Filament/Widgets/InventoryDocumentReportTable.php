@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Costing\CostingMethod;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\InventoryDocumentReportExporter;
 use App\Filament\Pages\Reports\InventoryDocumentReport;
 use App\Services\Reports\StockReportService;
@@ -48,6 +49,11 @@ abstract class InventoryDocumentReportTable extends TableWidget
         $dates = StockReportService::resolveDates($this->pageFilters['startDate'] ?? null, $this->pageFilters['endDate'] ?? null);
         $columns = [];
         foreach (static::$reportExporter::columnDefinitions() as $name => [$label, $type]) {
+            if ($type === 'barcode') {
+                $columns[] = ProductBarcodeColumn::make($name)->searchable();
+
+                continue;
+            }
             $column = TextColumn::make($name)->label($label)->sortable();
             if ($type === 'text') {
                 $column->searchable();
