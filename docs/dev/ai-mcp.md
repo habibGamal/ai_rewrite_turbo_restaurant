@@ -43,7 +43,8 @@ Refresh tokens last 30 days, so a connection stays alive 30 days after its last 
 - `get_business_context`, `sales_breakdown` (`group_by=payment_method`), `shifts`, `orders`, and `returns_analysis` resolve configurable payment method codes and Arabic labels dynamically through `PaymentMethodCatalog`.
 - `ReadOnlyQuery` accepts a single `SELECT`, runs it in a read-only transaction with a 5-second timeout and returns at most 500 rows.
 - Optional separate MySQL user: set `DB_AI_USERNAME` / `DB_AI_PASSWORD` and create it with the statements printed by `php artisan mcp:readonly-grants [username] [--host=]` (`GRANT SELECT` on the views only). Empty = the default connection, still read-only.
-- The views are created by migration on MySQL. On SQLite (tests) `AiViews::ensure()` creates them lazily, because SQLite refuses later table rebuilds while a view reads the table. When a view changes, add a migration that recreates it.
+- The views are created by migration on MySQL. On SQLite (tests) `AiViews::ensure()` creates them lazily, because SQLite refuses later table rebuilds while a view reads the table. When a view changes, add a migration that recreates it with `AiViews::installAvailable()`.
+- Migrations call `installAvailable()`, never `install()`. The view definitions always follow the latest schema, so an older migration can run before a table or column a view reads exists (for example `ai_payment_methods` before `payment_methods`). `installAvailable()` skips those views and returns their names; the later migration, or `ensure()` on first use, creates them.
 
 ## Admin pages
 

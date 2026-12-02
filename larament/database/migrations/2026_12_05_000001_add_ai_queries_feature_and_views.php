@@ -29,8 +29,10 @@ return new class extends Migration
 
         // SQLite creates them on first use (AiViews::ensure): it would refuse
         // the table rebuilds later migrations do while a view reads the table.
+        // Views whose tables a later migration creates are skipped here and
+        // created by that later migration (installAvailable).
         if (DB::connection()->getDriverName() !== 'sqlite') {
-            AiViews::install();
+            AiViews::installAvailable();
         }
     }
 
