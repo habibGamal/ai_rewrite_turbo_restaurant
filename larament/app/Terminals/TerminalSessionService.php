@@ -66,6 +66,10 @@ class TerminalSessionService
      */
     public function openDrawer(Terminal $terminal, User $user, float $openingCash): TerminalSession
     {
+        if (! UserTerminalLock::allowsTerminal($user, (int) $terminal->getKey())) {
+            throw new TerminalException(UserTerminalLock::denialMessage($user));
+        }
+
         return DB::transaction(function () use ($terminal, $user, $openingCash): TerminalSession {
             $shifts = app(ShiftService::class);
             $shift = $shifts->getCurrentShift();
@@ -109,6 +113,10 @@ class TerminalSessionService
     {
         return DB::transaction(function () use ($session, $to, $note): TerminalSessionHandover {
             $session = TerminalSession::query()->lockForUpdate()->with('terminal')->findOrFail($session->getKey());
+
+            if (! UserTerminalLock::allowsTerminal($to, (int) $session->terminal_id)) {
+                throw new TerminalException(UserTerminalLock::denialMessage($to));
+            }
 
             if (! $session->isOpen()) {
                 throw new TerminalException('منفذ البيع هذا مغلق.');

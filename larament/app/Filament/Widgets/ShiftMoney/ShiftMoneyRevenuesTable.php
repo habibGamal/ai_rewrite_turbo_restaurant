@@ -6,6 +6,7 @@ use App\Enums\RevenueMethod;
 use App\Filament\Widgets\ShiftMoney\Concerns\InteractsWithSelectedShift;
 use App\Models\Revenue;
 use App\Models\RevenueType;
+use App\Services\Reports\ReportTerminalScope;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
@@ -39,7 +40,10 @@ class ShiftMoneyRevenuesTable extends BaseWidget
         $shiftId = $this->selectedShift()->id ?? 0;
 
         return $table
-            ->query(Revenue::query()->where('shift_id', $shiftId)->with(['revenueType', 'user', 'terminalSession.terminal']))
+            ->query(app(ReportTerminalScope::class)->money(
+                Revenue::query()->where('shift_id', $shiftId)->with(['revenueType', 'user', 'terminalSession.terminal']),
+                'revenues.terminal_session_id',
+            ))
             ->columns([
                 TextColumn::make('revenueType.name')->label('بند الإيراد'),
                 $this->drawerColumn(),

@@ -6,6 +6,7 @@ use App\Models\Shift;
 use App\Models\TerminalSession;
 use App\Services\FeatureService;
 use App\Services\ShiftMoneyService;
+use App\Terminals\UserTerminalLock;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -29,7 +30,19 @@ trait InteractsWithSelectedShift
     {
         $id = $this->pageFilters['shift_id'] ?? null;
 
-        return $id ? Shift::query()->with('user')->find($id) : null;
+        if (! $id) {
+            return null;
+        }
+
+        $lockedTerminalId = UserTerminalLock::forUser();
+
+        return Shift::query()
+            ->with('user')
+            ->when(
+                $lockedTerminalId !== null,
+                fn ($query) => $query->whereHas('terminalSessions', fn ($sessions) => $sessions->where('terminal_id', $lockedTerminalId)),
+            )
+            ->find($id);
     }
 
     protected function shiftMoney(): ShiftMoneyService
@@ -71,8 +84,11 @@ trait InteractsWithSelectedShift
                     return [];
                 }
 
+                $lockedTerminalId = UserTerminalLock::forUser();
+
                 return TerminalSession::query()
                     ->where('shift_id', $shift->id)
+                    ->when($lockedTerminalId !== null, fn ($query) => $query->where('terminal_id', $lockedTerminalId))
                     ->with(['terminal', 'user'])
                     ->orderBy('opened_at')
                     ->get()

@@ -10,10 +10,12 @@ use App\Models\Revenue;
 use App\Models\Shift;
 use App\Models\TerminalSession;
 use App\Models\User;
+use App\Services\Reports\ReportTerminalScope;
 use App\Sync\DateDocument;
 use App\Sync\DocumentType;
 use App\Sync\Outbox;
 use App\Terminals\TerminalSessionService;
+use App\Terminals\UserTerminalLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -86,15 +88,24 @@ class ShiftMoneyService
     private function drawerOf(Shift $shift, array $data): ?int
     {
         $id = $data['terminal_session_id'] ?? null;
+        $lockedTerminalId = UserTerminalLock::forUser();
 
         if ($id === null || $id === '') {
+            if ($lockedTerminalId !== null) {
+                throw ValidationException::withMessages(['terminal_session_id' => 'اختر منفذ البيع.']);
+            }
+
             return null;
         }
 
-        $exists = TerminalSession::query()->where('shift_id', $shift->id)->whereKey((int) $id)->exists();
+        $session = TerminalSession::query()->where('shift_id', $shift->id)->whereKey((int) $id)->first();
 
-        if (! $exists) {
+        if ($session === null) {
             throw ValidationException::withMessages(['terminal_session_id' => 'منفذ البيع هذا لا يتبع هذه الوردية.']);
+        }
+
+        if ($lockedTerminalId !== null && (int) $session->terminal_id !== $lockedTerminalId) {
+            throw ValidationException::withMessages(['terminal_session_id' => UserTerminalLock::denialMessage()]);
         }
 
         return (int) $id;
@@ -130,6 +141,8 @@ class ShiftMoneyService
      */
     public function updateExpense(Expense $expense, array $data, ?string $reason = null): Expense
     {
+        $this->authorizeTerminalRow($expense);
+
         return $this->change($this->shiftOf($expense), $reason, function (Shift $shift) use ($expense, $data, $reason): Expense {
             $changes = array_intersect_key($data, array_flip(['expence_type_id', 'amount', 'notes']));
             if (array_key_exists('terminal_session_id', $data)) {
@@ -143,6 +156,8 @@ class ShiftMoneyService
 
     public function deleteExpense(Expense $expense, ?string $reason = null): void
     {
+        $this->authorizeTerminalRow($expense);
+
         $this->change($this->shiftOf($expense), $reason, function (Shift $shift) use ($expense, $reason): void {
             AuditLogger::deleted($expense, $reason, self::CONTEXT, $shift);
             $expense->delete();
@@ -176,6 +191,8 @@ class ShiftMoneyService
      */
     public function updateRevenue(Revenue $revenue, array $data, ?string $reason = null): Revenue
     {
+        $this->authorizeTerminalRow($revenue);
+
         return $this->change($this->shiftOf($revenue), $reason, function (Shift $shift) use ($revenue, $data, $reason): Revenue {
             $changes = array_intersect_key($data, array_flip(['revenue_type_id', 'amount', 'method', 'notes']));
             if (array_key_exists('terminal_session_id', $data)) {
@@ -189,6 +206,8 @@ class ShiftMoneyService
 
     public function deleteRevenue(Revenue $revenue, ?string $reason = null): void
     {
+        $this->authorizeTerminalRow($revenue);
+
         $this->change($this->shiftOf($revenue), $reason, function (Shift $shift) use ($revenue, $reason): void {
             AuditLogger::deleted($revenue, $reason, self::CONTEXT, $shift);
             $revenue->delete();
@@ -203,12 +222,16 @@ class ShiftMoneyService
      */
     public function summary(Shift $shift): array
     {
+        $scope = app(ReportTerminalScope::class);
         $stats = $this->reports->calculateShiftStats($shift);
         $closed = $this->isClosed($shift);
         $expected = round((float) $stats['availableCash'], 2);
+        $startCash = $scope->active()
+            ? $scope->openingCash([$shift->id])
+            : (float) $shift->start_cash;
 
         return [
-            'start_cash' => round((float) $shift->start_cash, 2),
+            'start_cash' => round((float) $startCash, 2),
             'expected_cash' => $expected,
             'closed' => $closed,
             'expenses' => round((float) $stats['expenses'], 2),
@@ -265,6 +288,20 @@ class ShiftMoneyService
         }
     }
 
+    private function authorizeTerminalRow(Expense|Revenue $row): void
+    {
+        $lockedTerminalId = UserTerminalLock::forUser();
+        if ($lockedTerminalId === null) {
+            return;
+        }
+
+        $row->loadMissing('terminalSession:id,terminal_id');
+        $session = $row->terminalSession;
+        if (($session !== null ? (int) $session->terminal_id : 0) !== $lockedTerminalId) {
+            throw new AuthorizationException(UserTerminalLock::denialMessage());
+        }
+    }
+
     /**
      * New expected cash from the same formula the shift was closed with.
      * Counted cash and shortage are legacy and no longer kept up to date.
@@ -272,7 +309,9 @@ class ShiftMoneyService
     private function recompute(Shift $shift, string $reason): void
     {
         $original = $shift->getOriginal();
-        $endCash = round((float) $this->reports->calculateShiftStats($shift)['availableCash'], 2);
+        $endCash = round((float) app(ReportTerminalScope::class)->unscoped(
+            fn () => $this->reports->calculateShiftStats($shift)['availableCash'],
+        ), 2);
 
         $attributes = [
             'end_cash' => $endCash,

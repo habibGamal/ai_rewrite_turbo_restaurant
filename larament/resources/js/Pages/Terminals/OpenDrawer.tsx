@@ -17,6 +17,7 @@ interface OpenDrawerProps {
     terminal: { id: number; name: string };
     hasShift: boolean;
     canOpen: boolean;
+    lockError?: string | null;
     canEndShift: boolean;
     canCloseOthers: boolean;
     sessions: DrawerSession[];
@@ -29,6 +30,7 @@ const OpenDrawer: React.FC<OpenDrawerProps> = ({
     terminal,
     hasShift,
     canOpen,
+    lockError,
     canEndShift,
     canCloseOthers,
     sessions,
@@ -69,7 +71,9 @@ const OpenDrawer: React.FC<OpenDrawerProps> = ({
                             message="لا توجد وردية مفتوحة. فتح منفذ البيع هذا سيبدأ وردية جديدة."
                         />
                     )}
-                    {canOpen ? (
+                    {lockError ? (
+                        <Alert type="error" showIcon message={lockError} />
+                    ) : canOpen ? (
                         <Form layout="vertical" onFinish={openDrawer}>
                             <Form.Item
                                 label="الرصيد الافتتاحي (الفكة)"

@@ -20,6 +20,7 @@ interface IndexProps {
     currentShift: { id: number };
     defaultTab?: string | null;
     kdsCashierStatusEnabled?: boolean;
+    lockedTerminalId?: number | null;
     auth: {
         user: User;
     };
@@ -47,13 +48,19 @@ const OrdersIndex: React.FC<IndexProps> = ({
     const pageProps = usePage().props as {
         tabsOrientation?: 'horizontal' | 'vertical';
         terminal?: TerminalInfo | null;
+        lockedTerminalId?: number | null;
     };
     const terminal = pageProps.terminal ?? null;
+    const lockedTerminalId = pageProps.lockedTerminalId ?? null;
     const [deviceOnly, setDeviceOnly] = useState(false);
     const [closeDrawerOpen, setCloseDrawerOpen] = useState(false);
     const [switchOpen, setSwitchOpen] = useState(false);
     const visibleOrders =
-        terminal && deviceOnly ? orders.filter((order) => order.terminal_id === terminal.id) : orders;
+        lockedTerminalId !== null
+            ? orders.filter((order) => order.terminal_id === lockedTerminalId)
+            : terminal && deviceOnly
+              ? orders.filter((order) => order.terminal_id === terminal.id)
+              : orders;
     const effectiveOrientation = tabsOrientation ?? pageProps.tabsOrientation ?? 'horizontal';
     const isVertical = effectiveOrientation === 'vertical';
     const { user } = auth;
@@ -202,10 +209,12 @@ const OrdersIndex: React.FC<IndexProps> = ({
                                     ? ` · من ${new Date(terminal.openedAt).toLocaleTimeString('ar-EG')}`
                                     : ''}
                             </span>
-                            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                                <Switch size="small" checked={deviceOnly} onChange={setDeviceOnly} />
-                                طلبات هذا الجهاز
-                            </span>
+                            {lockedTerminalId === null && (
+                                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                                    <Switch size="small" checked={deviceOnly} onChange={setDeviceOnly} />
+                                    طلبات هذا الجهاز
+                                </span>
+                            )}
                             <Button onClick={() => setSwitchOpen(true)}>تبديل الكاشير</Button>
                             <Button onClick={() => setCloseDrawerOpen(true)}>إغلاق منفذ البيع</Button>
                         </div>

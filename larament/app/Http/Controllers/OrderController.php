@@ -21,6 +21,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Region;
 use App\Models\Shift;
+use App\Models\TerminalSession;
 use App\Models\User;
 use App\Modules\BusinessType;
 use App\Orders\Behaviors\ProvidesTabData;
@@ -48,6 +49,7 @@ use App\Services\ShiftLoggingService;
 use App\Services\ShiftService;
 use App\Terminals\TerminalSeparation;
 use App\Terminals\TerminalSessionResolver;
+use App\Terminals\UserTerminalLock;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -101,6 +103,7 @@ class OrderController extends Controller
             'expenses' => fn () => $this->deskExpenses($currentShift, $user),
             'expenseTypes' => fn () => $user->canSeeTab('system:expenses') ? ExpenceType::all() : [],
             'kdsCashierStatusEnabled' => fn (): bool => setting(SettingKey::KDS_CASHIER_STATUS_ENABLED) === 'true',
+            'lockedTerminalId' => fn (): ?int => UserTerminalLock::forUser($user),
         ]);
     }
 
@@ -110,10 +113,14 @@ class OrderController extends Controller
     private function deskOrders(Shift $currentShift, User $user): array
     {
         $separation = app(TerminalSeparation::class);
+        $lockedTerminalId = UserTerminalLock::forUser($user);
 
         $orders = [];
         foreach ($this->orderService->getShiftOrders($currentShift->id) as $order) {
             if (! $order instanceof Order || ! $this->orderVisibleOnDesk($order, $user) || ! $separation->canAct($order)) {
+                continue;
+            }
+            if ($lockedTerminalId !== null && (int) $order->terminal_id !== $lockedTerminalId) {
                 continue;
             }
 
@@ -136,9 +143,13 @@ class OrderController extends Controller
         }
 
         $separation = app(TerminalSeparation::class);
+        $lockedTerminalId = UserTerminalLock::forUser($user);
         $receivables = [];
         foreach ($this->orderRepository->receivablesForTypes($this->catalog->creditCodes()) as $order) {
             if (! $separation->canAct($order)) {
+                continue;
+            }
+            if ($lockedTerminalId !== null && (int) $order->terminal_id !== $lockedTerminalId) {
                 continue;
             }
             $receivables[] = $this->receivablePayload($order);
@@ -157,11 +168,25 @@ class OrderController extends Controller
         }
 
         $drawer = app(TerminalSessionResolver::class)->current();
+        $lockedTerminalId = UserTerminalLock::forUser($user);
 
         return Expense::with('expenceType')
             ->where('shift_id', $currentShift->id)
-            // With several drawers each one lists its own expenses.
-            ->when($drawer !== null && app(FeatureService::class)->multiTerminalEnabled(), fn ($query) => $query->where('terminal_session_id', $drawer->getKey()))
+            ->when(
+                $lockedTerminalId !== null,
+                fn ($query) => $query->whereIn(
+                    'terminal_session_id',
+                    TerminalSession::query()
+                        ->where('shift_id', $currentShift->id)
+                        ->where('terminal_id', $lockedTerminalId)
+                        ->select('id'),
+                ),
+                // With several drawers each one lists its own expenses.
+                fn ($query) => $query->when(
+                    $drawer !== null && app(FeatureService::class)->multiTerminalEnabled(),
+                    fn ($q) => $q->where('terminal_session_id', $drawer->getKey()),
+                ),
+            )
             ->orderBy('created_at', 'desc')
             ->get();
     }
@@ -248,11 +273,13 @@ class OrderController extends Controller
     private function instantPayload(Shift $shift, string $code): array
     {
         $user = $this->deskUser();
+        $lockedTerminalId = UserTerminalLock::forUser($user);
         $row = $this->catalog->find($code);
         $last = Order::query()
             ->where('shift_id', $shift->id)
             ->where('type', $code)
             ->where('user_id', $user->id)
+            ->when($lockedTerminalId !== null, fn ($query) => $query->where('terminal_id', $lockedTerminalId))
             ->where('status', OrderStatus::COMPLETED)
             ->latest('id')
             ->first();
@@ -269,7 +296,20 @@ class OrderController extends Controller
                 'change' => null,
             ] : null,
             'heldCount' => HeldSale::query()->where('shift_id', $shift->id)
-                ->when(app(TerminalSessionResolver::class)->current()?->id, fn ($query, int $session) => $query->where('terminal_session_id', $session))
+                ->when(
+                    $lockedTerminalId !== null,
+                    fn ($query) => $query->whereIn(
+                        'terminal_session_id',
+                        TerminalSession::query()
+                            ->where('shift_id', $shift->id)
+                            ->where('terminal_id', $lockedTerminalId)
+                            ->select('id'),
+                    ),
+                    fn ($query) => $query->when(
+                        app(TerminalSessionResolver::class)->current()?->id,
+                        fn ($q, int $session) => $q->where('terminal_session_id', $session),
+                    ),
+                )
                 ->count(),
             'credit' => $row->creditFlags(),
             'can' => [
