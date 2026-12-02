@@ -3,9 +3,9 @@
 namespace App\Filament\Widgets\Concerns;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -84,7 +84,7 @@ trait ScopedOrderPayments
     {
         return SelectFilter::make('payment_method')
             ->label('طريقة الدفع')
-            ->options(PaymentMethod::class)
+            ->options(fn (): array => app(PaymentMethodCatalog::class)->options())
             ->query(fn (Builder $query, array $data): Builder => $query->when(
                 $data['value'] ?? null,
                 fn (Builder $query, $value): Builder => $query->whereHas(

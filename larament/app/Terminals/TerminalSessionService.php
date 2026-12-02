@@ -2,7 +2,7 @@
 
 namespace App\Terminals;
 
-use App\Enums\PaymentMethod;
+use App\Models\PaymentMethod;
 use App\Models\Shift;
 use App\Models\Terminal;
 use App\Models\TerminalSession;
@@ -211,12 +211,12 @@ class TerminalSessionService
 
         $payments = (float) DB::table('payments')
             ->where('terminal_session_id', $id)
-            ->where('method', PaymentMethod::CASH->value)
+            ->where('method', PaymentMethod::CODE_CASH)
             ->sum('amount');
 
         $external = (float) DB::table('external_order_collections')
             ->where('terminal_session_id', $id)
-            ->where('method', 'cash')
+            ->where('method', PaymentMethod::CODE_CASH)
             ->sum('amount');
 
         $revenues = (float) DB::table('revenues')
@@ -234,7 +234,7 @@ class TerminalSessionService
 
         $refunds = (float) DB::table('refunds')
             ->whereIn('order_return_id', DB::table('order_returns')->where('terminal_session_id', $id)->select('id'))
-            ->where('method', 'cash')
+            ->where('method', PaymentMethod::CODE_CASH)
             ->sum('amount');
 
         $opening = (float) $session->opening_cash;

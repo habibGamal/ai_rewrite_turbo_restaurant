@@ -7,7 +7,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
  * Pay-later cards that make the report add up:
- * المبيعات − آجل غير محصل + تحصيلات آجل سابقة = إجمالي المحصل (كاش + فيزا + فيزا طلبات).
+ * المبيعات − آجل غير محصل + تحصيلات آجل سابقة = إجمالي المحصل (جميع طرق الدفع).
  */
 trait CreditReconciliationStats
 {
@@ -19,12 +19,21 @@ trait CreditReconciliationStats
     {
         $uncollected = (float) ($stats['uncollectedCredit'] ?? 0);
         $previous = (float) ($stats['previousCollections'] ?? 0);
-        $received = (float) $stats['cashPayments'] + (float) $stats['cardPayments'] + (float) $stats['talabatCardPayments'];
+        $received = isset($stats['totalPayments'])
+            ? (float) $stats['totalPayments']
+            : (isset($stats['paymentMethods'])
+                ? (float) array_sum(array_column($stats['paymentMethods'], 'amount'))
+                : (float) ($stats['cashPayments'] ?? 0) + (float) ($stats['cardPayments'] ?? 0) + (float) ($stats['talabatCardPayments'] ?? 0));
 
         if (! app(FeatureService::class)->deferredPaymentEnabled()) {
+            $methodLabels = array_values(array_filter(array_map(
+                fn (array $method): string => (string) ($method['label'] ?? ''),
+                $stats['paymentMethods'] ?? [],
+            )));
+
             return [
                 Stat::make('إجمالي المحصل', number_format($received, 2).' جنيه')
-                    ->description('كاش + فيزا + فيزا طلبات')
+                    ->description($methodLabels !== [] ? implode(' + ', $methodLabels) : 'إجمالي المدفوعات')
                     ->descriptionIcon('heroicon-m-scale')
                     ->extraAttributes([
                         'class' => 'transition hover:scale-105 cursor-pointer',

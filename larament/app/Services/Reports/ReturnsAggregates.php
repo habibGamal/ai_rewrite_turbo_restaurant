@@ -2,6 +2,8 @@
 
 namespace App\Services\Reports;
 
+use App\Models\PaymentMethod;
+use App\Orders\PaymentMethodCatalog;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ class ReturnsAggregates
 {
     /**
      * @param  QueryBuilder|array<int|string>  $shiftIds
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     public function forShifts(QueryBuilder|array $shiftIds): array
     {
@@ -37,7 +39,7 @@ class ReturnsAggregates
     /**
      * Returns made between two dates (by when the refund was paid).
      *
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     public function forPeriod(?string $startDate, ?string $endDate): array
     {
@@ -162,7 +164,7 @@ class ReturnsAggregates
     }
 
     /**
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     private function summary(QueryBuilder $returns): array
     {
@@ -172,12 +174,19 @@ class ReturnsAggregates
             ->selectRaw('COUNT(*) as returns_count, COALESCE(SUM(order_returns.total_refund), 0) as amount')
             ->first();
 
-        $methods = DB::table('refunds')
+        $refundRows = DB::table('refunds')
             ->whereIn('order_return_id', clone $ids)
-            ->selectRaw("COALESCE(SUM(CASE WHEN method = 'cash' THEN amount ELSE 0 END), 0) as cash")
-            ->selectRaw("COALESCE(SUM(CASE WHEN method = 'card' THEN amount ELSE 0 END), 0) as card")
-            ->selectRaw("COALESCE(SUM(CASE WHEN method = 'talabat_card' THEN amount ELSE 0 END), 0) as talabat_card")
-            ->first();
+            ->select('method')
+            ->selectRaw('COALESCE(SUM(amount), 0) as total')
+            ->groupBy('method')
+            ->get();
+
+        $amountsByMethod = [];
+        foreach ($refundRows as $row) {
+            $amountsByMethod[(string) $row->method] = round((float) $row->total, 2);
+        }
+
+        $refundMethods = app(PaymentMethodCatalog::class)->summarizeAmounts($amountsByMethod);
 
         $lines = DB::table('order_return_items as ori')
             ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
@@ -194,9 +203,10 @@ class ReturnsAggregates
         return [
             'returnsCount' => (int) ($header->returns_count ?? 0),
             'returnsAmount' => round((float) ($header->amount ?? 0), 2),
-            'cashRefunds' => round((float) ($methods->cash ?? 0), 2),
-            'cardRefunds' => round((float) ($methods->card ?? 0), 2),
-            'talabatCardRefunds' => round((float) ($methods->talabat_card ?? 0), 2),
+            'cashRefunds' => round((float) ($amountsByMethod[PaymentMethod::CODE_CASH] ?? 0.0), 2),
+            'cardRefunds' => round((float) ($amountsByMethod[PaymentMethod::CODE_CARD] ?? 0.0), 2),
+            'talabatCardRefunds' => round((float) ($amountsByMethod[PaymentMethod::CODE_TALABAT_CARD] ?? 0.0), 2),
+            'refundMethods' => $refundMethods,
             'returnsProfitImpact' => round((float) ($lines->profit_impact ?? 0), 2),
             'restockedQuantity' => (float) ($lines->restocked_qty ?? 0),
             'damagedQuantity' => (float) ($lines->damaged_qty ?? 0),
