@@ -24,19 +24,17 @@ class GlobalActions extends Component implements HasActions, HasSchemas
             ->icon('heroicon-o-computer-desktop')
             ->color('primary')
             ->url(route('orders.index'))
-            ->visible(auth()->user()->isAdmin());
+            ->authorize('pos.access');
     }
 
     public function openDayAction(): Action
     {
-
-        $isDayClosed = app(InventoryDailyAggregationService::class)->dayStatus() === null;
-
         return Action::make('openDay')
             ->label('فتح اليوم')
             ->icon('heroicon-o-lock-open')
             ->color('success')
-            ->visible($isDayClosed && auth()->user()->isAdmin())
+            ->authorize('inventory.toggle_day')
+            ->visible(fn (): bool => app(InventoryDailyAggregationService::class)->dayStatus() === null)
             ->action(function () {
                 $isDayClosed = app(InventoryDailyAggregationService::class)->dayStatus() === null;
                 if (! $isDayClosed) {
@@ -54,13 +52,12 @@ class GlobalActions extends Component implements HasActions, HasSchemas
 
     public function closeDayAction(): Action
     {
-        $isDayClosed = app(InventoryDailyAggregationService::class)->dayStatus() === null;
-
         return Action::make('closeDay')
             ->label('إغلاق اليوم')
             ->icon('heroicon-o-lock-closed')
             ->color('danger')
-            ->visible(! $isDayClosed && auth()->user()->isAdmin())
+            ->authorize('inventory.toggle_day')
+            ->visible(fn (): bool => app(InventoryDailyAggregationService::class)->dayStatus() !== null)
             ->action(function () {
                 try {
                     $isDayClosed = app(InventoryDailyAggregationService::class)->dayStatus() === null;
