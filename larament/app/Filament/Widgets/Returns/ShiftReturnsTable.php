@@ -16,6 +16,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -134,6 +135,17 @@ class ShiftReturnsTable extends BaseWidget
                 SelectFilter::make('user_id')
                     ->label('الكاشير')
                     ->options(fn () => User::query()->orderBy('name')->pluck('name', 'id')->all()),
+
+                SelectFilter::make('refund_method')
+                    ->label('طريقة الرد')
+                    ->options(fn (): array => app(PaymentMethodCatalog::class)->options())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, mixed $value): Builder => $query->whereHas(
+                            'refunds',
+                            fn (Builder $refunds): Builder => $refunds->where('method', (string) $value),
+                        ),
+                    )),
             ])
             ->recordUrl(fn (OrderReturn $record) => OrderReturnResource::canView($record) ? OrderReturnResource::getUrl('view', ['record' => $record]) : null);
     }

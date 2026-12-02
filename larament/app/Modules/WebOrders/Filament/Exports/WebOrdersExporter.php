@@ -3,15 +3,16 @@
 namespace App\Modules\WebOrders\Filament\Exports;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentMethod;
+use App\Filament\Exports\Concerns\ScopedExportPayments;
 use App\Models\Order;
-use App\Orders\PaymentMethodCatalog;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
 
 class WebOrdersExporter extends Exporter
 {
+    use ScopedExportPayments;
+
     protected static ?string $model = Order::class;
 
     public static function getColumns(): array
@@ -66,37 +67,7 @@ class WebOrdersExporter extends Exporter
                 ->label('الربح (جنيه)')
                 ->formatStateUsing(fn ($state) => number_format($state ?? 0, 2)),
 
-            ExportColumn::make('payment_methods')
-                ->label('طرق الدفع')
-                ->state(function ($record) {
-                    $methods = $record->payments
-                        ->pluck('method')
-                        ->map(fn ($method) => PaymentMethod::tryFrom((string) $method)?->label() ?? app(PaymentMethodCatalog::class)->labelFor((string) $method))
-                        ->unique()
-                        ->implode(', ');
-
-                    return $methods ?: 'غير محدد';
-                }),
-
-            ExportColumn::make('cash_amount')
-                ->label('مدفوع كاش (جنيه)')
-                ->state(function ($record) {
-                    $amount = $record->payments
-                        ->filter(fn ($payment) => (string) $payment->method === 'cash')
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
-
-            ExportColumn::make('card_amount')
-                ->label('مدفوع فيزا (جنيه)')
-                ->state(function ($record) {
-                    $amount = $record->payments
-                        ->filter(fn ($payment) => (string) $payment->method === 'card')
-                        ->sum('amount');
-
-                    return number_format($amount, 2);
-                }),
+            ...self::dynamicPaymentMethodExportColumns(),
 
             ExportColumn::make('employee_name')
                 ->label('الموظف')
