@@ -3,7 +3,6 @@
 namespace App\Modules\Manufacturing\Filament\Exports;
 
 use App\Filament\Exports\InventoryDocumentReportExporter;
-
 use App\Models\ManufacturingOrderOutput;
 
 class ManufacturingYieldReportExporter extends InventoryDocumentReportExporter
@@ -12,6 +11,7 @@ class ManufacturingYieldReportExporter extends InventoryDocumentReportExporter
 
     protected const COLUMNS = [
         'product_name' => ['المنتج الناتج', 'text'],
+        'product_barcode' => ['الباركود', 'barcode'],
         'warehouse_name' => ['مخزن الاستلام', 'text'],
         'order_count' => ['عدد أوامر التصنيع', 'number'],
         'expected_quantity' => ['الكمية المتوقعة', 'quantity'],

@@ -333,6 +333,7 @@ it('retains historical external order details, accounting, receipts, and sync pa
                 'terminal_separation' => false,
                 'deferred_payment' => false,
                 'returns' => false,
+                'product_barcodes' => false,
             ])
             ->where('canAddExternalOrder', false)
             ->where('sellers', [])

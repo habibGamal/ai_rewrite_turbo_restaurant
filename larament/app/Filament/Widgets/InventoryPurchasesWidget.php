@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Pages\Reports\CostHistoryReport;
+use App\Models\Product;
+use App\Services\FeatureService;
 use App\Services\Reports\Inventory\InventoryInsightsReportService;
 use App\Services\Reports\Inventory\InventoryReportFilters;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -32,9 +34,17 @@ class InventoryPurchasesWidget extends Widget
         $service = app(InventoryInsightsReportService::class);
         $filters = InventoryReportFilters::fromArray($this->pageFilters);
 
+        $costChanges = $service->costChanges($filters);
+        $barcodes = null;
+        if (app(FeatureService::class)->productBarcodesEnabled()) {
+            $productIds = array_column($costChanges, 'product_id');
+            $barcodes = $productIds === [] ? [] : Product::query()->whereIn('id', $productIds)->pluck('barcode', 'id')->all();
+        }
+
         return [
             'suppliers' => $service->suppliers($filters),
-            'costChanges' => $service->costChanges($filters),
+            'costChanges' => $costChanges,
+            'barcodes' => $barcodes,
             'costHistoryUrl' => CostHistoryReport::getUrl(['filters' => $filters->toLedgerFilters()]),
         ];
     }

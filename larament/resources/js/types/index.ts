@@ -100,6 +100,7 @@ export interface OrderItem {
   item_discount_type?: string;
   item_discount_percent?: number;
   kitchen_status?: 'ready' | 'in_progress' | null;
+  barcode?: string | null;
   kitchen_progress?: {
     done: number;
     total: number;
@@ -364,6 +365,7 @@ export interface OrderItemData {
   item_discount_type?: string;
   item_discount_percent?: number;
   kitchen_status?: 'ready' | 'in_progress' | null;
+  barcode?: string | null;
   kitchen_progress?: {
     done: number;
     total: number;
@@ -403,6 +405,7 @@ export interface FeatureFlags {
   multi_terminal?: boolean;
   deferred_payment?: boolean;
   returns?: boolean;
+  product_barcodes?: boolean;
 }
 
 export type ModuleKey =

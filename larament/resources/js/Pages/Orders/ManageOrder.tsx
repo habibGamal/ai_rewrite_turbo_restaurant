@@ -147,6 +147,7 @@ export default function ManageOrder({
         return {
             product_id: orderItem.product_id,
             name: product?.name || "",
+            barcode: orderItem.barcode ?? product?.barcode ?? null,
             price: parseFloat(orderItem.price.toString()),
             quantity: orderItem.quantity,
             notes: orderItem.notes,

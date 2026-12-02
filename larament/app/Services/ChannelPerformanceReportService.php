@@ -394,7 +394,7 @@ class ChannelPerformanceReportService
      * before the order-level discount), with each one's share of the
      * channel's item value.
      *
-     * @return array<string, list<array{product_id: int, name: string, quantity: float, sales: float, share: float}>>
+     * @return array<string, list<array{product_id: int, name: string, barcode: ?string, quantity: float, sales: float, share: float}>>
      */
     public function topProducts(ChannelReportFilters $filters, int $limit = 10, string $by = 'sales'): array
     {
@@ -402,10 +402,10 @@ class ChannelPerformanceReportService
             ->toBase()
             ->join('order_items', 'order_items.order_id', '=', 'orders.id')
             ->join('products', 'products.id', '=', 'order_items.product_id')
-            ->select('orders.type', 'order_items.product_id', 'products.name')
+            ->select('orders.type', 'order_items.product_id', 'products.name', 'products.barcode')
             ->selectRaw('COALESCE(SUM(order_items.quantity), 0) AS quantity')
             ->selectRaw('COALESCE(SUM(order_items.total), 0) AS sales')
-            ->groupBy('orders.type', 'order_items.product_id', 'products.name')
+            ->groupBy('orders.type', 'order_items.product_id', 'products.name', 'products.barcode')
             ->get();
 
         $channelSales = [];
@@ -422,6 +422,7 @@ class ChannelPerformanceReportService
                 ->map(fn ($row) => [
                     'product_id' => (int) $row->product_id,
                     'name' => (string) $row->name,
+                    'barcode' => filled($row->barcode) ? (string) $row->barcode : null,
                     'quantity' => round((float) $row->quantity, 3),
                     'sales' => round((float) $row->sales, 2),
                     'share' => self::ratio((float) $row->sales, $channelSales[(string) $code]),

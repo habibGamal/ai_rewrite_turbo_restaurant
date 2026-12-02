@@ -3,6 +3,7 @@
 namespace App\Filament\Exports;
 
 use App\Costing\CostingMethod;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -22,6 +23,11 @@ abstract class InventoryDocumentReportExporter extends Exporter
     {
         $columns = [];
         foreach (static::columnDefinitions() as $name => [$label, $type]) {
+            if ($type === 'barcode') {
+                array_push($columns, ...ProductBarcodeColumn::exportWhenEnabled($name));
+
+                continue;
+            }
             $column = ExportColumn::make($name)->label($label);
             if (in_array($type, ['quantity', 'money', 'cost', 'percent'], true)) {
                 $column->formatStateUsing(fn ($state) => $state === null ? null : (float) $state);

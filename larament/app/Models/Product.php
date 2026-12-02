@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property int|null $product_group_id
  * @property string|null $variant_label
  * @property string|null $sku
+ * @property string|null $barcode
  * @property string|null $product_ref
  * @property ProductType|null $type
  * @property Pivot|null $pivot

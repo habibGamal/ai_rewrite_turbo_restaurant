@@ -12,6 +12,7 @@ class CostHistoryReportExporter extends InventoryDocumentReportExporter
         'report_date' => ['تاريخ العمل / التعديل اليدوي', 'date'],
         'created_at' => ['وقت تسجيل التغيير', 'datetime'],
         'product_name' => ['المنتج', 'text'],
+        'product_barcode' => ['الباركود', 'barcode'],
         'old_cost' => ['التكلفة السابقة (ج.م)', 'cost'],
         'new_cost' => ['التكلفة الجديدة (ج.م)', 'cost'],
         'method' => ['طريقة التكلفة', 'method'],

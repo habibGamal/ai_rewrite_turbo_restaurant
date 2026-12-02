@@ -69,6 +69,7 @@ export default function ManageWebOrder({
         order.items?.map((orderItem: any) => ({
             product_id: orderItem.product_id,
             name: orderItem.product.name,
+            barcode: orderItem.barcode ?? orderItem.product?.barcode ?? null,
             price: parseFloat(orderItem.price.toString()),
             quantity: orderItem.quantity,
             notes: orderItem.notes,

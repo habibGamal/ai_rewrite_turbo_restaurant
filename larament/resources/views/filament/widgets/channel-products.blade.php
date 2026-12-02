@@ -33,6 +33,9 @@
                     <tr class="border-b border-gray-200 text-gray-500 dark:border-gray-700">
                         <th class="w-8 p-2 text-start">#</th>
                         <th class="p-2 text-start">الصنف</th>
+                        @if ($showBarcode)
+                            <th class="p-2 text-start">الباركود</th>
+                        @endif
                         <th class="p-2 text-center">الكمية</th>
                         <th class="p-2 text-center">القيمة (ج.م)</th>
                         <th class="p-2 text-start">من مبيعات القناة</th>
@@ -43,6 +46,9 @@
                         <tr class="border-b border-gray-100 dark:border-gray-800">
                             <td class="p-2 text-gray-500">{{ $i + 1 }}</td>
                             <td class="p-2 font-medium">{{ $product['name'] }}</td>
+                            @if ($showBarcode)
+                                <td class="p-2 font-mono text-gray-600 dark:text-gray-300" dir="ltr">{{ $product['barcode'] ?? '—' }}</td>
+                            @endif
                             <td class="p-2 text-center">{{ rtrim(rtrim(number_format($product['quantity'], 3), '0'), '.') }}</td>
                             <td class="p-2 text-center">{{ number_format($product['sales'], 2) }}</td>
                             <td class="p-2">

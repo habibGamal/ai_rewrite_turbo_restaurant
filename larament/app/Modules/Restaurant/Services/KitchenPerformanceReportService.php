@@ -4,10 +4,13 @@ namespace App\Modules\Restaurant\Services;
 
 use App\Enums\KitchenItemStatus;
 use App\Enums\KitchenTicketStatus;
+use App\Models\Customer;
 use App\Models\KitchenStation;
 use App\Models\KitchenTicket;
 use App\Models\KitchenTicketItem;
+use App\Models\KitchenTicketRound;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\Reports\ReportOrderTypesService;
 use Carbon\Carbon;
 use DateTimeInterface;
@@ -175,7 +178,7 @@ class KitchenPerformanceReportService
             $type = $order instanceof Order ? (string) $order->type : 'unknown';
 
             $activeItems = $ticket->rounds
-                ->flatMap(fn ($r) => $r instanceof \App\Models\KitchenTicketRound ? $r->items : collect())
+                ->flatMap(fn ($r) => $r instanceof KitchenTicketRound ? $r->items : collect())
                 ->filter(fn ($item): bool => $item instanceof KitchenTicketItem && $item->status !== KitchenItemStatus::VOIDED);
 
             if ($stationId !== null) {
@@ -185,7 +188,7 @@ class KitchenPerformanceReportService
             $orderId = $order instanceof Order ? $order->id : null;
             $orderNumber = $order instanceof Order ? $order->order_number : (string) $ticket->order_id;
             $customer = $order instanceof Order ? $order->customer : null;
-            $customerName = $customer instanceof \App\Models\Customer ? $customer->name : null;
+            $customerName = $customer instanceof Customer ? $customer->name : null;
 
             $rows[] = [
                 'ticket_id' => $ticket->id,
@@ -212,7 +215,7 @@ class KitchenPerformanceReportService
     /**
      * Slowest products first, based on item prep time.
      *
-     * @return array<int, array{product_id: int|null, product_name: string, count: int, avg_prep_seconds: float, max_prep_seconds: float, late_items_percent: float}>
+     * @return array<int, array{product_id: int|null, product_name: string, barcode: ?string, count: int, avg_prep_seconds: float, max_prep_seconds: float, late_items_percent: float}>
      */
     public function getProductPerformance(
         string|DateTimeInterface|null $startDate = null,
@@ -232,9 +235,11 @@ class KitchenPerformanceReportService
                 ->map(fn (KitchenTicketItem $item): float => $this->itemPrepSeconds($item))
                 ->all();
 
+            $product = $first->product;
             $rows[] = [
                 'product_id' => $first->product_id,
                 'product_name' => $first->product_name,
+                'barcode' => $product instanceof Product ? $product->barcode : null,
                 'count' => $group->count(),
                 'avg_prep_seconds' => $this->average($durations),
                 'max_prep_seconds' => round((float) max($durations), 1),
@@ -288,7 +293,7 @@ class KitchenPerformanceReportService
     /**
      * Items that were made and then voided: waste candidates.
      *
-     * @return array<int, array{id: int, product_name: string, quantity: float, station_name: string, target_minutes: int, sent_at: string, voided_at: string|null}>
+     * @return array<int, array{id: int, product_name: string, barcode: ?string, quantity: float, station_name: string, target_minutes: int, sent_at: string, voided_at: string|null}>
      */
     public function getWasteCandidates(
         string|DateTimeInterface|null $startDate = null,
@@ -316,7 +321,7 @@ class KitchenPerformanceReportService
                     $query->where('first_sent_at', '<=', $end);
                 }
             })
-            ->with('station:id,name')
+            ->with(['station:id,name', 'product:id,barcode'])
             ->orderByDesc('voided_at')
             ->orderByDesc('id')
             ->get();
@@ -326,10 +331,12 @@ class KitchenPerformanceReportService
         /** @var KitchenTicketItem $item */
         foreach ($items as $item) {
             $station = $item->station;
+            $product = $item->product;
 
             $rows[] = [
                 'id' => $item->id,
                 'product_name' => $item->product_name,
+                'barcode' => $product instanceof Product ? $product->barcode : null,
                 'quantity' => (float) $item->quantity,
                 'station_name' => $station instanceof KitchenStation ? $station->name : 'عام',
                 'target_minutes' => (int) $item->target_minutes,
@@ -419,7 +426,7 @@ class KitchenPerformanceReportService
             ->when($end !== null, fn (Builder $query) => $query->where('done_at', '<=', $end))
             ->when($stationId !== null, fn (Builder $query) => $query->where('kitchen_station_id', $stationId))
             ->whereHas('kitchenTicket', fn (Builder $query) => $query->where('status', '!=', KitchenTicketStatus::CANCELLED->value))
-            ->with('station:id,name')
+            ->with(['station:id,name', 'product:id,barcode'])
             ->get();
     }
 
@@ -434,7 +441,7 @@ class KitchenPerformanceReportService
         $evaluatedRounds = 0;
 
         foreach ($ticket->rounds as $round) {
-            /** @var \App\Models\KitchenTicketRound $round */
+            /** @var KitchenTicketRound $round */
             if ($round->ended_at === null) {
                 continue;
             }

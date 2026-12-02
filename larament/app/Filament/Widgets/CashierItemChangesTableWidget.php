@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\CashierItemChangesTableExporter;
 use App\Models\OrderItemChange;
 use App\Models\User;
@@ -61,7 +62,7 @@ class CashierItemChangesTableWidget extends BaseWidget
     {
         $query = OrderItemChange::query()
             ->where('user_id', $this->userId ?? 0)
-            ->with(['order']);
+            ->with(['order', 'product']);
 
         if ($this->hasFilter) {
             if (! empty($this->shiftIds)) {
@@ -88,6 +89,9 @@ class CashierItemChangesTableWidget extends BaseWidget
                     ->label('اسم المنتج')
                     ->searchable()
                     ->sortable(),
+
+                ProductBarcodeColumn::make('product.barcode')
+                    ->searchable(),
 
                 TextColumn::make('change_type')
                     ->label('نوع الحركة')

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Exports;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\Product;
 use App\Services\Reports\StockReportService;
 use Filament\Actions\Exports\ExportColumn;
@@ -17,6 +18,8 @@ class StockReportExporter extends Exporter
         return [
             ExportColumn::make('name')
                 ->label('المنتج'),
+
+            ...ProductBarcodeColumn::exportWhenEnabled(),
 
             ExportColumn::make('category.name')
                 ->label('التصنيف'),

@@ -60,6 +60,9 @@
                         <thead>
                             <tr class="text-xs text-gray-500 dark:text-gray-400">
                                 <th class="{{ $th }}">الصنف</th>
+                                @if ($barcodes !== null)
+                                    <th class="{{ $th }}">الباركود</th>
+                                @endif
                                 <th class="{{ $th }}">مرات التغير</th>
                                 <th class="{{ $th }}">من</th>
                                 <th class="{{ $th }}">إلى</th>
@@ -72,6 +75,9 @@
                             @foreach ($costChanges as $row)
                                 <tr>
                                     <td class="px-2 py-2 font-semibold">{{ $row['name'] }}</td>
+                                    @if ($barcodes !== null)
+                                        <td class="{{ $td }} font-mono text-gray-600 dark:text-gray-300" dir="ltr">{{ ($barcodes[$row['product_id']] ?? '') !== '' ? $barcodes[$row['product_id']] : '—' }}</td>
+                                    @endif
                                     <td class="{{ $td }}">{{ $row['changes'] }}</td>
                                     <td class="{{ $td }}">{{ $money($row['old_cost']) }}</td>
                                     <td class="{{ $td }}">{{ $money($row['new_cost']) }}</td>

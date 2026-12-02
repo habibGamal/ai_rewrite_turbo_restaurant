@@ -466,7 +466,7 @@ class InventoryMovementsReportService
             ->joinSub($movements, 'a', 'a.product_id', '=', 'p.id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
             ->where(fn (QueryBuilder $query) => $query->where('a.period_movements', '>', 0)->orWhereRaw('ABS(a.closing_qty) > 0.0005'))
-            ->select('p.id', 'p.name', 'p.unit', 'p.category_id', 'c.name as category_name')
+            ->select('p.id', 'p.name', 'p.barcode', 'p.unit', 'p.category_id', 'c.name as category_name')
             ->selectRaw('a.opening_qty, a.opening_value, a.in_qty, a.out_qty, a.waste_qty, a.count_qty, a.usage_qty, a.closing_qty, a.closing_value')
             ->selectRaw("CASE WHEN {$lossBase} > 0 THEN (a.waste_qty + {$shortage}) * 100.0 / {$lossBase} ELSE 0 END as loss_rate")
             ->selectRaw("CASE WHEN a.usage_qty > 0 THEN a.closing_qty * {$days} / a.usage_qty ELSE NULL END as cover_days");
