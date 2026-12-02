@@ -139,6 +139,9 @@
                                                     <thead>
                                                         <tr class="bg-gray-100/60 text-start text-xs text-gray-500 dark:bg-white/5 dark:text-gray-400">
                                                             <th class="py-2 px-3 text-start font-medium">المنتج</th>
+                                                            @if ($showBarcode)
+                                                                <th class="py-2 px-3 text-start font-medium">الباركود</th>
+                                                            @endif
                                                             <th class="py-2 px-3 text-end font-medium">الكمية</th>
                                                             <th class="py-2 px-3 text-end font-medium">المبيعات</th>
                                                             @if ($showProfit)
@@ -152,6 +155,11 @@
                                                                 <td class="py-2 px-3 text-start font-medium text-gray-900 dark:text-gray-100">
                                                                     {{ $product['name'] }}
                                                                 </td>
+                                                                @if ($showBarcode)
+                                                                    <td class="py-2 px-3 text-start font-mono text-gray-600 dark:text-gray-400" dir="ltr">
+                                                                        {{ $product['barcode'] ?? '—' }}
+                                                                    </td>
+                                                                @endif
                                                                 <td class="py-2 px-3 text-end text-gray-600 dark:text-gray-400">
                                                                     {{ number_format($product['total_quantity'], 3) }}
                                                                 </td>

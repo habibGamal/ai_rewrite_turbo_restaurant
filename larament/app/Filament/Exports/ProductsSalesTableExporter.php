@@ -3,6 +3,7 @@
 namespace App\Filament\Exports;
 
 use App\Enums\OrderStatus;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Widgets\ProductsSalesTableWidget;
 use App\Models\Order;
 use App\Models\Product;
@@ -30,6 +31,8 @@ class ProductsSalesTableExporter extends Exporter
         return [
             ExportColumn::make('name')
                 ->label('اسم المنتج'),
+
+            ...ProductBarcodeColumn::exportWhenEnabled(),
 
             ExportColumn::make('main_category_name')
                 ->label('التصنيف الرئيسي')

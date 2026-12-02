@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ProductsSalesTableExporter;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
@@ -84,6 +85,11 @@ class ProductsSalesTableWidget extends BaseWidget
                     })
                     ->sortable(query: function (Builder $query, string $direction): Builder {
                         return $query->orderBy('products.name', $direction);
+                    }),
+
+                ProductBarcodeColumn::make('barcode')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where('products.barcode', 'like', "%{$search}%");
                     }),
 
                 TextColumn::make('main_category_name')

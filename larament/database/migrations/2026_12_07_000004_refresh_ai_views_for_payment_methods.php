@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         if (DB::connection()->getDriverName() !== 'sqlite') {
-            AiViews::install();
+            AiViews::installAvailable();
         }
     }
 

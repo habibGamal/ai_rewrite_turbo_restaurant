@@ -3,7 +3,6 @@
 namespace App\Modules\Manufacturing\Filament\Exports;
 
 use App\Filament\Exports\InventoryDocumentReportExporter;
-
 use App\Models\ManufacturingOrderInput;
 use App\Models\ManufacturingOrderOutput;
 use Filament\Actions\Exports\ExportColumn;
@@ -19,6 +18,7 @@ class ManufacturingYieldOrderExporter extends InventoryDocumentReportExporter
         'warehouse_name' => ['مخزن الاستلام', 'text'],
         'inputs' => ['المدخلات: الكمية الفعلية × تكلفة الوحدة = القيمة (ج.م)', 'inputs'],
         'product_name' => ['المنتج الناتج', 'text'],
+        'product_barcode' => ['الباركود', 'barcode'],
         'expected_quantity' => ['الكمية المتوقعة', 'quantity'],
         'actual_quantity' => ['الكمية الفعلية', 'quantity'],
         'unit_cost' => ['تكلفة وحدة الناتج (ج.م)', 'cost'],

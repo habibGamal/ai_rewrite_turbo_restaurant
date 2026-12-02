@@ -2,8 +2,10 @@
 
 namespace App\Filament\Widgets\Returns;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
+use App\Models\Product;
 use App\Models\Refund;
 use App\Models\User;
 use App\Orders\PaymentMethodCatalog;
@@ -69,6 +71,17 @@ class ReturnLinesTable extends BaseWidget
                         ->orWhereHas('orderFee', fn (Builder $fee) => $fee->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('orderEquipment', fn (Builder $line) => $line->where('name', 'like', "%{$search}%"))))
                     ->weight('medium'),
+
+                ProductBarcodeColumn::make('barcode')
+                    ->state(function (OrderReturnItem $record): ?string {
+                        if ($record->order_item_id === null) {
+                            return null;
+                        }
+                        $product = $record->orderItem?->product;
+
+                        return $product instanceof Product ? $product->barcode : null;
+                    })
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('orderItem.product', fn (Builder $product) => $product->where('barcode', 'like', "%{$search}%"))),
 
                 TextColumn::make('quantity')
                     ->label('الكمية')

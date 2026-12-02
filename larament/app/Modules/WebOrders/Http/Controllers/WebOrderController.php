@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Driver;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Region;
 use App\Modules\WebOrders\Services\WebApiService;
 use App\Services\Orders\OrderService;
@@ -38,6 +39,10 @@ class WebOrderController extends Controller
     public function manage(Order $order): Response
     {
         $order->load(['customer', 'driver', 'items.product', 'payments']);
+        $order->items->each(function ($item): void {
+            $product = $item->getRelation('product');
+            $item->setAttribute('barcode', $product instanceof Product ? $product->barcode : null);
+        });
 
         $categories = Category::with([
             'products' => function ($query) {

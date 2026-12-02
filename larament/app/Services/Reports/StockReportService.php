@@ -69,6 +69,7 @@ class StockReportService
             ->select([
                 'products.id',
                 'products.name',
+                'products.barcode',
                 'products.category_id',
                 'products.cost',
             ]);
@@ -302,6 +303,7 @@ class StockReportService
             ->groupBy([
                 'products.id',
                 'products.name',
+                'products.barcode',
                 'products.category_id',
                 'products.cost',
             ]);

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Restaurant\Filament\Widgets;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\KitchenTicketItem;
 use App\Modules\Restaurant\Services\KitchenPerformanceReportService;
 use Filament\Support\ArrayRecord;
@@ -44,6 +45,9 @@ class KitchenPerformanceSlowestProductsWidget extends BaseWidget
                     ->weight('bold')
                     ->searchable()
                     ->sortable(),
+
+                ProductBarcodeColumn::make('barcode')
+                    ->searchable(),
 
                 TextColumn::make('count')
                     ->label('عدد البنود')
@@ -94,8 +98,10 @@ class KitchenPerformanceSlowestProductsWidget extends BaseWidget
         $search = trim((string) ($this->getTableSearch() ?? ''));
         if ($search !== '') {
             $searchLower = mb_strtolower($search);
-            $rows = array_values(array_filter($rows, function (array $row) use ($searchLower): bool {
-                return str_contains(mb_strtolower((string) $row['product_name']), $searchLower);
+            $includeBarcode = ProductBarcodeColumn::enabled();
+            $rows = array_values(array_filter($rows, function (array $row) use ($searchLower, $includeBarcode): bool {
+                return str_contains(mb_strtolower((string) $row['product_name']), $searchLower)
+                    || ($includeBarcode && str_contains(mb_strtolower((string) ($row['barcode'] ?? '')), $searchLower));
             }));
         }
 
@@ -136,6 +142,7 @@ class KitchenPerformanceSlowestProductsWidget extends BaseWidget
             ->map(fn (array $row, int $index): array => [
                 $arrayKeyName => 'product-'.(($page - 1) * $perPage + $index),
                 'product_name' => $row['product_name'],
+                'barcode' => $row['barcode'] ?? null,
                 'count' => $row['count'],
                 'avg_prep_seconds' => $row['avg_prep_seconds'],
                 'max_prep_seconds' => $row['max_prep_seconds'],

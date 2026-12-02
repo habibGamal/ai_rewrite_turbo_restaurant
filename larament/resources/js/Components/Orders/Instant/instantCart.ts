@@ -61,6 +61,7 @@ export const lineFromProduct = (
 ): OrderItemData => ({
     product_id: product.id,
     name: product.name,
+    barcode: product.barcode ?? null,
     price: Number(product.price),
     quantity,
     notes: "",

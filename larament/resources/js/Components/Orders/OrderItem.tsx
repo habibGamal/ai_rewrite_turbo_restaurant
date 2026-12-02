@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { usePage } from "@inertiajs/react";
 import { Button, InputNumber, Tag, Typography, Modal, Input, Radio, Form, Tooltip } from "antd";
 import {
     CheckCircleOutlined,
@@ -10,7 +11,7 @@ import {
     PercentageOutlined,
 } from "@ant-design/icons";
 
-import { OrderItemData, OrderItemAction, User } from "@/types";
+import { OrderItemData, OrderItemAction, PageProps, User } from "@/types";
 import { formatCurrency } from "@/utils/orderCalculations";
 
 const { TextArea } = Input;
@@ -30,6 +31,11 @@ export default function OrderItem({
     user,
     forWeb,
 }: OrderItemProps) {
+    const { features } = usePage<PageProps>().props;
+    const rawBarcode = features?.product_barcodes
+        ? (orderItem.barcode ?? orderItem.product?.barcode ?? null)
+        : null;
+    const displayBarcode = rawBarcode ? rawBarcode.trim() : "";
     const canApplyDiscounts = Boolean(
         user.isAdmin || user.roles?.includes('admin') || user.permissions?.includes('order.apply_discount')
     );
@@ -167,6 +173,15 @@ export default function OrderItem({
                                 </Tooltip>
                             )}
                         </div>
+                        {displayBarcode !== "" && (
+                            <Typography.Text
+                                type="secondary"
+                                className="!text-xs font-mono self-start"
+                                dir="ltr"
+                            >
+                                {displayBarcode}
+                            </Typography.Text>
+                        )}
                         {parsedNotes && (
                             <div className="flex flex-wrap gap-1">
                                 {Object.entries(parsedNotes).map(([key, value]) => (

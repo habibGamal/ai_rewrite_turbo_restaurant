@@ -182,6 +182,7 @@ export default function Categories({ categories, orderType, dispatch, disabled, 
             orderItem: {
                 product_id: product.id,
                 name: product.name,
+                barcode: product.barcode ?? null,
                 price: product.price,
                 quantity: 1,
                 initial_quantity: undefined,

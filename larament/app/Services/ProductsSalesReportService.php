@@ -49,6 +49,7 @@ class ProductsSalesReportService
             ->select([
                 'products.id',
                 'products.name',
+                'products.barcode',
                 'products.price',
                 'products.cost',
                 'products.type',
@@ -107,6 +108,7 @@ class ProductsSalesReportService
             ->groupBy(
                 'products.id',
                 'products.name',
+                'products.barcode',
                 'products.price',
                 'products.cost',
                 'products.type',
@@ -362,7 +364,7 @@ class ProductsSalesReportService
      *         total_quantity: float,
      *         total_sales: float,
      *         total_profit: float,
-     *         products: list<array{id: int, name: string, total_quantity: float, total_sales: float, total_profit: float}>
+     *         products: list<array{id: int, name: string, barcode: ?string, total_quantity: float, total_sales: float, total_profit: float}>
      *     }>
      * }>
      */
@@ -409,6 +411,7 @@ class ProductsSalesReportService
             $groups[$mainId]['sub_categories'][$subKey]['products'][] = [
                 'id' => (int) $row->id,
                 'name' => (string) $row->name,
+                'barcode' => filled($row->barcode) ? (string) $row->barcode : null,
                 'total_quantity' => $quantity,
                 'total_sales' => $sales,
                 'total_profit' => $profit,
