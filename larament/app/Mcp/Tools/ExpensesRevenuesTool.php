@@ -134,7 +134,7 @@ class ExpensesRevenuesTool extends BusinessTool
             'period' => 'Shifts that started in the period (the expenses report\'s rule).',
         ];
         if ($showProfit) {
-            $definitions['net'] = 'order revenue net + other revenues − expenses.';
+            $definitions['net'] = 'order revenue net (excluding tax) + other revenues − expenses.';
         }
 
         return $this->envelope(
