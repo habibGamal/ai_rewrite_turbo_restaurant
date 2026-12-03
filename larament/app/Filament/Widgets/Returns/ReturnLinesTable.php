@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Refund;
 use App\Models\User;
 use App\Orders\PaymentMethodCatalog;
+use App\Services\FeatureService;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -91,6 +92,11 @@ class ReturnLinesTable extends BaseWidget
                     ->label('قيمة الرد')
                     ->money('EGP')
                     ->weight('bold'),
+
+                TextColumn::make('tax_amount')
+                    ->label('الضريبة المستردة')
+                    ->money('EGP')
+                    ->visible(fn (): bool => app(FeatureService::class)->taxRulesEnabled()),
 
                 IconColumn::make('restocked')
                     ->label('رجع للمخزن')

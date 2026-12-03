@@ -49,6 +49,8 @@ class OrderBuilder implements DocumentBuilder
                 'unit_cost' => Payload::money($item->cost),
                 'item_discount' => Payload::money($item->item_discount ?? 0),
                 'item_discount_type' => $item->item_discount_type,
+                'tax_rate' => Payload::money($item->tax_rate ?? 0),
+                'tax_amount' => Payload::money($item->tax_amount ?? 0),
                 'total' => Payload::money($item->total),
             ];
         }

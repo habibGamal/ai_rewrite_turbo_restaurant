@@ -49,6 +49,14 @@
                         </tr>
                     @endforeach
                     @if ($showProfit)
+                        @if (abs($summary['net_tax'] ?? 0) > 0.0001)
+                            <tr class="border-b border-gray-100 dark:border-gray-800 text-gray-600 dark:text-gray-400">
+                                <td class="p-2">صافي الضريبة (مستبعدة من إجمالي الإيرادات)</td>
+                                <td class="p-2"></td>
+                                <td class="p-2"></td>
+                                <td class="p-2 text-center">{{ $money(-$summary['net_tax']) }}</td>
+                            </tr>
+                        @endif
                         <tr class="border-b border-gray-200 dark:border-gray-700 font-semibold text-success-600 dark:text-success-400">
                             <td class="p-2">إجمالي الإيرادات</td>
                             <td class="p-2"></td>
