@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureModuleScreenEnabled;
 use App\Http\Middleware\RejectBadgeSessions;
 use App\Modules\ModuleFilament;
 use App\Services\FeatureService;
+use Devletes\FilamentPinnableNavigation\PinnableNavigationPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -50,6 +51,10 @@ class AdminPanelProvider extends PanelProvider
                     ? view('filament.labels.print-script')->render()
                     : '',
             )
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_NAV_START,
+                fn (): string => view('filament.sidebar.collapse-controls')->render(),
+            )
             ->brandName(config('app.name', 'Turbo'))
             ->brandLogo('/images/turbo_logo.png')
             ->brandLogoHeight('2rem')
@@ -65,6 +70,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Blue,
             ])
             ->plugin(FilamentTreeTablePlugin::make())
+            ->plugin(PinnableNavigationPlugin::make())
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldKeyBindingSuffix()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
