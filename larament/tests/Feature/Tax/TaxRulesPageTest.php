@@ -373,12 +373,12 @@ it('shows the live effective rate preview from unsaved form state using resolver
     $matrix = $component->instance()->previewMatrix();
     $rowsById = collect($matrix['rows'])->keyBy('id');
 
-    expect($rowsById[$bakery->id]['rates'][$dineIn->id])->toBe(10.0)
-        ->and($rowsById[$pastries->id]['rates'][$dineIn->id])->toBe(14.0)
-        ->and($rowsById[$drinks->id]['rates'][$dineIn->id])->toBe(5.0)
-        ->and($rowsById[$water->id]['rates'][$dineIn->id])->toBe(0.0)
-        ->and($rowsById[$drinks->id]['rates'][$takeaway->id])->toBe(0.0)
-        ->and($rowsById[$pastries->id]['rates'][$takeaway->id])->toBe(0.0);
+    expect($rowsById[$bakery->id]['rates'][$dineIn->id])->toBe(['rate' => 10.0, 'matched' => true])
+        ->and($rowsById[$pastries->id]['rates'][$dineIn->id])->toBe(['rate' => 14.0, 'matched' => true])
+        ->and($rowsById[$drinks->id]['rates'][$dineIn->id])->toBe(['rate' => 5.0, 'matched' => true])
+        ->and($rowsById[$water->id]['rates'][$dineIn->id])->toBe(['rate' => 0.0, 'matched' => true])
+        ->and($rowsById[$drinks->id]['rates'][$takeaway->id])->toBe(['rate' => 0.0, 'matched' => false])
+        ->and($rowsById[$pastries->id]['rates'][$takeaway->id])->toBe(['rate' => 0.0, 'matched' => false]);
 
     $component
         ->assertSee('معاينة الضرائب الفعلية')
@@ -386,7 +386,66 @@ it('shows the live effective rate preview from unsaved form state using resolver
         ->assertSee('14%')
         ->assertSee('10%')
         ->assertSee('5%')
+        ->assertSee('0%')
         ->assertDontSee('25%');
+});
+
+it('preserves links to deactivated or disabled-module order types when saving rules', function () {
+    $features = app(FeatureService::class);
+    $features->setModules([Module::RESTAURANT->value, Module::DELIVERY->value]);
+    app(OrderTypeCatalog::class)->flush();
+
+    $pastries = Category::factory()->create(['name' => 'معجنات']);
+    $drinks = Category::factory()->create(['name' => 'مشروبات']);
+    $dineIn = OrderTypeRow::query()->where('code', 'dine_in')->firstOrFail();
+    $takeaway = OrderTypeRow::query()->where('code', 'takeaway')->firstOrFail();
+    $delivery = OrderTypeRow::query()->where('code', 'delivery')->firstOrFail();
+
+    // Rule 1 has both an offered type (dine_in) and a soon-to-be deactivated type (takeaway).
+    $mixedRule = TaxRule::query()->create([
+        'name' => 'قاعدة مختلطة',
+        'rate' => 14,
+        'all_categories' => false,
+        'is_active' => true,
+    ]);
+    $mixedRule->categories()->sync([$pastries->id]);
+    $mixedRule->orderTypes()->sync([$dineIn->id, $takeaway->id]);
+
+    // Rule 2 points ONLY to delivery, whose module will be turned off.
+    $deliveryOnlyRule = TaxRule::query()->create([
+        'name' => 'قاعدة التوصيل فقط',
+        'rate' => 10,
+        'all_categories' => false,
+        'is_active' => true,
+    ]);
+    $deliveryOnlyRule->categories()->sync([$drinks->id]);
+    $deliveryOnlyRule->orderTypes()->sync([$delivery->id]);
+
+    // Deactivate takeaway and disable the Delivery module.
+    $takeaway->update(['is_active' => false]);
+    $features->setModules([Module::RESTAURANT->value]);
+    app(OrderTypeCatalog::class)->flush();
+
+    // Opening the page and saving must succeed without errors or audit churn, preserving hidden links.
+    livewire(TaxRules::class)
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified();
+
+    expect($mixedRule->fresh()->orderTypes->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$dineIn->id, $takeaway->id])->sort()->values()->all())
+        ->and($deliveryOnlyRule->fresh()->orderTypes->pluck('id')->all())
+        ->toBe([$delivery->id])
+        ->and(AuditLog::query()->where('context', 'tax_rule')->count())->toBe(0);
+
+    // Re-enable the Delivery module and reactivate takeaway; resolver sees the preserved rules immediately.
+    $takeaway->update(['is_active' => true]);
+    $features->setModules([Module::RESTAURANT->value, Module::DELIVERY->value]);
+    app(OrderTypeCatalog::class)->flush();
+    app(TaxRuleResolver::class)->clearMemo();
+
+    expect(app(TaxRuleResolver::class)->rateFor($pastries->id, 'takeaway')['rate'])->toBe(14.0)
+        ->and(app(TaxRuleResolver::class)->rateFor($drinks->id, 'delivery')['rate'])->toBe(10.0);
 });
 
 it('validates required fields and rate bounds on save', function () {

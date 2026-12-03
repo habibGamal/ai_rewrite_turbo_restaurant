@@ -60,12 +60,16 @@
                                     </td>
                                     @foreach ($preview['orderTypes'] as $orderType)
                                         @php
-                                            $rate = $row['rates'][$orderType['id']] ?? 0.0;
-                                            $formatted = \App\Filament\Pages\TaxRules::formatRate($rate);
+                                            $cell = $row['rates'][$orderType['id']] ?? ['rate' => 0.0, 'matched' => false];
+                                            $formatted = \App\Filament\Pages\TaxRules::formatRate($cell['rate'], $cell['matched']);
                                         @endphp
                                         <td class="px-4 py-3 text-center whitespace-nowrap">
-                                            @if ($rate > 0.0)
+                                            @if ($cell['matched'] && $cell['rate'] > 0.0)
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                                                    {{ $formatted }}
+                                                </span>
+                                            @elseif ($cell['matched'])
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                                                     {{ $formatted }}
                                                 </span>
                                             @else

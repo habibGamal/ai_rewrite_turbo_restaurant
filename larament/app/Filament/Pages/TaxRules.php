@@ -109,6 +109,7 @@ class TaxRules extends Page implements HasForms
                     })
                     ->schema([
                         Hidden::make('id'),
+                        Hidden::make('preserved_order_types')->default([]),
 
                         Grid::make(12)
                             ->schema([
@@ -160,7 +161,10 @@ class TaxRules extends Page implements HasForms
                                     ->searchable()
                                     ->preload()
                                     ->options(fn (): array => $this->orderTypeOptions())
-                                    ->required()
+                                    ->required(fn (Get $get): bool => self::normalizeIdList((array) ($get('preserved_order_types') ?? [])) === [])
+                                    ->helperText(fn (Get $get): ?string => self::normalizeIdList((array) ($get('preserved_order_types') ?? [])) !== []
+                                        ? 'تحتفظ هذه القاعدة أيضاً بأنواع طلبات متوقفة أو تابعة لوحدات غير مفعّلة حالياً.'
+                                        : null)
                                     ->live()
                                     ->columnSpan(fn (Get $get): array => (bool) $get('all_categories')
                                         ? ['default' => 12]
@@ -179,8 +183,17 @@ class TaxRules extends Page implements HasForms
         $data = $this->form->getState();
         $rulesInput = is_array($data['rules'] ?? null) ? array_values($data['rules']) : [];
 
+        $rulesForSave = array_map(function (array $row): array {
+            $row['order_types'] = self::normalizeIdList(array_merge(
+                (array) ($row['order_types'] ?? []),
+                (array) ($row['preserved_order_types'] ?? []),
+            ));
+
+            return $row;
+        }, $rulesInput);
+
         $resolver = app(TaxRuleResolver::class);
-        $conflicts = $resolver->conflicts($rulesInput);
+        $conflicts = $resolver->conflicts($rulesForSave);
 
         if ($conflicts !== []) {
             $messages = array_map(
@@ -193,7 +206,7 @@ class TaxRules extends Page implements HasForms
             ]);
         }
 
-        DB::transaction(function () use ($rulesInput): void {
+        DB::transaction(function () use ($rulesForSave): void {
             /** @var Collection<int, TaxRule> $existing */
             $existing = TaxRule::query()
                 ->with(['categories:id', 'orderTypes:id'])
@@ -202,7 +215,7 @@ class TaxRules extends Page implements HasForms
 
             $keptIds = [];
 
-            foreach ($rulesInput as $row) {
+            foreach ($rulesForSave as $row) {
                 $id = isset($row['id']) && is_numeric($row['id']) ? (int) $row['id'] : null;
                 $name = isset($row['name']) && trim((string) $row['name']) !== ''
                     ? trim((string) $row['name'])
@@ -211,7 +224,7 @@ class TaxRules extends Page implements HasForms
                 $categoryIds = $allCategories
                     ? []
                     : self::normalizeIdList((array) ($row['categories'] ?? []));
-                $orderTypeIds = self::normalizeIdList((array) ($row['order_types'] ?? []));
+                $orderTypeIds = $row['order_types'];
                 $rate = round((float) $row['rate'], 2);
                 $isActive = (bool) ($row['is_active'] ?? true);
 
@@ -297,7 +310,7 @@ class TaxRules extends Page implements HasForms
      *
      * @return array{
      *     orderTypes: list<array{id: int, code: string, label: string}>,
-     *     rows: list<array{id: int, label: string, depth: int, rates: array<int, float>}>
+     *     rows: list<array{id: int, label: string, depth: int, rates: array<int, array{rate: float, matched: bool}>}>
      * }
      */
     public function previewMatrix(): array
@@ -317,7 +330,11 @@ class TaxRules extends Page implements HasForms
         foreach ($categories['rows'] as $categoryRow) {
             $rates = [];
             foreach ($orderTypeIds as $typeId) {
-                $rates[$typeId] = $ratesByType[$typeId][$categoryRow['id']] ?? 0.0;
+                $cell = $ratesByType[$typeId][$categoryRow['id']] ?? ['rate' => 0.0, 'matched' => false];
+                $rates[$typeId] = [
+                    'rate' => $cell['rate'],
+                    'matched' => $cell['matched'],
+                ];
             }
 
             $rows[] = [
@@ -338,9 +355,9 @@ class TaxRules extends Page implements HasForms
         ];
     }
 
-    public static function formatRate(float $rate): string
+    public static function formatRate(float $rate, bool $matched = true): string
     {
-        if ($rate <= 0.0) {
+        if (! $matched) {
             return '—';
         }
 
@@ -368,18 +385,25 @@ class TaxRules extends Page implements HasForms
             ->orderBy('id')
             ->get();
 
+        $offeredOrderTypeIds = array_keys($this->orderTypeOptions());
+
         $this->data = [
-            'rules' => $rules->map(fn (TaxRule $rule): array => [
-                'id' => $rule->id,
-                'name' => $rule->name,
-                'all_categories' => (bool) $rule->all_categories,
-                'categories' => $rule->all_categories
-                    ? []
-                    : $rule->categories->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all(),
-                'order_types' => $rule->orderTypes->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all(),
-                'rate' => (float) $rule->rate,
-                'is_active' => (bool) $rule->is_active,
-            ])->all(),
+            'rules' => $rules->map(function (TaxRule $rule) use ($offeredOrderTypeIds): array {
+                $ruleOrderTypeIds = $rule->orderTypes->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+
+                return [
+                    'id' => $rule->id,
+                    'name' => $rule->name,
+                    'all_categories' => (bool) $rule->all_categories,
+                    'categories' => $rule->all_categories
+                        ? []
+                        : $rule->categories->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all(),
+                    'order_types' => array_values(array_intersect($ruleOrderTypeIds, $offeredOrderTypeIds)),
+                    'preserved_order_types' => array_values(array_diff($ruleOrderTypeIds, $offeredOrderTypeIds)),
+                    'rate' => (float) $rule->rate,
+                    'is_active' => (bool) $rule->is_active,
+                ];
+            })->all(),
         ];
 
         $this->form->fill($this->data);
