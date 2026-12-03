@@ -55,6 +55,7 @@ enum SettingKey: string
     case FEATURE_AI_ASSISTANT_ENABLED = 'feature_ai_assistant_enabled';
     case FEATURE_AI_QUERIES_ENABLED = 'feature_ai_queries_enabled';
     case FEATURE_PRODUCT_BARCODES_ENABLED = 'feature_product_barcodes_enabled';
+    case FEATURE_TAX_RULES_ENABLED = 'feature_tax_rules_enabled';
     case PURCHASE_BARCODE_PREFIX = 'purchase_barcode_prefix';
     case PURCHASE_BARCODE_DIGITS = 'purchase_barcode_digits';
     case PURCHASE_BARCODE_NEXT_NUMBER = 'purchase_barcode_next_number';
@@ -117,6 +118,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => 'false',
             self::FEATURE_AI_QUERIES_ENABLED => 'false',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'false',
+            self::FEATURE_TAX_RULES_ENABLED => 'false',
             self::PURCHASE_BARCODE_PREFIX => '',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
@@ -183,6 +185,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => self::storedBooleanRules(),
             self::FEATURE_AI_QUERIES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::storedBooleanRules(),
+            self::FEATURE_TAX_RULES_ENABLED => self::storedBooleanRules(),
             self::PURCHASE_BARCODE_PREFIX => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]*$/'],
             self::PURCHASE_BARCODE_DIGITS => ['required', 'integer', 'min:1', 'max:12'],
             self::PURCHASE_BARCODE_NEXT_NUMBER => ['required', 'integer', 'min:0', 'max:999999999999'],
@@ -248,6 +251,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => 'المساعد الذكي (ربط ChatGPT وClaude وGemini ببيانات المتجر)',
             self::FEATURE_AI_QUERIES_ENABLED => 'الاستعلامات المباشرة للمساعد الذكي (للمدير والدعم الفني)',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'إظهار باركود الأصناف في التقارير وشاشات الكاشير',
+            self::FEATURE_TAX_RULES_ENABLED => 'ضرائب مخصصة حسب الفئة ونوع الطلب',
             self::PURCHASE_BARCODE_PREFIX => 'بادئة الباركود المولد',
             self::PURCHASE_BARCODE_DIGITS => 'عدد أرقام المسلسل',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'الرقم التالي في المسلسل',
@@ -313,6 +317,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => 'يتيح للمستخدمين الذين يملكون صلاحية «استخدام المساعد الذكي» ربط تطبيقات الذكاء الاصطناعي (ChatGPT وClaude وGemini) ببيانات المتجر للاطلاع فقط وتحليل المبيعات والأصناف، عبر الرابط /mcp/pos. لا يرى المساعد إلا التقارير التي يملك المستخدم صلاحيتها، ولا يستطيع تعديل أي بيانات.',
             self::FEATURE_AI_QUERIES_ENABLED => 'يضيف إلى المساعد الذكي أداة تقرأ البيانات باستعلامات SELECT مباشرة على جداول عرض مخصصة (ai_*) للأسئلة التي لا تغطيها الأدوات الجاهزة. تظهر للمدير والدعم الفني فقط، ولا تصل إلى المستخدمين أو كلمات المرور أو الإعدادات أو أرقام الهواتف، ولكل استعلام حد زمني قدره 5 ثوانٍ وحد أقصى قدره 500 صف، ويُسجَّل في سجل المساعد الذكي.',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'يضيف عمود الباركود إلى تقارير الأصناف، ويعرض باركود كل صنف تحت اسمه في سطور الطلب بشاشات الكاشير. لكل متغير (مقاس/لون) باركوده الخاص.',
+            self::FEATURE_TAX_RULES_ENABLED => 'يتيح تحديد نسبة ضريبة لكل مجموعة من الفئات وأنواع الطلبات، مثل 14% على المعجنات في الصالة.',
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
@@ -378,6 +383,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => 'تفعيل',
             self::FEATURE_AI_QUERIES_ENABLED => 'تفعيل',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'تفعيل',
+            self::FEATURE_TAX_RULES_ENABLED => 'تفعيل',
             self::PURCHASE_BARCODE_PREFIX => 'بدون بادئة',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
@@ -433,6 +439,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_AI_QUERIES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::isStoredBoolean($value),
+            self::FEATURE_TAX_RULES_ENABLED => self::isStoredBoolean($value),
             self::PURCHASE_BARCODE_PREFIX => $value === null || (is_string($value) && preg_match('/^[A-Za-z0-9]{0,10}$/', $value) === 1),
             self::PURCHASE_BARCODE_DIGITS => self::isIntInRange($value, 1, 12),
             self::PURCHASE_BARCODE_NEXT_NUMBER => self::isIntInRange($value, 0, 999_999_999_999),
@@ -476,6 +483,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED,
             self::FEATURE_AI_QUERIES_ENABLED,
             self::FEATURE_PRODUCT_BARCODES_ENABLED,
+            self::FEATURE_TAX_RULES_ENABLED,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED,
             self::SETUP_COMPLETED => true,
             default => false,
@@ -500,6 +508,7 @@ enum SettingKey: string
             self::FEATURE_AI_ASSISTANT_ENABLED => true,
             self::FEATURE_AI_QUERIES_ENABLED => true,
             self::FEATURE_PRODUCT_BARCODES_ENABLED => true,
+            self::FEATURE_TAX_RULES_ENABLED => true,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => true,
             default => false,
         };

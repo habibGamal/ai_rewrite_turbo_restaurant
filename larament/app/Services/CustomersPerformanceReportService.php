@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Services\Reports\CustomerReportThresholds;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReportTerminalScope;
+use App\Services\Reports\ReturnsAggregates;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -54,7 +55,7 @@ class CustomersPerformanceReportService
                 ->select('orr.order_id')
                 ->selectRaw('SUM(ori.refund_amount) as refund')
                 ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL THEN ori.quantity ELSE 0 END) as qty')
-                ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 1 THEN ori.quantity * COALESCE(roi.cost, 0) ELSE 0 END) as cost_back')
+                ->selectRaw('SUM('.ReturnsAggregates::profitImpactSql().') as profit_impact')
                 ->groupBy('orr.order_id'),
             'orr.terminal_session_id',
         );
@@ -69,7 +70,7 @@ class CustomersPerformanceReportService
                 ->select(['orders.id', 'orders.customer_id', 'orders.type', 'orders.created_at'])
                 ->selectRaw("CASE WHEN COALESCE(orders.return_status, 'none') = 'full_return' THEN 0 ELSE 1 END as counted")
                 ->selectRaw('COALESCE(orders.total, 0) - COALESCE(rt.refund, 0) as net_sales')
-                ->selectRaw('COALESCE(orders.profit, 0) - COALESCE(rt.refund, 0) + COALESCE(rt.cost_back, 0) as net_profit')
+                ->selectRaw('COALESCE(orders.profit, 0) - COALESCE(rt.profit_impact, 0) as net_profit')
                 ->selectRaw('COALESCE(oi.qty, 0) - COALESCE(rt.qty, 0) as net_qty')
                 ->selectRaw('COALESCE(orders.discount, 0) as discount')
                 ->selectRaw('COALESCE(rt.refund, 0) as refund'),

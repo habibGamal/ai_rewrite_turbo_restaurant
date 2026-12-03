@@ -18,6 +18,7 @@ Every metric the tools return, in English and Arabic. Each tool result also carr
 |---|---|---|
 | orders | الطلبات | Completed orders. Cancelled orders are counted separately and are never sales. |
 | gross | إجمالي المبيعات | Sum of completed order totals (after the order discount, with service, tax, fees and equipment). |
+| tax | الضريبة | Exclusive tax added on top of menu prices by category and order-type rules (or website tax on web orders). Excluded from profit and net revenue. |
 | net sales | صافي المبيعات | Gross minus refunds paid in the period. |
 | refunds | المرتجعات (المبالغ المستردة) | Money paid back, counted on the day and shift that paid it, not the original order's day. |
 | profit / net profit | الربح / صافي الربح | Item value minus item cost at the time of sale, minus the profit lost to refunds. |

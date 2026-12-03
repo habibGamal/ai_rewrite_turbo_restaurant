@@ -36,12 +36,14 @@ class OrderReturnItem extends Model
         'order_equipment_id',
         'quantity',
         'refund_amount',
+        'tax_amount',
         'restocked',
     ];
 
     protected $casts = [
         'quantity' => 'decimal:2',
         'refund_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
         'restocked' => 'boolean',
     ];
 

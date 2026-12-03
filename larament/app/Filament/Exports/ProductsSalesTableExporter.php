@@ -7,6 +7,7 @@ use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Widgets\ProductsSalesTableWidget;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReportTerminalScope;
@@ -67,6 +68,14 @@ class ProductsSalesTableExporter extends Exporter
                 ->state(function ($record) {
                     return number_format($record->total_sales ?? 0, 2);
                 }),
+
+            ...(app(FeatureService::class)->taxRulesEnabled() ? [
+                ExportColumn::make('total_tax')
+                    ->label('الضريبة (ج.م)')
+                    ->state(function ($record) {
+                        return number_format($record->total_tax ?? 0, 2);
+                    }),
+            ] : []),
 
             ...($showProfit ? [
                 ExportColumn::make('total_profit')

@@ -29,6 +29,8 @@ use App\Models\User;
 use App\Services\ChannelPerformanceReportService;
 use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
+use App\Services\Reports\ExpensesRevenuesReportService;
+use App\Services\ShiftsReportService;
 use App\Support\ReportVisibility;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -343,4 +345,44 @@ it('grants view_profit to existing report roles in migration and seeds it for re
         ->and(Role::findByName('watcher', 'web')->hasPermissionTo(ReportVisibility::PROFIT_PERMISSION))->toBeTrue()
         ->and(Role::findByName('cashier', 'web')->hasPermissionTo(ReportVisibility::PROFIT_PERMISSION))->toBeFalse()
         ->and(Role::findByName('kitchen', 'web')->hasPermissionTo(ReportVisibility::PROFIT_PERMISSION))->toBeFalse();
+});
+
+it('excludes net collected tax from view_profit net revenue figures in ExpensesRevenuesReportService and ExpensesRevenuesTool', function () {
+    app(FeatureService::class)->enable(OptionalFeature::REVENUES);
+
+    $shift = Shift::factory()->create(['start_at' => now()->subHours(2), 'closed' => false]);
+    Order::factory()->create([
+        'shift_id' => $shift->id,
+        'type' => 'takeaway',
+        'status' => OrderStatus::COMPLETED,
+        'sub_total' => 100,
+        'service' => 0,
+        'tax' => 14,
+        'discount' => 0,
+        'fees_total' => 0,
+        'equipment_total' => 0,
+        'total' => 114,
+        'profit' => 60,
+    ]);
+
+    $scope = app(ShiftsReportService::class)->shiftIdsQuery(now()->toDateString(), now()->toDateString());
+    $summary = app(ExpensesRevenuesReportService::class)->summary($scope);
+
+    expect($summary['orders']['gross'])->toBe(114.0)
+        ->and($summary['orders']['net'])->toBe(114.0)
+        ->and($summary['net_tax'])->toBe(14.0)
+        ->and($summary['total_revenues'])->toBe(100.0)
+        ->and($summary['net'])->toBe(100.0);
+
+    $withProfit = reportViewerUser(withProfit: true);
+    actingAs($withProfit);
+    livewire(ExpensesRevenuesSummaryWidget::class, ['pageFilters' => ['filterType' => 'shifts', 'shifts' => [$shift->id]]])
+        ->assertSee('صافي الضريبة (مستبعدة من إجمالي الإيرادات)')
+        ->assertSee('100.00');
+
+    $withoutProfit = reportViewerUser(withProfit: false);
+    actingAs($withoutProfit);
+    livewire(ExpensesRevenuesSummaryWidget::class, ['pageFilters' => ['filterType' => 'shifts', 'shifts' => [$shift->id]]])
+        ->assertDontSee('صافي الضريبة (مستبعدة من إجمالي الإيرادات)')
+        ->assertDontSee('إجمالي الإيرادات');
 });

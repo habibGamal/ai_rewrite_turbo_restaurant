@@ -66,11 +66,77 @@ final class ReceiptView
         return [
             'equipment_lines' => $equipment,
             'fee_lines' => $fees,
+            'tax_lines' => self::taxLines($order),
             'restaurant_total' => (float) $order->total,
             'restaurant_lines' => $restaurantLines,
             'external_orders' => $blocks,
             'external_total' => $total,
             'guest_total' => round((float) $order->total + $total, 2),
         ];
+    }
+
+    /**
+     * Group stored per-line taxes by rate for customer receipts.
+     * Returns an empty list when the order has no tax, and falls back to a
+     * single "الضريبة" row when tax > 0 without per-line tax rows (e.g. web orders).
+     *
+     * @return list<array{label: string, amount: float}>
+     */
+    private static function taxLines(Order $order): array
+    {
+        $orderTax = round((float) ($order->tax ?? 0), 2);
+        if ($orderTax <= 0) {
+            return [];
+        }
+
+        $grouped = [];
+        foreach ($order->items as $item) {
+            $amount = (float) ($item->getAttribute('tax_amount') ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $rate = round((float) ($item->getAttribute('tax_rate') ?? 0), 2);
+            $key = number_format($rate, 2, '.', '');
+            if (! isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'rate' => $rate,
+                    'amount' => 0.0,
+                ];
+            }
+            $grouped[$key]['amount'] += $amount;
+        }
+
+        if ($grouped === []) {
+            return [[
+                'label' => 'الضريبة',
+                'amount' => $orderTax,
+            ]];
+        }
+
+        uasort($grouped, static fn (array $a, array $b): int => $b['rate'] <=> $a['rate']);
+
+        $lines = [];
+        foreach ($grouped as $entry) {
+            $amount = round($entry['amount'], 2);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $lines[] = [
+                'label' => 'ضريبة '.self::formatRate($entry['rate']),
+                'amount' => $amount,
+            ];
+        }
+
+        return $lines;
+    }
+
+    private static function formatRate(float $rate): string
+    {
+        $formatted = number_format($rate, 2, '.', '');
+        $trimmed = rtrim(rtrim($formatted, '0'), '.');
+
+        return $trimmed.'%';
     }
 }

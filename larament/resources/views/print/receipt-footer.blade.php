@@ -144,10 +144,12 @@
                     <td>الخدمة</td>
                     <td class="number-cell">{{ number_format($order->service, 2) }}</td>
                 </tr>
-                <tr>
-                    <td>الضريبة</td>
-                    <td class="number-cell">{{ number_format($order->tax, 2) }}</td>
-                </tr>
+                @foreach ($receiptView['tax_lines'] ?? [] as $taxLine)
+                    <tr>
+                        <td>{{ $taxLine['label'] }}</td>
+                        <td class="number-cell">{{ number_format($taxLine['amount'], 2) }}</td>
+                    </tr>
+                @endforeach
                 @if ((float) $order->equipment_total > 0)
                     <tr>
                         <td>المعدات</td>

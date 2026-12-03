@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Returns as reports need them. A refund belongs to the shift (and day) that
  * paid it, not to the original order's. Its profit impact is the refund minus
- * the cost of what went back to stock; a damaged line loses the whole refund.
+ * its tax share and minus the cost of what went back to stock; a damaged line
+ * loses the refund minus its tax share.
  *
  * A returned line is an item, a custom fee (by amount, quantity 0) or an
  * equipment line. Fee and equipment refunds lose their whole amount (equipment
@@ -22,7 +23,7 @@ class ReturnsAggregates
 {
     /**
      * @param  QueryBuilder|array<int|string>  $shiftIds
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, taxRefunds: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     public function forShifts(QueryBuilder|array $shiftIds): array
     {
@@ -39,7 +40,7 @@ class ReturnsAggregates
     /**
      * Returns made between two dates (by when the refund was paid).
      *
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, taxRefunds: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     public function forPeriod(?string $startDate, ?string $endDate): array
     {
@@ -125,10 +126,10 @@ class ReturnsAggregates
             ->all();
     }
 
-    /** SQL for one line's profit impact: refund − cost of what went back to stock. */
+    /** SQL for one line's profit impact: refund − tax − cost of what went back to stock. */
     public static function profitImpactSql(string $items = 'ori', string $orderItems = 'roi'): string
     {
-        return "{$items}.refund_amount - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$orderItems}.cost, 0) ELSE 0 END";
+        return "{$items}.refund_amount - COALESCE({$items}.tax_amount, 0) - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$orderItems}.cost, 0) ELSE 0 END";
     }
 
     /**
@@ -167,7 +168,7 @@ class ReturnsAggregates
     }
 
     /**
-     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
+     * @return array{returnsCount: int, returnsAmount: float, cashRefunds: float, cardRefunds: float, talabatCardRefunds: float, refundMethods: list<array{code: string, label: string, amount: float, is_cash: bool, is_active: bool}>, returnsProfitImpact: float, taxRefunds: float, restockedQuantity: float, damagedQuantity: float, damagedAmount: float, itemsRefunds: float, feesRefunds: float, equipmentRefunds: float}
      */
     private function summary(QueryBuilder $returns): array
     {
@@ -195,6 +196,7 @@ class ReturnsAggregates
             ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
             ->whereIn('ori.order_return_id', clone $ids)
             ->selectRaw('COALESCE(SUM('.self::profitImpactSql().'), 0) as profit_impact')
+            ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunds')
             ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 1 THEN ori.quantity ELSE 0 END), 0) as restocked_qty')
             ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 0 THEN ori.quantity ELSE 0 END), 0) as damaged_qty')
             ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 0 THEN ori.refund_amount ELSE 0 END), 0) as damaged_amount')
@@ -211,6 +213,7 @@ class ReturnsAggregates
             'talabatCardRefunds' => round((float) ($amountsByMethod[PaymentMethod::CODE_TALABAT_CARD] ?? 0.0), 2),
             'refundMethods' => $refundMethods,
             'returnsProfitImpact' => round((float) ($lines->profit_impact ?? 0), 2),
+            'taxRefunds' => round((float) ($lines->tax_refunds ?? 0), 2),
             'restockedQuantity' => (float) ($lines->restocked_qty ?? 0),
             'damagedQuantity' => (float) ($lines->damaged_qty ?? 0),
             'damagedAmount' => round((float) ($lines->damaged_amount ?? 0), 2),

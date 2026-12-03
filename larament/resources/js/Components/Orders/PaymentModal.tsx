@@ -15,6 +15,7 @@ import { router, usePage } from "@inertiajs/react";
 import { Order, OrderItemData, PageProps, PaymentMethodOption } from "@/types";
 import {
     FALLBACK_PAYMENT_METHODS,
+    TaxRatesMap,
     calculateOrderTotals,
     filterPaymentMethodsForOrderType,
     formatCurrency,
@@ -29,6 +30,7 @@ export interface PaymentCart {
     typeCode?: string;
     total: number;
     subTotal?: number;
+    tax?: number;
     discount?: number;
     credit?: {
         allow_partial_payment: boolean;
@@ -43,6 +45,7 @@ interface PaymentModalProps {
     order?: Order;
     orderItems?: OrderItemData[];
     orderTypeCode?: string;
+    taxRates?: TaxRatesMap;
     paymentMethods?: PaymentMethodOption[];
     /** Cart mode: when set, nothing is posted here; onConfirm receives the tenders. */
     cart?: PaymentCart;
@@ -65,6 +68,7 @@ export default function PaymentModal({
     order,
     orderItems,
     orderTypeCode,
+    taxRates,
     paymentMethods: paymentMethodsProp,
     mode = "complete",
     paidAmount = 0,
@@ -75,7 +79,10 @@ export default function PaymentModal({
     onConfirm,
 }: PaymentModalProps) {
     const isCart = Boolean(cart);
-    const pagePaymentMethods = usePage<PageProps>().props.paymentMethods;
+    const pageProps = usePage<PageProps>().props;
+    const taxRulesEnabled = Boolean(pageProps.features?.tax_rules);
+    const effectiveTaxRates: TaxRatesMap = taxRulesEnabled ? (taxRates ?? pageProps.taxRates ?? {}) : {};
+    const pagePaymentMethods = pageProps.paymentMethods;
     const configuredMethods = paymentMethodsProp ?? pagePaymentMethods ?? FALLBACK_PAYMENT_METHODS;
     const effectiveOrderType = orderTypeCode ?? cart?.typeCode ?? order?.type;
     const availableMethods = useMemo(
@@ -104,13 +111,13 @@ export default function PaymentModal({
     const totals = cart
         ? {
               subTotal: cart.subTotal ?? cart.total,
-              tax: 0,
+              tax: taxRulesEnabled ? (cart.tax ?? 0) : 0,
               service: 0,
               discount: cart.discount ?? 0,
               fees: 0,
               total: cart.total,
           }
-        : calculateOrderTotals(order!, orderItems ?? []);
+        : calculateOrderTotals(order!, orderItems ?? [], effectiveTaxRates);
     const due = mode === "collect" ? remainingAmount : guestDue ?? Math.ceil(totals.total);
 
     const { loading, finish, start } = useLoading();
@@ -326,6 +333,9 @@ export default function PaymentModal({
         : isCart
         ? [
             { key: "1", label: "المجموع", children: formatCurrency(totals.subTotal) },
+            ...(taxRulesEnabled && totals.tax > 0
+                ? [{ key: "2", label: "الضريبة", children: formatCurrency(totals.tax) }]
+                : []),
             { key: "4", label: "الخصم", children: formatCurrency(Number(totals.discount)) },
             { key: "5", label: "الاجمالي", children: formatCurrency(totals.total) },
         ]
@@ -335,11 +345,15 @@ export default function PaymentModal({
                 label: "المجموع",
                 children: formatCurrency(totals.subTotal),
             },
-            {
-                key: "2",
-                label: "الضريبة",
-                children: formatCurrency(totals.tax),
-            },
+            ...(taxRulesEnabled && totals.tax > 0
+                ? [
+                      {
+                          key: "2",
+                          label: "الضريبة",
+                          children: formatCurrency(totals.tax),
+                      },
+                  ]
+                : []),
             {
                 key: "3",
                 label: "الخدمة",

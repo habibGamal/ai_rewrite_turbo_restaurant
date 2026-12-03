@@ -32,6 +32,7 @@ import axios from "axios";
 
 import type {
     CashierTab,
+    FeatureFlags,
     InstantCartCustomer,
     InstantCartDiscount,
     InstantLastSale,
@@ -87,6 +88,7 @@ interface InstantSaleTabProps {
 interface SaleResult {
     order_number: string | number;
     subTotal: number;
+    tax: number;
     discount: number;
     total: number;
     paid: number;
@@ -99,6 +101,7 @@ interface InstantSaleResponse {
         id: number;
         order_number: string | number;
         sub_total: number;
+        tax?: number;
         discount: number;
         total: number;
         paid: number;
@@ -117,8 +120,10 @@ const KeyHint = ({ action }: { action: InstantAction }) => (
 export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, active = true }) => {
     const pageProps = usePage().props as unknown as {
         auth: { user: User };
+        features?: FeatureFlags;
         paymentMethods?: PaymentMethodOption[];
     };
+    const taxRulesEnabled = Boolean(pageProps.features?.tax_rules);
     const user = pageProps.auth.user;
     const { modal } = App.useApp();
     const instant = tab.instant!;
@@ -229,7 +234,8 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
             ?.scrollIntoView({ block: "nearest" });
     }, [selectedId]);
 
-    const totals = cartTotals(items, discount);
+    const taxRates = taxRulesEnabled ? (instant.taxRates ?? {}) : {};
+    const totals = cartTotals(items, discount, taxRates);
     const hasItemDiscounts = items.some((item) => (item.item_discount ?? 0) > 0);
 
     /** The one place products enter the cart: tiles, scans and any variant picker. */
@@ -482,6 +488,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                 setLastResult({
                     order_number: order.order_number,
                     subTotal: Number(order.sub_total),
+                    tax: Number(order.tax ?? 0),
                     discount: Number(order.discount),
                     total: Number(order.total),
                     paid: Number(order.paid),
@@ -694,6 +701,9 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
     const paymentItems = showLastResult
         ? [
               { key: "1", label: "المجموع", children: formatCurrency(lastResult!.subTotal) },
+              ...(taxRulesEnabled && lastResult!.tax > 0
+                  ? [{ key: "tax", label: "الضريبة", children: formatCurrency(lastResult!.tax) }]
+                  : []),
               { key: "2", label: "الخصم", children: formatCurrency(lastResult!.discount) },
               { key: "3", label: "الاجمالي", children: formatCurrency(lastResult!.total) },
               { key: "4", label: "المدفوع", children: formatCurrency(lastResult!.paid) },
@@ -709,6 +719,9 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
           ]
         : [
               { key: "1", label: "المجموع", children: formatCurrency(totals.subTotal) },
+              ...(taxRulesEnabled && totals.tax > 0
+                  ? [{ key: "tax", label: "الضريبة", children: formatCurrency(totals.tax) }]
+                  : []),
               {
                   key: "2",
                   label: discount?.type === "percent" ? `الخصم (${discount.value}%)` : "الخصم",
@@ -946,6 +959,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                     typeCode,
                     total: totals.total,
                     subTotal: totals.subTotal,
+                    tax: totals.tax,
                     discount: Number(totals.discount),
                     credit: instant.credit,
                 }}

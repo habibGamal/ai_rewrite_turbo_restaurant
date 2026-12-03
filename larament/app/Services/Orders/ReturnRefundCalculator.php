@@ -13,7 +13,7 @@ use App\Orders\Behaviors\ServiceScalesWithItems;
  *   price × quantity
  *   − its own item discount (touches this line only)
  *   − its share of the order-level discount (split by the lines' value after item discounts)
- *   + its share of a percentage service charge and of tax (split by the lines' gross value)
+ *   + its share of a percentage service charge (split by gross value) and its tax (stored line tax_amount, falling back to gross split)
  *   ± its share of the rounding of the order total (the total is rounded up).
  *
  * A flat service (delivery fee) is not refunded with the items. Custom fees
@@ -55,6 +55,7 @@ class ReturnRefundCalculator
         $orderDiscount = max(0.0, (float) $order->discount - $itemDiscounts);
         $service = $this->serviceRefundsWithItems($order) ? (float) $order->service : 0.0;
         $tax = (float) $order->tax;
+        $hasItemTaxAmounts = $items->contains(fn (OrderItem $item): bool => (float) $item->tax_amount > 0);
 
         // What the items cost before rounding, and what was actually paid for them.
         $computed = (float) $order->sub_total + (float) $order->service + $tax - (float) $order->discount;
@@ -69,7 +70,9 @@ class ReturnRefundCalculator
             $itemDiscount = $gross[$item->id] - $net[$item->id];
             $orderShare = $netSum > 0 ? $orderDiscount * $net[$item->id] / $netSum : 0.0;
             $serviceShare = $grossSum > 0 ? $service * $gross[$item->id] / $grossSum : 0.0;
-            $taxShare = $grossSum > 0 ? $tax * $gross[$item->id] / $grossSum : 0.0;
+            $taxShare = $hasItemTaxAmounts
+                ? (float) $item->tax_amount
+                : ($grossSum > 0 ? $tax * $gross[$item->id] / $grossSum : 0.0);
             $flatShare = $grossSum > 0 ? $flatService * $gross[$item->id] / $grossSum : 0.0;
 
             $beforeRounding = $net[$item->id] - $orderShare + $serviceShare + $taxShare;
@@ -120,6 +123,40 @@ class ReturnRefundCalculator
         }
 
         return min($left, round($line['refundable'] * $quantity / $line['quantity'], 2));
+    }
+
+    /**
+     * The tax share of returning $quantity units of a line, given what earlier
+     * returns of the line already took. Mirrors refundFor()'s remainder rule
+     * and never exceeds $refundAmount.
+     */
+    public function taxFor(
+        Order $order,
+        int $orderItemId,
+        float $quantity,
+        float $returnedQuantity = 0.0,
+        float $returnedTax = 0.0,
+        ?float $refundAmount = null,
+    ): float {
+        $line = $this->line($order, $orderItemId);
+        if ($line === null || $quantity <= 0 || $line['quantity'] <= 0 || $line['tax'] <= 0) {
+            return 0.0;
+        }
+
+        $left = max(0.0, round($line['tax'] - $returnedTax, 2));
+
+        // The last units take whatever tax is left of the line.
+        if ($returnedQuantity + $quantity >= $line['quantity'] - 0.0001) {
+            $tax = $left;
+        } else {
+            $tax = min($left, round($line['tax'] * $quantity / $line['quantity'], 2));
+        }
+
+        if ($refundAmount !== null) {
+            $tax = min($tax, max(0.0, round($refundAmount, 2)));
+        }
+
+        return $tax;
     }
 
     /**

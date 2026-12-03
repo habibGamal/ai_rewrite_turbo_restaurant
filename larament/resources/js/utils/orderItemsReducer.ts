@@ -124,6 +124,7 @@ export const orderItemsReducer = (
             }
             const newItem: OrderItemData = {
                 product_id: product.id,
+                category_id: product.category_id ?? null,
                 name: product.name,
                 barcode: product.barcode ?? null,
                 price: product.price,
@@ -158,6 +159,7 @@ export const orderItemsReducer = (
                     ? {
                           ...item,
                           product_id: product.id,
+                          category_id: product.category_id ?? null,
                           name: product.name,
                           barcode: product.barcode ?? null,
                           price: product.price,

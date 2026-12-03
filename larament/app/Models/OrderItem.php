@@ -23,6 +23,9 @@ class OrderItem extends Model
         'item_discount',
         'item_discount_type',
         'item_discount_percent',
+        'tax_rate',
+        'tax_amount',
+        'tax_rule_id',
     ];
 
     protected $casts = [
@@ -32,6 +35,9 @@ class OrderItem extends Model
         'total' => 'decimal:2',
         'item_discount' => 'decimal:2',
         'item_discount_percent' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'tax_rule_id' => 'integer',
     ];
 
     public function order(): BelongsTo
@@ -43,6 +49,12 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<TaxRule, $this> */
+    public function taxRule(): BelongsTo
+    {
+        return $this->belongsTo(TaxRule::class);
     }
 
     /**

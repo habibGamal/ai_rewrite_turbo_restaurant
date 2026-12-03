@@ -128,6 +128,12 @@ class ProductsSalesTableWidget extends BaseWidget
                     ->money('EGP')
                     ->sortable(),
 
+                TextColumn::make('total_tax')
+                    ->label('الضريبة')
+                    ->money('EGP')
+                    ->sortable()
+                    ->visible(fn (): bool => app(FeatureService::class)->taxRulesEnabled()),
+
                 TextColumn::make('total_profit')
                     ->label('إجمالي الربح')
                     ->money('EGP')
