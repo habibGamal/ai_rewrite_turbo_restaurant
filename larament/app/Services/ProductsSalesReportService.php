@@ -154,7 +154,6 @@ class ProductsSalesReportService
                 DB::raw('SUM('.OrderLineSales::netSql().') as total_sales'),
                 DB::raw('SUM('.OrderLineSales::profitSql().') as total_profit'),
                 DB::raw('SUM(order_items.quantity) as total_quantity'),
-                DB::raw('AVG(CASE WHEN '.OrderLineSales::netSql().' > 0 THEN '.OrderLineSales::profitSql().' * 100.0 / '.OrderLineSales::netSql().' END) as avg_profit_margin'),
             ])
             ->join('order_items', 'p.id', '=', 'order_items.product_id')
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
@@ -229,7 +228,8 @@ class ProductsSalesReportService
             'total_sales' => (float) $summary->total_sales,
             'total_profit' => (float) $summary->total_profit,
             'total_quantity' => (float) $summary->total_quantity,
-            'avg_profit_margin' => (float) $summary->avg_profit_margin,
+            // Weighted margin: total profit over total sales, not an average of line margins.
+            'avg_profit_margin' => (float) $summary->total_sales > 0 ? (float) $summary->total_profit * 100 / (float) $summary->total_sales : 0.0,
             'best_selling_product' => $bestSellingProduct,
             'most_profitable_product' => $mostProfitableProduct,
         ];
@@ -237,11 +237,12 @@ class ProductsSalesReportService
 
     /**
      * How the shift report's sales (order totals) break down against this
-     * report's item sales after discount, for the same orders.
+     * report's item sales after discount, for the same orders; and the same
+     * for profit (orders.profit against item profit after discount).
      *
-     * @return array{orders_total: float, items_sales: float, service: float, tax: float, fees: float, equipment: float, other: float}
+     * @return array{orders_total: float, items_sales: float, service: float, tax: float, fees: float, equipment: float, other: float, orders_profit: float, items_profit: float, equipment_profit: float, profit_other: float}
      */
-    public function shiftReportReconciliation(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, float $itemsSales = 0.0): array
+    public function shiftReportReconciliation(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, float $itemsSales = 0.0, float $itemsProfit = 0.0): array
     {
         $row = $this->getOrdersQuery($startDate, $endDate, $shiftIds)
             ->toBase()
@@ -250,6 +251,8 @@ class ProductsSalesReportService
             ->selectRaw('COALESCE(SUM(orders.tax), 0) as tax')
             ->selectRaw('COALESCE(SUM(orders.fees_total), 0) as fees')
             ->selectRaw('COALESCE(SUM(orders.equipment_total), 0) as equipment')
+            ->selectRaw('COALESCE(SUM(orders.equipment_cost), 0) as equipment_cost')
+            ->selectRaw('COALESCE(SUM(orders.profit), 0) as orders_profit')
             ->first();
 
         $ordersTotal = (float) ($row->orders_total ?? 0);
@@ -257,6 +260,9 @@ class ProductsSalesReportService
         $tax = (float) ($row->tax ?? 0);
         $fees = (float) ($row->fees ?? 0);
         $equipment = (float) ($row->equipment ?? 0);
+        $ordersProfit = (float) ($row->orders_profit ?? 0);
+        // Service and fees have no cost; equipment counts after its cost. Tax is never profit.
+        $equipmentProfit = $equipment - (float) ($row->equipment_cost ?? 0);
 
         return [
             'orders_total' => round($ordersTotal, 2),
@@ -267,6 +273,11 @@ class ProductsSalesReportService
             'equipment' => round($equipment, 2),
             // Rounding the order total up, and raw-material lines.
             'other' => round($ordersTotal - $itemsSales - $service - $tax - $fees - $equipment, 2),
+            'orders_profit' => round($ordersProfit, 2),
+            'items_profit' => round($itemsProfit, 2),
+            'equipment_profit' => round($equipmentProfit, 2),
+            // Rounding, raw-material lines, and orders whose stored profit is stale.
+            'profit_other' => round($ordersProfit - $itemsProfit - $service - $fees - $equipmentProfit, 2),
         ];
     }
 

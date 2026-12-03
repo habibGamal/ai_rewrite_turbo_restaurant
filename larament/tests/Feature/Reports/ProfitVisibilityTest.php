@@ -166,7 +166,7 @@ it('hides profit, margin, cost and net revenue from a report user without view_p
     livewire(ProductsSalesStatsWidget::class, ['pageFilters' => []])
         ->assertSee('إجمالي قيمة المبيعات')
         ->assertDontSee('إجمالي الأرباح')
-        ->assertDontSee('متوسط هامش الربح')
+        ->assertDontSee('هامش الربح')
         ->assertDontSee('أفضل منتج بالربح');
 
     livewire(ProductsSalesTableWidget::class, ['pageFilters' => []])
@@ -270,7 +270,7 @@ it('shows profit, margin, cost and net revenue when the role has view_profit', f
 
     livewire(ProductsSalesStatsWidget::class, ['pageFilters' => []])
         ->assertSee('إجمالي الأرباح')
-        ->assertSee('متوسط هامش الربح')
+        ->assertSee('هامش الربح')
         ->assertSee('أفضل منتج بالربح');
 
     livewire(ProductsSalesTableWidget::class, ['pageFilters' => []])
