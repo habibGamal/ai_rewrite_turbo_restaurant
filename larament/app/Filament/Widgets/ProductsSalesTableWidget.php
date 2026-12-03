@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\ProductType;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ProductsSalesTableExporter;
+use App\Filament\Pages\Reports\ProductSalesDetails;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
@@ -192,17 +193,21 @@ class ProductsSalesTableWidget extends BaseWidget
                     })
                     ->openUrlInNewTab(),
             ])
-            ->recordAction(ViewAction::class)
-            ->recordUrl(function ($record): string {
-                // Determine the appropriate resource based on product type
-                $resourceRoute = match ($record->type) {
-                    'raw_material' => 'raw-material-products',
-                    'manufactured' => 'manufactured-products',
-                    'consumable' => 'consumable-products',
-                    default => 'consumable-products', // fallback
-                };
+            ->recordUrl(function ($record) use ($filterType, $startDate, $endDate, $shiftIds, $terminal): string {
+                $params = ['record' => $record->id, 'filterType' => $filterType];
 
-                return route("filament.admin.resources.{$resourceRoute}.view", $record->id);
+                if (($terminalId = $terminal->id()) !== null) {
+                    $params['terminal'] = (string) $terminalId;
+                }
+
+                if ($shiftIds !== null) {
+                    $params['shifts'] = $shiftIds;
+                } else {
+                    $params['startDate'] = $startDate;
+                    $params['endDate'] = $endDate;
+                }
+
+                return ProductSalesDetails::getUrl($params);
             });
     }
 }
