@@ -7,6 +7,7 @@ use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\Reports\CustomFeesReport;
 use App\Filament\Pages\Reports\EquipmentReport;
 use App\Filament\Pages\Reports\ReturnsReport;
+use App\Filament\Pages\TaxRules;
 use App\Filament\Resources\Equipment\EquipmentResource;
 use App\Filament\Resources\LabelTemplates\LabelTemplateResource;
 use App\Filament\Resources\OrderReturns\OrderReturnResource;
@@ -45,6 +46,7 @@ final class ModuleScreens
             CompaniesAccounts::class => OptionalFeature::DEFERRED_PAYMENT,
             OrderReturnResource::class => OptionalFeature::RETURNS,
             ReturnsReport::class => OptionalFeature::RETURNS,
+            TaxRules::class => OptionalFeature::TAX_RULES,
         ];
     }
 
