@@ -3,8 +3,12 @@
 namespace App\Services\HistoryImport;
 
 use App\Enums\OrderStatus;
+use App\Enums\ProductType;
 use App\Enums\ReturnStatus;
+use App\Models\Category;
 use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\ProductBarcode;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,6 +35,12 @@ final class Writer
         }
         ksort($ordersByDay);
 
+        // Missing products are created first (through Eloquent so ProductObserver runs).
+        $createdProducts = $validated->createMissing && $validated->missingProducts !== []
+            ? $this->createMissingProducts($validated->missingProducts)
+            : ['product_ids' => [], 'ids_by_key' => [], 'category_id' => null];
+        $productIdsByKey = $createdProducts['ids_by_key'];
+
         $createdShiftIds = [];
         $createdOrderIds = [];
         $reusedShiftOrderIds = [];
@@ -48,6 +58,7 @@ final class Writer
                 $businessDate,
                 $dayOrders,
                 $userId,
+                $productIdsByKey,
                 &$customerIdsByPhone,
                 &$pendingNewCustomers,
                 &$createdShiftIds,
@@ -226,7 +237,9 @@ final class Writer
                         $itemRows[] = [
                             'uuid' => HistoryImportHelper::itemUuid($order['old_number'], $idx + 1),
                             'order_id' => $orderId,
-                            'product_id' => $item['product_id'],
+                            'product_id' => $item['product_id'] !== 0
+                                ? $item['product_id']
+                                : ($productIdsByKey[$item['missing_key'] ?? ''] ?? 0),
                             'quantity' => $item['quantity'],
                             'price' => $item['price'],
                             'cost' => $item['cost'],
@@ -309,6 +322,7 @@ final class Writer
                 'shifts' => count($createdShiftIds),
                 'created_customers' => count($createdCustomerIds),
                 'matched_customers' => $validated->matchedCustomersCount,
+                'created_products' => count($createdProducts['product_ids']),
             ],
             'date_range' => [
                 'from' => $validated->dateFrom,
@@ -318,6 +332,8 @@ final class Writer
             'reused_shift_order_ids' => $reusedShiftOrderIds,
             'order_ids' => $createdOrderIds,
             'created_customer_ids' => $createdCustomerIds,
+            'created_product_ids' => $createdProducts['product_ids'],
+            'created_category_id' => $createdProducts['category_id'],
             'pushed_at' => null,
             'rolled_back_at' => null,
         ];
@@ -326,6 +342,61 @@ final class Writer
         $runLog['log_path'] = $logPath;
 
         return $runLog;
+    }
+
+    /**
+     * Create one inactive legacy consumable product per unmatched name.
+     *
+     * @param  list<array{key: string, name: string, price: float, cost: float, barcode: ?string}>  $specs
+     * @return array{product_ids: list<int>, ids_by_key: array<string, int>, category_id: ?int}
+     */
+    private function createMissingProducts(array $specs): array
+    {
+        $productIds = [];
+        $idsByKey = [];
+        $createdCategoryId = null;
+
+        DB::transaction(function () use ($specs, &$productIds, &$idsByKey, &$createdCategoryId): void {
+            $category = Category::query()->where('name', HistoryImportHelper::LEGACY_CATEGORY)->orderBy('id')->first();
+            if ($category === null) {
+                $category = Category::query()->create(['name' => HistoryImportHelper::LEGACY_CATEGORY]);
+                $createdCategoryId = $category->id;
+            }
+
+            foreach ($specs as $spec) {
+                $product = Product::query()->create([
+                    'category_id' => $category->id,
+                    'name' => $spec['name'],
+                    'barcode' => $this->usableBarcode($spec['barcode']),
+                    'price' => $spec['price'],
+                    'cost' => $spec['cost'],
+                    'min_stock' => 0,
+                    'type' => ProductType::Consumable,
+                    'unit' => 'piece',
+                    'legacy' => true,
+                    'is_active' => false,
+                ]);
+
+                $productIds[] = $product->id;
+                $idsByKey[$spec['key']] = $product->id;
+            }
+        });
+
+        return ['product_ids' => $productIds, 'ids_by_key' => $idsByKey, 'category_id' => $createdCategoryId];
+    }
+
+    /** A file barcode is kept only when no existing product uses it as barcode, SKU or extra barcode. */
+    private function usableBarcode(?string $barcode): ?string
+    {
+        $barcode = ProductBarcode::normalize($barcode);
+        if ($barcode === null) {
+            return null;
+        }
+
+        $used = DB::table('products')->where('barcode', $barcode)->orWhere('sku', $barcode)->exists()
+            || DB::table('product_barcodes')->where('barcode', $barcode)->exists();
+
+        return $used ? null : $barcode;
     }
 
     /**

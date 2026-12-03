@@ -18,7 +18,7 @@ final class Validator
         private readonly ProductMatcher $matcher,
     ) {}
 
-    public function validate(WorkbookData $workbook): ValidatedImport
+    public function validate(WorkbookData $workbook, bool $createMissing = false): ValidatedImport
     {
         $errors = $workbook->structureErrors;
 
@@ -428,12 +428,28 @@ final class Validator
 
             $itemNotes = HistoryImportHelper::scalarToString($row['notes']);
 
+            $missingKey = null;
+            if ($matchedProduct === null && $productName !== null) {
+                $missingKey = $this->matcher->missingKey($productName);
+                $orderDate = $oldOrderNumber !== null ? ($parsedOrders[$oldOrderNumber]['date'] ?? null) : null;
+                $this->matcher->recordMissingLine(
+                    $missingKey,
+                    $productName,
+                    $price,
+                    $explicitCost,
+                    $barcode,
+                    $orderDate instanceof Carbon ? $orderDate->format('Y-m-d H:i:s') : '',
+                );
+            }
+
             if ($oldOrderNumber !== null) {
                 $itemsByOrder[$oldOrderNumber][] = [
                     'product_id' => $matchedProduct !== null ? $matchedProduct['id'] : 0,
                     'quantity' => $qty ?? 0.0,
                     'price' => $price ?? 0.0,
+                    // For an unmatched line without its own cost the average file cost is filled in below.
                     'cost' => $explicitCost ?? ($matchedProduct['cost'] ?? 0.0),
+                    ...($missingKey !== null ? ['missing_key' => $missingKey, 'explicit_cost' => $explicitCost !== null] : []),
                     'item_discount' => $itemDiscount ?? 0.0,
                     'total' => $lineTotal,
                     'notes' => $itemNotes,
@@ -457,6 +473,18 @@ final class Validator
             $order = $parsedOrders[$oldNo];
             $orderItems = $itemsByOrder[$oldNo] ?? [];
             unset($parsedOrders[$oldNo], $itemsByOrder[$oldNo]);
+            foreach ($orderItems as &$missingItem) {
+                if (isset($missingItem['missing_key'])) {
+                    if ($createMissing && ! $missingItem['explicit_cost']) {
+                        $missingItem['cost'] = $this->matcher->missingCost($missingItem['missing_key']);
+                    }
+                    unset($missingItem['explicit_cost']);
+                    if (! $createMissing) {
+                        unset($missingItem['missing_key']);
+                    }
+                }
+            }
+            unset($missingItem);
             if ($orderItems === []) {
                 $errors[] = new ImportError(
                     HistoryImportHelper::SHEET_ORDERS,
@@ -646,6 +674,8 @@ final class Validator
             dateFrom: $dateFrom,
             dateTo: $dateTo,
             salesPerMonth: $salesPerMonth,
+            missingProducts: $createMissing ? $this->matcher->missingProductSpecs() : [],
+            createMissing: $createMissing,
         );
     }
 

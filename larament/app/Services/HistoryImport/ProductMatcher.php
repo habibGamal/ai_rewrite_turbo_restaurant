@@ -27,6 +27,14 @@ final class ProductMatcher
     /** @var array<string, array{old_name: string, line_count: int, sales_sum: float}> */
     private array $unmatched = [];
 
+    /**
+     * Per unmatched name: facts collected from every file line, used to create
+     * the inactive legacy product when --create-missing is on.
+     *
+     * @var array<string, array{name: string, prices: array<string, array{count: int, last: string}>, cost_sum: float, cost_count: int, barcodes: array<string, true>}>
+     */
+    private array $missingStats = [];
+
     private bool $loaded = false;
 
     public function loadCatalog(): void
@@ -162,6 +170,101 @@ final class ProductMatcher
     public function resetUnmatched(): void
     {
         $this->unmatched = [];
+        $this->missingStats = [];
+    }
+
+    /**
+     * The key under which an unmatched name is grouped (its normalised form).
+     */
+    public function missingKey(string $productName): string
+    {
+        $norm = HistoryImportHelper::normalizeArabic($productName);
+
+        return $norm !== '' ? $norm : $productName;
+    }
+
+    /**
+     * Record one file line of an unmatched name (price, cost, barcode, order date).
+     */
+    public function recordMissingLine(string $key, string $productName, ?float $price, ?float $cost, ?string $barcode, string $orderDate): void
+    {
+        if (! isset($this->missingStats[$key])) {
+            $this->missingStats[$key] = [
+                'name' => $productName,
+                'prices' => [],
+                'cost_sum' => 0.0,
+                'cost_count' => 0,
+                'barcodes' => [],
+            ];
+        }
+
+        if ($price !== null) {
+            $priceKey = number_format($price, 4, '.', '');
+            $entry = $this->missingStats[$key]['prices'][$priceKey] ?? ['count' => 0, 'last' => ''];
+            $entry['count']++;
+            if ($orderDate > $entry['last']) {
+                $entry['last'] = $orderDate;
+            }
+            $this->missingStats[$key]['prices'][$priceKey] = $entry;
+        }
+
+        if ($cost !== null) {
+            $this->missingStats[$key]['cost_sum'] += $cost;
+            $this->missingStats[$key]['cost_count']++;
+        }
+
+        if ($barcode !== null && trim($barcode) !== '') {
+            $this->missingStats[$key]['barcodes'][trim($barcode)] = true;
+        }
+    }
+
+    /**
+     * Average file cost for an unmatched name (0 when the file gave none).
+     */
+    public function missingCost(string $key): float
+    {
+        $stats = $this->missingStats[$key] ?? null;
+        if ($stats === null || $stats['cost_count'] === 0) {
+            return 0.0;
+        }
+
+        return round($stats['cost_sum'] / $stats['cost_count'], 2);
+    }
+
+    /**
+     * One entry per unmatched normalised name: the data the Writer needs to create
+     * the inactive legacy product.
+     *
+     * @return list<array{key: string, name: string, price: float, cost: float, barcode: ?string}>
+     */
+    public function missingProductSpecs(): array
+    {
+        $specs = [];
+
+        foreach ($this->missingStats as $key => $stats) {
+            $bestPrice = 0.0;
+            $bestCount = -1;
+            $bestLast = '';
+            foreach ($stats['prices'] as $priceKey => $entry) {
+                if ($entry['count'] > $bestCount || ($entry['count'] === $bestCount && $entry['last'] > $bestLast)) {
+                    $bestPrice = (float) $priceKey;
+                    $bestCount = $entry['count'];
+                    $bestLast = $entry['last'];
+                }
+            }
+
+            $barcodes = array_keys($stats['barcodes']);
+
+            $specs[] = [
+                'key' => (string) $key,
+                'name' => $stats['name'],
+                'price' => round($bestPrice, 2),
+                'cost' => $this->missingCost((string) $key),
+                'barcode' => count($barcodes) === 1 ? (string) $barcodes[0] : null,
+            ];
+        }
+
+        return $specs;
     }
 
     /**
@@ -195,7 +298,7 @@ final class ProductMatcher
                 return $foundByName;
             }
 
-            $key = $normName !== '' ? $normName : $productName;
+            $key = $this->missingKey($productName);
             if (! isset($this->unmatched[$key])) {
                 $this->unmatched[$key] = [
                     'old_name' => $productName,
