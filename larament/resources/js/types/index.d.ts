@@ -272,6 +272,7 @@ export interface FeatureFlags {
     deferred_payment?: boolean;
     returns?: boolean;
     product_barcodes?: boolean;
+    tax_rules?: boolean;
 }
 
 export type ModuleKey =

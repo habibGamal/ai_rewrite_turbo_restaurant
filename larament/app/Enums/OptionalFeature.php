@@ -22,6 +22,7 @@ enum OptionalFeature: string
     case AI_ASSISTANT = 'feature_ai_assistant_enabled';
     case AI_QUERIES = 'feature_ai_queries_enabled';
     case PRODUCT_BARCODES = 'feature_product_barcodes_enabled';
+    case TAX_RULES = 'feature_tax_rules_enabled';
 
     public function settingKey(): SettingKey
     {
@@ -42,6 +43,7 @@ enum OptionalFeature: string
             self::AI_ASSISTANT => SettingKey::FEATURE_AI_ASSISTANT_ENABLED,
             self::AI_QUERIES => SettingKey::FEATURE_AI_QUERIES_ENABLED,
             self::PRODUCT_BARCODES => SettingKey::FEATURE_PRODUCT_BARCODES_ENABLED,
+            self::TAX_RULES => SettingKey::FEATURE_TAX_RULES_ENABLED,
         };
     }
 
@@ -88,6 +90,7 @@ enum OptionalFeature: string
             self::AI_ASSISTANT => 'ai_assistant',
             self::AI_QUERIES => 'ai_queries',
             self::PRODUCT_BARCODES => 'product_barcodes',
+            self::TAX_RULES => 'tax_rules',
         };
     }
 
@@ -154,6 +157,10 @@ enum OptionalFeature: string
             ],
             self::AI_QUERIES => [],
             self::PRODUCT_BARCODES => [],
+            self::TAX_RULES => [
+                'manage_tax_rules',
+                'view_tax_report',
+            ],
             self::DEFERRED_PAYMENT => [
                 'pos.tab.system.receivables',
             ],
@@ -198,6 +205,7 @@ enum OptionalFeature: string
             self::AI_ASSISTANT => 'ميزة المساعد الذكي غير مفعلة حالياً.',
             self::AI_QUERIES => 'ميزة الاستعلامات المباشرة للمساعد الذكي غير مفعلة حالياً.',
             self::PRODUCT_BARCODES => 'ميزة إظهار باركود الأصناف غير مفعلة حالياً.',
+            self::TAX_RULES => 'ميزة الضرائب المخصصة غير مفعلة حالياً.',
         };
     }
 
@@ -227,6 +235,7 @@ enum OptionalFeature: string
             'closed_shift_edits' => self::CLOSED_SHIFT_EDITS,
             'ai_assistant' => self::AI_ASSISTANT,
             'product_barcodes' => self::PRODUCT_BARCODES,
+            'tax_rules' => self::TAX_RULES,
             default => null,
         };
     }

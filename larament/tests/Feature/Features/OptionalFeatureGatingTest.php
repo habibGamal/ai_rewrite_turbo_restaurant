@@ -334,6 +334,7 @@ it('retains historical external order details, accounting, receipts, and sync pa
                 'deferred_payment' => false,
                 'returns' => false,
                 'product_barcodes' => false,
+                'tax_rules' => false,
             ])
             ->where('canAddExternalOrder', false)
             ->where('sellers', [])

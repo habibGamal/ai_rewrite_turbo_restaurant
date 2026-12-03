@@ -108,6 +108,11 @@ class FeatureService
         return $this->isEnabled(OptionalFeature::PRODUCT_BARCODES);
     }
 
+    public function taxRulesEnabled(): bool
+    {
+        return $this->isEnabled(OptionalFeature::TAX_RULES);
+    }
+
     public function deferredPaymentEnabled(): bool
     {
         return $this->isEnabled(OptionalFeature::DEFERRED_PAYMENT);
@@ -158,7 +163,7 @@ class FeatureService
     /**
      * Shared Inertia props for optional features using typed short keys.
      *
-     * @return array{revenues: bool, custom_fees: bool, outsourced_orders: bool, equipment: bool, variants: bool, multi_terminal: bool, terminal_separation: bool, deferred_payment: bool, returns: bool, product_barcodes: bool}
+     * @return array{revenues: bool, custom_fees: bool, outsourced_orders: bool, equipment: bool, variants: bool, multi_terminal: bool, terminal_separation: bool, deferred_payment: bool, returns: bool, product_barcodes: bool, tax_rules: bool}
      */
     public function toInertiaProps(): array
     {
@@ -173,6 +178,7 @@ class FeatureService
             'deferred_payment' => $this->deferredPaymentEnabled(),
             'returns' => $this->returnsEnabled(),
             'product_barcodes' => $this->productBarcodesEnabled(),
+            'tax_rules' => $this->taxRulesEnabled(),
         ];
     }
 

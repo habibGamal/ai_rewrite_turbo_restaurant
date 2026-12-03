@@ -45,6 +45,23 @@ Flat price per use plus a cost (`OptionalFeature::EQUIPMENT`). Typical use: shis
 - Lowering or removing needs `order.remove_equipment` and is audited.
 - `equipment_total` adds to the order total; `equipment_cost` lowers its profit.
 
+## Tax rules
+
+Custom tax rules (`OptionalFeature::TAX_RULES`, `feature_tax_rules_enabled`) add category- and order-type-specific percentages on top of menu prices.
+
+- **Tables and model:** `tax_rules` (`uuid`, `name`, `rate`, `all_categories`, `is_active`, `softDeletes`), `tax_rule_category`, and `tax_rule_order_type` (`App\Models\TaxRule`). `order_items` stores `tax_rate`, `tax_amount`, and `tax_rule_id` for each line.
+- **Resolution (`App\Services\Tax\TaxRuleResolver`):** `rateFor($categoryId, $orderTypeCode)` loads active rules and the category parent map once per request and clears its memo when a `TaxRule` or `Category` changes. A line matches when the order type is attached to the rule and either an ancestor category or «كل الفئات» matches. The closest category wins (`own category > parent > grandparent > all_categories`); `0%` acts as an exemption; inactive rules and `WebOrders` types are ignored. `conflicts()` checks unsaved rule sets for duplicate `(category, order_type)` or duplicate `all_categories` pairs among active rules.
+- **Calculation (`OrderCalculationService`):** Applies only to order behaviours where `recalculatesTotals()` is true. Each line's tax base is `price × quantity − item_discount − order_discount_share` (where an order-level fixed or percent discount is split across lines by post-item-discount net value). Line tax is `round(tax_base × rate / 100, 2)`, and `orders.tax` is the sum of line taxes. Service charges, delivery fees, custom fees, and equipment are not taxed. `calculateProfit` subtracts `orders.tax` alongside item and equipment costs. Web orders preserve the website's stored `orders.tax` untouched.
+- **Returns (`ReturnRefundCalculator`):** Uses each line's stored `tax_amount` scaled by returned quantity, falling back to splitting `orders.tax` by gross line value when all items have `tax_amount = 0` and `orders.tax > 0`.
+- **Feature off:** `TaxRuleResolver` returns `0%`. Open orders recompute to `0` tax on their next calculation, while completed orders retain their stored `orders.tax`. Permissions: `manage_tax_rules`, `view_tax_report`.
+
+**Worked example:** A takeaway order has 2 pastries (`100 ج.م` each, `14%` rule) and 1 bottle of water (`50 ج.م`, `0%` exemption), with a `25 ج.م` fixed order discount:
+
+1. Post-item-discount net values are `200 ج.م` (pastries) and `50 ج.م` (water), total `250 ج.م`.
+2. The `25 ج.م` order discount splits `20 ج.م` (`200 / 250`) to pastries and `5 ج.م` (`50 / 250`) to water, giving tax bases of `180 ج.م` and `45 ج.م`.
+3. Line taxes are `round(180 × 14 / 100, 2) = 25.20 ج.م` and `round(45 × 0 / 100, 2) = 0.00 ج.م`, so `orders.tax = 25.20 ج.م`.
+4. `orders.total = ceil(250 + 25.20 − 25) = 251 ج.م`. If costs are `90 ج.م`, `orders.profit = 251 − 25.20 − 90 = 135.80 ج.م`.
+
 ## Guest count
 
 `order_types.guests_mode`: `off`, `optional` or `required` (`App\Enums\GuestsMode`). Never asked on instant or web types.

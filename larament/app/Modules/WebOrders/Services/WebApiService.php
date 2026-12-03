@@ -189,7 +189,7 @@ class WebApiService
 
             return (float) $item->cost * (float) $item->quantity;
         });
-        $profitValue = $order->total - $cost;
+        $profitValue = $order->total - (float) $order->tax - $cost;
 
         // Update order with calculated values
         $order->save();

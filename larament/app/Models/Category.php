@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasSyncUuid;
+use App\Services\Tax\TaxRuleResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,6 +46,15 @@ class Category extends Model
 
             $category->assertHierarchy();
         });
+
+        $clearTaxMemo = static function (): void {
+            if (app()->resolved(TaxRuleResolver::class)) {
+                app(TaxRuleResolver::class)->clearMemo();
+            }
+        };
+
+        static::saved($clearTaxMemo);
+        static::deleted($clearTaxMemo);
     }
 
     public function products(): HasMany

@@ -23,6 +23,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'إدارة النظام' => [
                 'access_admin_panel' => 'الدخول للوحة تحكم المدير (Admin Panel)',
                 'manage_settings' => 'إدارة إعدادات النظام',
+                'manage_tax_rules' => 'إدارة قواعد الضرائب',
                 'manage_branch' => 'إدارة الفرع',
                 'manage_excel_import' => 'استيراد البيانات من إكسل',
                 'manage_users' => 'إدارة المستخدمين',
@@ -209,6 +210,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'view_web_orders_report' => 'تقرير طلبات الويب',
                 'view_equipment_report' => 'تقرير المعدات',
                 'view_custom_fees_report' => 'تقرير الرسوم الإضافية',
+                'view_tax_report' => 'تقرير الضرائب',
             ],
             'نقطة البيع والعمليات (POS)' => [
                 'pos.access' => 'الدخول لنقطة البيع (POS)',

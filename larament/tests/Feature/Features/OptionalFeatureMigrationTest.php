@@ -50,6 +50,7 @@ it('defaults all four optional feature flags to false on a fresh install and rol
             'feature_ai_assistant_enabled' => false,
             'feature_ai_queries_enabled' => false,
             'feature_product_barcodes_enabled' => false,
+            'feature_tax_rules_enabled' => false,
         ]);
 });
 
