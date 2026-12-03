@@ -147,6 +147,8 @@ it('builds a completed order snapshot with items and payments', function () {
             'unit_cost' => '62.25',
             'item_discount' => '0.00',
             'item_discount_type' => null,
+            'tax_rate' => '0.00',
+            'tax_amount' => '0.00',
             'total' => '300.00',
         ])
         ->and($data['payments'][0])->toEqual([

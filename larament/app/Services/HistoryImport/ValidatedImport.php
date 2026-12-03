@@ -32,6 +32,7 @@ final readonly class ValidatedImport
      *         item_discount: float,
      *         total: float,
      *         notes: ?string,
+     *         missing_key?: string,
      *     }>
      * }>  $orders
      * @param  array<string, array{phone: string, name: string, address: ?string, region: ?string, has_whatsapp: bool, first_order_date: string}>  $newCustomers
@@ -40,6 +41,7 @@ final readonly class ValidatedImport
      * @param  list<array{old_name: string, line_count: int, sales_sum: float, suggestions: list<string>}>  $unmatchedProducts
      * @param  list<string>  $liveShiftDates
      * @param  array<string, array{orders: int, sales: float}>  $salesPerMonth
+     * @param  list<array{key: string, name: string, price: float, cost: float, barcode: ?string}>  $missingProducts  products to create (inactive, legacy) when $createMissing is on
      */
     public function __construct(
         public array $orders,
@@ -55,10 +57,12 @@ final readonly class ValidatedImport
         public ?string $dateFrom,
         public ?string $dateTo,
         public array $salesPerMonth,
+        public array $missingProducts = [],
+        public bool $createMissing = false,
     ) {}
 
     public function hasBlockingIssues(): bool
     {
-        return $this->errors !== [] || $this->unmatchedProducts !== [];
+        return $this->errors !== [] || (! $this->createMissing && $this->unmatchedProducts !== []);
     }
 }

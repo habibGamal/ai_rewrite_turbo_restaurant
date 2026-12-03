@@ -48,6 +48,9 @@ final class Pusher
         $from = Carbon::createFromFormat('Y-m-d', $fromStr, HistoryImportHelper::TIMEZONE)->startOfDay();
         $to = Carbon::createFromFormat('Y-m-d', $toStr, HistoryImportHelper::TIMEZONE)->endOfDay();
 
+        // The platform needs the catalog (including products created by --create-missing) first.
+        $this->backfill->queueCatalog($connection);
+
         $queued = $this->backfill->queueRange($from, $to, $connection);
 
         $log['pushed_at'] = Carbon::now(HistoryImportHelper::TIMEZONE)->toIso8601String();

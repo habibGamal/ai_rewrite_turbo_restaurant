@@ -10,7 +10,7 @@ use RuntimeException;
 final class Rollback
 {
     /**
-     * @return array{deleted_shifts: int, deleted_orders: int, deleted_customers: int}
+     * @return array{deleted_shifts: int, deleted_orders: int, deleted_customers: int, deleted_products: int, deleted_category: bool}
      */
     public function rollback(string $run): array
     {
@@ -38,6 +38,10 @@ final class Rollback
         /** @var list<int> $createdCustomerIds */
         $createdCustomerIds = array_values(array_map('intval', (array) ($log['created_customer_ids'] ?? [])));
 
+        /** @var list<int> $createdProductIds */
+        $createdProductIds = array_values(array_map('intval', (array) ($log['created_product_ids'] ?? [])));
+        $createdCategoryId = isset($log['created_category_id']) ? (int) $log['created_category_id'] : null;
+
         if ($shiftIds !== []) {
             foreach (array_chunk($shiftIds, 500) as $chunk) {
                 $shiftOrderIds = DB::table('orders')
@@ -55,11 +59,17 @@ final class Rollback
         $deletedShifts = 0;
         $deletedOrders = 0;
         $deletedCustomers = 0;
+        $deletedProducts = 0;
+        $deletedCategory = false;
 
         DB::transaction(function () use (
             $shiftIds,
             $reusedShiftOrderIds,
             $createdCustomerIds,
+            $createdProductIds,
+            $createdCategoryId,
+            &$deletedProducts,
+            &$deletedCategory,
             &$deletedShifts,
             &$deletedOrders,
             &$deletedCustomers,
@@ -109,6 +119,39 @@ final class Rollback
                         ->delete();
                 }
             }
+
+            // order_items.product_id cascades, so a created product is deleted only when
+            // no remaining order line (e.g. from an earlier run) references it.
+            foreach (array_chunk($createdProductIds, 500) as $chunk) {
+                $unused = DB::table('products')
+                    ->whereIn('id', $chunk)
+                    ->whereNotExists(function ($query): void {
+                        $query->select(DB::raw(1))
+                            ->from('order_items')
+                            ->whereColumn('order_items.product_id', 'products.id');
+                    })
+                    ->pluck('id')
+                    ->all();
+
+                if ($unused === []) {
+                    continue;
+                }
+
+                DB::table('inventory_items')->whereIn('product_id', $unused)->delete();
+                DB::table('product_barcodes')->whereIn('product_id', $unused)->delete();
+                $deletedProducts += DB::table('products')->whereIn('id', $unused)->delete();
+            }
+
+            if ($createdCategoryId !== null && $createdCategoryId > 0) {
+                $deletedCategory = DB::table('categories')
+                    ->where('id', $createdCategoryId)
+                    ->whereNotExists(function ($query): void {
+                        $query->select(DB::raw(1))
+                            ->from('products')
+                            ->whereColumn('products.category_id', 'categories.id');
+                    })
+                    ->delete() > 0;
+            }
         });
 
         $log['rolled_back_at'] = Carbon::now(HistoryImportHelper::TIMEZONE)->toIso8601String();
@@ -118,6 +161,8 @@ final class Rollback
             'deleted_shifts' => $deletedShifts,
             'deleted_orders' => $deletedOrders,
             'deleted_customers' => $deletedCustomers,
+            'deleted_products' => $deletedProducts,
+            'deleted_category' => $deletedCategory,
         ];
     }
 }

@@ -24,6 +24,7 @@ class ExpensesRevenuesReportService
      *     orders: array{parts: array<string, float>, gross: float, refunds: float, net: float, count: int},
      *     revenue_types: list<array{name: string, count: int, cash: float, card: float, total: float}>,
      *     other_revenues: float,
+     *     net_tax: float,
      *     total_revenues: float,
      *     expense_types: list<array{name: string, count: int, cash: float, card: float, total: float}>,
      *     expenses: float,
@@ -49,9 +50,11 @@ class ExpensesRevenuesReportService
             $parts['تقريب'] = $rounding;
         }
 
-        $refunds = round((float) $this->returns->forShifts(clone $shiftIds)['returnsAmount'], 2);
+        $returnsSummary = $this->returns->forShifts(clone $shiftIds);
+        $refunds = round((float) $returnsSummary['returnsAmount'], 2);
         $gross = round($breakdown->total, 2);
         $ordersNet = round($gross - $refunds, 2);
+        $netTax = round((float) $breakdown->tax - (float) $returnsSummary['taxRefunds'], 2);
 
         $types = $terminal->money(
             DB::table('revenues')
@@ -104,7 +107,7 @@ class ExpensesRevenuesReportService
             ->all();
 
         $expenses = round(array_sum(array_column($expenseTypes, 'total')), 2);
-        $totalRevenues = round($ordersNet + $other, 2);
+        $totalRevenues = round($ordersNet - $netTax + $other, 2);
 
         return [
             'orders' => [
@@ -116,6 +119,7 @@ class ExpensesRevenuesReportService
             ],
             'revenue_types' => $types,
             'other_revenues' => $other,
+            'net_tax' => $netTax,
             'total_revenues' => $totalRevenues,
             'expense_types' => $expenseTypes,
             'expenses' => $expenses,

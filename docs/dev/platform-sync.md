@@ -24,7 +24,7 @@ The day summary carries totals including `refunds_total`, `refunds_cash`, `fees_
 To support multiple terminals without breaking older platform versions, drawer data is added additively:
 - **Shift payload**: includes `terminal_sessions` list with `uuid`, `terminal_name`, `is_default`, cashier info, closing user, `opening_cash`, `expected_cash`, open/close timestamps, `close_note`, and nested `handovers` (`from`, `to`, `note`, `at`).
 - **Shift re-sync triggers**: opening a drawer, closing a drawer, or executing a cashier handover automatically queues a re-sync of the parent shift document.
-- **Related documents**: `expense`, `revenue`, and `order_return` documents carry `terminal_session_uuid`; `order` documents carry `terminal_name`.
+- **Related documents**: `expense`, `revenue`, and `order_return` documents carry `terminal_session_uuid`; `order` documents carry `terminal_name` and per-line `tax_rate` and `tax_amount` (`Payload::money`) on each `items[]` entry.
 
 ::: warning Adding a field
 The receiving platform is not in this repository. A new document type or payload field also needs matching handling there.
