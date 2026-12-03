@@ -2,7 +2,6 @@
 
 namespace App\Orders;
 
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Modules\BusinessType;
 use App\Services\FeatureService;
@@ -78,9 +77,8 @@ final class ReceiptView
 
     /**
      * Group stored per-line taxes by rate for customer receipts.
-     * Returns an empty list when the order has no tax (or is an open non-web
-     * order while the tax-rules feature is off), and falls back to a single
-     * "الضريبة" row when tax > 0 without per-line tax rows (e.g. web orders).
+     * Returns an empty list when the order has no tax, and falls back to a
+     * single "الضريبة" row when tax > 0 without per-line tax rows (e.g. web orders).
      *
      * @return list<array{label: string, amount: float}>
      */
@@ -88,14 +86,6 @@ final class ReceiptView
     {
         $orderTax = round((float) ($order->tax ?? 0), 2);
         if ($orderTax <= 0) {
-            return [];
-        }
-
-        if (
-            ! app(FeatureService::class)->taxRulesEnabled()
-            && $order->status !== OrderStatus::COMPLETED
-            && $order->behavior()->recalculatesTotals()
-        ) {
             return [];
         }
 

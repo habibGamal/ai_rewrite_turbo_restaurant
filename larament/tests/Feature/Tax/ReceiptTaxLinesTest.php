@@ -174,8 +174,7 @@ it('hides receipt tax lines for open orders when feature is off while retaining 
         ['label' => 'ضريبة 14%', 'amount' => 14.0],
     ]);
 
-    // Open order hides tax lines even before recompute, and recomputes to 0.
-    expect(ReceiptView::forOrder($open->fresh(['items.product']))['tax_lines'])->toBe([]);
+    // Open order recomputed after feature is turned off has tax 0 and no tax lines.
     $recomputedOpen = app(OrderCalculationService::class)->calculateOrderTotals($open->fresh());
     expect((float) $recomputedOpen->tax)->toBe(0.0)
         ->and(ReceiptView::forOrder($recomputedOpen->fresh(['items.product']))['tax_lines'])->toBe([]);
