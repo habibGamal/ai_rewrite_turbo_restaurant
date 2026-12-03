@@ -50,8 +50,8 @@ class ProductsSalesStatsWidget extends BaseWidget
                     ->descriptionIcon('heroicon-m-chart-bar', IconPosition::Before)
                     ->color('warning'),
 
-                Stat::make('متوسط هامش الربح', number_format($summary['avg_profit_margin'], 1).'%')
-                    ->description('متوسط هامش الربح لجميع المنتجات')
+                Stat::make('هامش الربح', number_format($summary['avg_profit_margin'], 1).'%')
+                    ->description('إجمالي الأرباح ÷ إجمالي المبيعات')
                     ->descriptionIcon('heroicon-m-calculator', IconPosition::Before)
                     ->color('info'),
             ] : []),
@@ -78,7 +78,7 @@ class ProductsSalesStatsWidget extends BaseWidget
                     ->color('success'),
             ] : []),
 
-            ...$this->reconciliationStats($summary['total_sales']),
+            ...$this->reconciliationStats($summary['total_sales'], $summary['total_profit'], $showProfit),
         ];
     }
 
@@ -88,7 +88,7 @@ class ProductsSalesStatsWidget extends BaseWidget
      *
      * @return list<Stat>
      */
-    private function reconciliationStats(float $itemsSales): array
+    private function reconciliationStats(float $itemsSales, float $itemsProfit, bool $showProfit): array
     {
         if (ProductsSalesReportService::nullableFilterId($this->pageFilters['mainCategoryId'] ?? null) !== null
             || ProductsSalesReportService::nullableFilterId($this->pageFilters['subCategoryId'] ?? null) !== null) {
@@ -96,7 +96,7 @@ class ProductsSalesStatsWidget extends BaseWidget
         }
 
         [$startDate, $endDate, $shiftIds] = $this->scope();
-        $parts = $this->productsReportService->shiftReportReconciliation($startDate, $endDate, $shiftIds, $itemsSales);
+        $parts = $this->productsReportService->shiftReportReconciliation($startDate, $endDate, $shiftIds, $itemsSales, $itemsProfit);
 
         $lines = ['مبيعات الأصناف '.number_format($parts['items_sales'], 2)];
         foreach (['service' => 'الخدمة', 'tax' => 'الضريبة', 'fees' => 'الرسوم', 'equipment' => 'المعدات', 'other' => 'التقريب وغيره'] as $key => $label) {
@@ -105,12 +105,28 @@ class ProductsSalesStatsWidget extends BaseWidget
             }
         }
 
-        return [
+        $stats = [
             Stat::make('المبيعات في تقرير فترة الشفتات', number_format($parts['orders_total'], 2).' ج.م')
                 ->description(implode(' + ', $lines))
                 ->descriptionIcon('heroicon-m-scale', IconPosition::Before)
                 ->color('gray'),
         ];
+
+        if ($showProfit) {
+            $profitLines = ['أرباح الأصناف '.number_format($parts['items_profit'], 2)];
+            foreach (['service' => 'الخدمة', 'fees' => 'الرسوم', 'equipment_profit' => 'المعدات بعد تكلفتها', 'profit_other' => 'التقريب وغيره'] as $key => $label) {
+                if (abs($parts[$key]) > 0.004) {
+                    $profitLines[] = $label.' '.number_format($parts[$key], 2);
+                }
+            }
+
+            $stats[] = Stat::make('الأرباح في تقرير فترة الشفتات', number_format($parts['orders_profit'], 2).' ج.م')
+                ->description(implode(' + ', $profitLines))
+                ->descriptionIcon('heroicon-m-scale', IconPosition::Before)
+                ->color('gray');
+        }
+
+        return $stats;
     }
 
     /**
