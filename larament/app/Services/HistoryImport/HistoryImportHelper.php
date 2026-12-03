@@ -18,6 +18,8 @@ final class HistoryImportHelper
 
     public const TIMEZONE = 'Africa/Cairo';
 
+    public const LEGACY_CATEGORY = 'أصناف النظام السابق';
+
     public const SHEET_INSTRUCTIONS = 'تعليمات';
 
     public const SHEET_CUSTOMERS = 'العملاء';

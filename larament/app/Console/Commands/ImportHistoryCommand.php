@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\HistoryImport\HistoryImportHelper;
 use App\Services\HistoryImport\Pusher;
 use App\Services\HistoryImport\Reader;
 use App\Services\HistoryImport\ReportWriter;
@@ -22,6 +23,7 @@ class ImportHistoryCommand extends Command
         {--dry-run : فحص الملف والتحقق من البيانات دون كتابة أي سجلات}
         {--user= : رقم المستخدم المسؤول عن الورديات المستوردة}
         {--rollback= : التراجع عن عملية استيراد سابقة باستخدام معرف التشغيل}
+        {--create-missing : إنشاء الأصناف غير المطابقة كأصناف غير مفعّلة بدلًا من رفض الاستيراد}
         {--push= : إرسال بيانات عملية استيراد سابقة إلى المنصة المركزية}';
 
     protected $description = 'استيراد سجل الطلبات التاريخي من ملف إكسل مباشرة إلى قاعدة البيانات';
@@ -63,7 +65,7 @@ class ImportHistoryCommand extends Command
 
         try {
             $workbook = $reader->read($file);
-            $validated = $validator->validate($workbook);
+            $validated = $validator->validate($workbook, (bool) $this->option('create-missing'));
         } catch (Throwable $e) {
             $this->error('تعذّر قراءة ملف الإكسل: '.$e->getMessage());
 
@@ -115,6 +117,9 @@ class ImportHistoryCommand extends Command
         $this->line("الطلبات المستوردة: {$counts['orders']} | الطلبات المتخطاة (موجودة مسبقًا): {$counts['skipped_orders']}");
         $this->line("الأصناف: {$counts['items']} | المدفوعات: {$counts['payments']} | الورديات المنشأة: {$counts['shifts']}");
         $this->line("العملاء الجدد: {$counts['created_customers']} | العملاء المطابقون: {$counts['matched_customers']}");
+        if ($validated->createMissing) {
+            $this->line("الأصناف المنشأة (غير مفعّلة): {$counts['created_products']}");
+        }
 
         return self::SUCCESS;
     }
@@ -159,6 +164,7 @@ class ImportHistoryCommand extends Command
 
         $this->info('تم التراجع عن عملية الاستيراد بنجاح.');
         $this->line("الورديات المحذوفة: {$result['deleted_shifts']} | الطلبات المحذوفة: {$result['deleted_orders']} | العملاء المحذوفون: {$result['deleted_customers']}");
+        $this->line("الأصناف المحذوفة: {$result['deleted_products']}".($result['deleted_category'] ? ' | تم حذف تصنيف «'.HistoryImportHelper::LEGACY_CATEGORY.'»' : ''));
 
         return self::SUCCESS;
     }
@@ -216,7 +222,11 @@ class ImportHistoryCommand extends Command
 
         if ($validated->unmatchedProducts !== []) {
             $this->newLine();
-            $this->error('الأصناف غير المطابقة ('.count($validated->unmatchedProducts).'):');
+            if ($validated->createMissing) {
+                $this->warn('أصناف ستُنشأ غير مفعّلة ('.count($validated->unmatchedProducts).')؛ يمكن تصحيح الأسماء عبر ورقة «مطابقة الأصناف» قبل الاستيراد:');
+            } else {
+                $this->error('الأصناف غير المطابقة ('.count($validated->unmatchedProducts).'):');
+            }
             foreach ($validated->unmatchedProducts as $item) {
                 $suggestions = $item['suggestions'] !== []
                     ? implode('، ', $item['suggestions'])
