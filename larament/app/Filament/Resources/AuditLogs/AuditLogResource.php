@@ -80,6 +80,7 @@ class AuditLogResource extends Resource
             'RevenueType' => 'بند إيراد',
             'OrderFee' => 'رسوم طلب',
             'OrderEquipment' => 'معدات طلب',
+            'TaxRule' => 'قاعدة ضريبة',
             default => class_basename((string) $type),
         };
     }

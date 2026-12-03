@@ -73,6 +73,104 @@ class TaxRuleResolver
     }
 
     /**
+     * Match the effective tax rate, rule ID, and whether any rule matched for a
+     * category against normalized active rules for one order type, walking the
+     * category ancestor chain from closest to root.
+     *
+     * @param  list<array{id: int|null, rate: float, all_categories: bool, category_ids: array<int, true>}>  $rulesForOrderType
+     * @param  array<int, int|null>  $categoryParents
+     * @return array{rate: float, rule_id: int|null, matched: bool}
+     */
+    public function matchCategory(?int $categoryId, array $rulesForOrderType, array $categoryParents): array
+    {
+        if ($rulesForOrderType === []) {
+            return ['rate' => 0.0, 'rule_id' => null, 'matched' => false];
+        }
+
+        $current = $categoryId;
+        $visited = [];
+
+        while ($current !== null && ! isset($visited[$current])) {
+            $visited[$current] = true;
+
+            foreach ($rulesForOrderType as $rule) {
+                if (! $rule['all_categories'] && isset($rule['category_ids'][$current])) {
+                    return [
+                        'rate' => $rule['rate'],
+                        'rule_id' => $rule['id'],
+                        'matched' => true,
+                    ];
+                }
+            }
+
+            $current = $categoryParents[$current] ?? null;
+        }
+
+        foreach ($rulesForOrderType as $rule) {
+            if ($rule['all_categories']) {
+                return [
+                    'rate' => $rule['rate'],
+                    'rule_id' => $rule['id'],
+                    'matched' => true,
+                ];
+            }
+        }
+
+        return ['rate' => 0.0, 'rule_id' => null, 'matched' => false];
+    }
+
+    /**
+     * Compute effective tax rates and match flags per order type ID and category ID
+     * from unsaved rule arrays, using the exact same matching logic as rateFor().
+     *
+     * @param  array<int|string, array<string, mixed>>  $rules
+     * @param  list<int>  $orderTypeIds
+     * @param  array<int, int|null>  $categoryParents
+     * @return array<int, array<int, array{rate: float, rule_id: int|null, matched: bool}>>
+     */
+    public function previewRates(array $rules, array $orderTypeIds, array $categoryParents): array
+    {
+        ['by_id' => $typesById, 'by_code' => $typesByCode] = $this->orderTypeLookup();
+
+        $rulesByOrderTypeId = [];
+
+        foreach ($rules as $rule) {
+            $normalized = $this->normalizeRule($rule, $typesById, $typesByCode);
+            if ($normalized === null || $normalized['entry']['rate'] === null) {
+                continue;
+            }
+
+            /** @var array{id: int|null, rate: float, all_categories: bool, category_ids: array<int, true>} $entry */
+            $entry = $normalized['entry'];
+
+            foreach ($normalized['order_types'] as $orderType) {
+                if ($orderType['id'] !== null) {
+                    $rulesByOrderTypeId[$orderType['id']][] = $entry;
+                }
+            }
+        }
+
+        $result = [];
+        $categoryIds = array_map('intval', array_keys($categoryParents));
+
+        foreach ($orderTypeIds as $typeId) {
+            $typeId = (int) $typeId;
+            $row = $typesById[$typeId] ?? null;
+            $isWeb = $row instanceof OrderTypeRow
+                && $this->behaviors->moduleFor($row->behavior) === Module::WEB_ORDERS;
+
+            $result[$typeId] = [];
+            foreach ($categoryIds as $categoryId) {
+                $result[$typeId][$categoryId] = $isWeb
+                    ? ['rate' => 0.0, 'rule_id' => null, 'matched' => false]
+                    : $this->matchCategory($categoryId, $rulesByOrderTypeId[$typeId] ?? [], $categoryParents);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Detect active rule conflicts on unsaved form/rule arrays.
      *
      * Two active rules conflict when they apply to the same order type and either
@@ -83,50 +181,31 @@ class TaxRuleResolver
      */
     public function conflicts(array $rules): array
     {
-        $allOrderTypes = $this->catalog->all();
-        $typesById = [];
-        $typesByCode = [];
-        foreach ($allOrderTypes as $row) {
-            $typesById[(int) $row->id] = $row;
-            $typesByCode[$row->code] = $row;
-        }
+        ['by_id' => $typesById, 'by_code' => $typesByCode] = $this->orderTypeLookup();
 
         $seen = [];
         $conflicts = [];
         $neededCategoryIds = [];
 
         foreach ($rules as $rule) {
-            if (! (bool) ($rule['is_active'] ?? true)) {
+            $normalized = $this->normalizeRule($rule, $typesById, $typesByCode);
+            if ($normalized === null || $normalized['order_types'] === []) {
                 continue;
             }
 
-            $allCategories = (bool) ($rule['all_categories'] ?? false);
-            $orderTypes = $this->normalizeOrderTypes(
-                (array) ($rule['order_types'] ?? $rule['order_type_ids'] ?? []),
-                $typesById,
-                $typesByCode,
-            );
-
-            if ($orderTypes === []) {
-                continue;
-            }
-
-            $categoryTargets = $allCategories
+            $categoryTargets = $normalized['entry']['all_categories']
                 ? ['all']
-                : array_values(array_unique(array_map(
-                    'intval',
-                    array_filter((array) ($rule['categories'] ?? $rule['category_ids'] ?? []), 'is_numeric'),
-                )));
+                : array_keys($normalized['entry']['category_ids']);
 
-            foreach ($orderTypes as $typeKey => $typeLabel) {
+            foreach ($normalized['order_types'] as $orderType) {
                 foreach ($categoryTargets as $categoryTarget) {
-                    $pairKey = "{$categoryTarget}|{$typeKey}";
+                    $pairKey = "{$categoryTarget}|{$orderType['key']}";
 
                     if (isset($seen[$pairKey])) {
                         if (! isset($conflicts[$pairKey])) {
                             $conflicts[$pairKey] = [
                                 'category_target' => $categoryTarget,
-                                'order_type' => $typeLabel,
+                                'order_type' => $orderType['label'],
                             ];
 
                             if (is_int($categoryTarget)) {
@@ -198,29 +277,29 @@ class TaxRuleResolver
      */
     private function loadActiveRules(): array
     {
+        ['by_id' => $typesById, 'by_code' => $typesByCode] = $this->orderTypeLookup();
+
         $rules = TaxRule::query()
             ->active()
-            ->with(['categories:id', 'orderTypes:id,code'])
+            ->with(['categories:id', 'orderTypes:id,code,label'])
             ->orderBy('id')
             ->get();
 
         $byOrderType = [];
 
         foreach ($rules as $rule) {
-            $categoryIds = [];
-            foreach ($rule->categories as $category) {
-                $categoryIds[(int) $category->id] = true;
+            $normalized = $this->normalizeRule($rule, $typesById, $typesByCode);
+            if ($normalized === null || $normalized['entry']['rate'] === null || $normalized['entry']['id'] === null) {
+                continue;
             }
 
-            $entry = [
-                'id' => (int) $rule->id,
-                'rate' => (float) $rule->rate,
-                'all_categories' => (bool) $rule->all_categories,
-                'category_ids' => $categoryIds,
-            ];
+            /** @var array{id: int, rate: float, all_categories: bool, category_ids: array<int, true>} $entry */
+            $entry = $normalized['entry'];
 
-            foreach ($rule->orderTypes as $orderType) {
-                $byOrderType[(string) $orderType->code][] = $entry;
+            foreach ($normalized['order_types'] as $orderType) {
+                if ($orderType['code'] !== null) {
+                    $byOrderType[$orderType['code']][] = $entry;
+                }
             }
         }
 
@@ -246,59 +325,130 @@ class TaxRuleResolver
      */
     private function resolveLoaded(?int $categoryId, string $orderTypeCode): array
     {
-        $rules = $this->rulesByOrderType[$orderTypeCode] ?? [];
-        if ($rules === []) {
-            return ['rate' => 0.0, 'rule_id' => null];
+        $match = $this->matchCategory(
+            $categoryId,
+            $this->rulesByOrderType[$orderTypeCode] ?? [],
+            $this->categoryParents ?? [],
+        );
+
+        return [
+            'rate' => $match['rate'],
+            'rule_id' => $match['rule_id'],
+        ];
+    }
+
+    /**
+     * @return array{by_id: array<int, OrderTypeRow>, by_code: array<string, OrderTypeRow>}
+     */
+    private function orderTypeLookup(): array
+    {
+        $byId = [];
+        $byCode = [];
+
+        foreach ($this->catalog->all() as $row) {
+            $byId[(int) $row->id] = $row;
+            $byCode[$row->code] = $row;
         }
 
-        $current = $categoryId;
-        $visited = [];
+        return ['by_id' => $byId, 'by_code' => $byCode];
+    }
 
-        while ($current !== null && ! isset($visited[$current])) {
-            $visited[$current] = true;
+    /**
+     * Normalize either an Eloquent TaxRule model or an unsaved rule array into
+     * the entry shape consumed by matchCategory() plus resolved order types.
+     * Returns null when the rule is inactive.
+     *
+     * @param  TaxRule|array<string, mixed>  $rule
+     * @param  array<int, OrderTypeRow>  $typesById
+     * @param  array<string, OrderTypeRow>  $typesByCode
+     * @return array{
+     *     entry: array{id: int|null, rate: float|null, all_categories: bool, category_ids: array<int, true>},
+     *     order_types: list<array{key: string, id: int|null, code: string|null, label: string}>
+     * }|null
+     */
+    private function normalizeRule(TaxRule|array $rule, array $typesById, array $typesByCode): ?array
+    {
+        if ($rule instanceof TaxRule) {
+            if (! (bool) $rule->is_active) {
+                return null;
+            }
 
-            foreach ($rules as $rule) {
-                if (! $rule['all_categories'] && isset($rule['category_ids'][$current])) {
-                    return [
-                        'rate' => $rule['rate'],
-                        'rule_id' => $rule['id'],
-                    ];
+            $id = (int) $rule->id;
+            $rate = (float) $rule->rate;
+            $allCategories = (bool) $rule->all_categories;
+            $rawCategories = $allCategories ? [] : $rule->categories->pluck('id')->all();
+            $rawOrderTypes = $rule->orderTypes->all();
+        } else {
+            if (! (bool) ($rule['is_active'] ?? true)) {
+                return null;
+            }
+
+            $id = isset($rule['id']) && is_numeric($rule['id']) ? (int) $rule['id'] : null;
+            $rawRate = $rule['rate'] ?? null;
+            $rate = ($rawRate !== null && $rawRate !== '' && is_numeric($rawRate))
+                ? (float) $rawRate
+                : null;
+            $allCategories = (bool) ($rule['all_categories'] ?? false);
+            $rawCategories = $allCategories ? [] : (array) ($rule['categories'] ?? $rule['category_ids'] ?? []);
+            $rawOrderTypes = (array) ($rule['order_types'] ?? $rule['order_type_ids'] ?? []);
+        }
+
+        $categoryIds = [];
+        if (! $allCategories) {
+            foreach ($rawCategories as $categoryId) {
+                if (is_numeric($categoryId)) {
+                    $categoryIds[(int) $categoryId] = true;
                 }
             }
-
-            $current = $this->categoryParents[$current] ?? null;
         }
 
-        foreach ($rules as $rule) {
-            if ($rule['all_categories']) {
-                return [
-                    'rate' => $rule['rate'],
-                    'rule_id' => $rule['id'],
-                ];
-            }
-        }
-
-        return ['rate' => 0.0, 'rule_id' => null];
+        return [
+            'entry' => [
+                'id' => $id,
+                'rate' => $rate,
+                'all_categories' => $allCategories,
+                'category_ids' => $categoryIds,
+            ],
+            'order_types' => $this->resolveOrderTypes($rawOrderTypes, $typesById, $typesByCode),
+        ];
     }
 
     /**
      * @param  array<int|string, mixed>  $inputs
      * @param  array<int, OrderTypeRow>  $typesById
      * @param  array<string, OrderTypeRow>  $typesByCode
-     * @return array<string, string>
+     * @return list<array{key: string, id: int|null, code: string|null, label: string}>
      */
-    private function normalizeOrderTypes(array $inputs, array $typesById, array $typesByCode): array
+    private function resolveOrderTypes(array $inputs, array $typesById, array $typesByCode): array
     {
-        $normalized = [];
+        $resolved = [];
 
         foreach ($inputs as $value) {
             if ($value === null || $value === '') {
                 continue;
             }
 
+            if ($value instanceof OrderTypeRow) {
+                $key = 'id:'.$value->id;
+                $resolved[$key] ??= [
+                    'key' => $key,
+                    'id' => (int) $value->id,
+                    'code' => (string) $value->code,
+                    'label' => (string) $value->label,
+                ];
+
+                continue;
+            }
+
             if (is_numeric($value) && isset($typesById[(int) $value])) {
                 $row = $typesById[(int) $value];
-                $normalized['id:'.$row->id] = $row->label;
+                $key = 'id:'.$row->id;
+                $resolved[$key] ??= [
+                    'key' => $key,
+                    'id' => (int) $row->id,
+                    'code' => (string) $row->code,
+                    'label' => (string) $row->label,
+                ];
 
                 continue;
             }
@@ -306,14 +456,26 @@ class TaxRuleResolver
             $code = (string) $value;
             if (isset($typesByCode[$code])) {
                 $row = $typesByCode[$code];
-                $normalized['id:'.$row->id] = $row->label;
+                $key = 'id:'.$row->id;
+                $resolved[$key] ??= [
+                    'key' => $key,
+                    'id' => (int) $row->id,
+                    'code' => (string) $row->code,
+                    'label' => (string) $row->label,
+                ];
 
                 continue;
             }
 
-            $normalized['raw:'.$code] = $code;
+            $key = 'raw:'.$code;
+            $resolved[$key] ??= [
+                'key' => $key,
+                'id' => null,
+                'code' => null,
+                'label' => $code,
+            ];
         }
 
-        return $normalized;
+        return array_values($resolved);
     }
 }
