@@ -34,6 +34,8 @@ use App\Terminals\TerminalSessionResolver;
 use App\Terminals\TerminalSessionService;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -76,7 +78,28 @@ it('computes accurate tax report numbers across two rates, 0% exemption, order d
     ['user' => $admin, 'shift' => $shift] = SafetyNet::till();
     actingAs($admin);
 
-    $pastryCat = Category::factory()->create(['name' => 'معجنات']);
+    $bakeryCatId = DB::table('categories')->insertGetId([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'مخبوزات',
+        'parent_id' => null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $pastryParentCatId = DB::table('categories')->insertGetId([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'معجنات',
+        'parent_id' => $bakeryCatId,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $pastryCatId = DB::table('categories')->insertGetId([
+        'uuid' => (string) Str::uuid(),
+        'name' => 'كرواسون',
+        'parent_id' => $pastryParentCatId,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $pastryCat = Category::query()->findOrFail($pastryCatId);
     $drinkCat = Category::factory()->create(['name' => 'مشروبات']);
     $waterCat = Category::factory()->create(['name' => 'مياه']);
 
@@ -207,10 +230,23 @@ it('computes accurate tax report numbers across two rates, 0% exemption, order d
         ->and($full['by_rule']['rule:'.$drinkRule->id]['net_tax'])->toBe(9.0)
         ->and($full['by_rule']['rule:'.$exemptRule->id]['rule_name'])->toBe('إعفاء المياه')
         ->and($full['by_rule']['rule:'.$exemptRule->id]['taxable_net_sales'])->toBe(45.0)
+        ->and($full['by_category']['cat:'.$pastryCat->id]['category_name'])->toBe('مخبوزات › معجنات › كرواسون')
         ->and($full['by_category']['cat:'.$pastryCat->id]['tax_collected'])->toBe(25.2)
         ->and($full['by_category']['cat:'.$pastryCat->id]['tax_refunded'])->toBe(12.6)
         ->and($full['by_category']['cat:'.$drinkCat->id]['tax_collected'])->toBe(9.0)
         ->and($full['by_category']['cat:'.$waterCat->id]['taxable_net_sales'])->toBe(45.0)
+        ->and($full['by_category'][TaxReportService::WEB_TAX_KEY])->toMatchArray([
+            'category_id' => null,
+            'category_name' => TaxReportService::WEB_TAX_CATEGORY_LABEL,
+            'taxable_net_sales' => 100.0,
+            'tax_collected' => 20.0,
+            'tax_refunded' => 0.0,
+            'net_tax' => 20.0,
+        ])
+        ->and(round(array_sum(array_column($full['by_category'], 'taxable_net_sales')), 2))->toBe($full['totals']['taxable_net_sales'])
+        ->and(round(array_sum(array_column($full['by_category'], 'tax_collected')), 2))->toBe($full['totals']['tax_collected'])
+        ->and(round(array_sum(array_column($full['by_category'], 'tax_refunded')), 2))->toBe($full['totals']['tax_refunded'])
+        ->and(round(array_sum(array_column($full['by_category'], 'net_tax')), 2))->toBe($full['totals']['net_tax'])
         ->and($full['by_order_type']['type:takeaway']['tax_collected'])->toBe(34.2)
         ->and($full['by_order_type']['type:takeaway']['tax_refunded'])->toBe(12.6)
         ->and($full['by_order_type']['type:web_delivery']['tax_collected'])->toBe(20.0);
@@ -235,7 +271,8 @@ it('computes accurate tax report numbers across two rates, 0% exemption, order d
         ->assertSee('ضريبة 10%')
         ->assertSee('إعفاء المياه');
     livewire(TaxByCategoryTable::class, ['pageFilters' => $filters])
-        ->assertSee('معجنات');
+        ->assertSee('مخبوزات › معجنات › كرواسون')
+        ->assertSee(TaxReportService::WEB_TAX_CATEGORY_LABEL);
     livewire(TaxByOrderTypeTable::class, ['pageFilters' => $filters])
         ->assertSuccessful();
 });
@@ -336,13 +373,16 @@ it('exports the tax report workbook to Excel with all four sheets', function () 
     Excel::assertDownloaded("tax-report-{$start}-{$end}.xlsx", function (TaxReportExport $export): bool {
         $sheets = $export->sheets();
 
+        $sheet2Rows = $sheets[2]->array();
+
         return count($sheets) === 4
             && $sheets[0]->title() === 'حسب النسبة'
             && $sheets[1]->title() === 'حسب القاعدة'
             && $sheets[2]->title() === 'حسب الفئة'
             && $sheets[3]->title() === 'حسب نوع الطلب'
             && $sheets[0]->array()[0][0] === '14%'
-            && $sheets[0]->array()[0][2] === 14.0;
+            && $sheets[0]->array()[0][2] === 14.0
+            && $sheet2Rows[count($sheet2Rows) - 1][0] === 'الإجمالي';
     });
 });
 

@@ -150,7 +150,6 @@ class ReturnsAggregates
             ->selectRaw('COUNT(DISTINCT orr.id) as returns_count')
             ->selectRaw('COALESCE(SUM(ori.refund_amount), 0) as amount')
             ->selectRaw('COALESCE(SUM('.self::profitImpactSql().'), 0) as profit_impact')
-            ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunds')
             ->selectRaw('COALESCE(SUM('.self::itemQuantitySql().'), 0) as quantity')
             ->groupBy('group_key')
             ->get();

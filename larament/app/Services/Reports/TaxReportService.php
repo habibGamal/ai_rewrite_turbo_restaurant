@@ -3,10 +3,12 @@
 namespace App\Services\Reports;
 
 use App\Enums\OrderStatus;
+use App\Models\Category;
 use App\Models\TaxRule;
 use App\Orders\OrderTypeCatalog;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,6 +25,8 @@ class TaxReportService
     public const WEB_TAX_KEY = 'web_tax';
 
     public const WEB_TAX_LABEL = 'ضريبة طلبات الموقع';
+
+    public const WEB_TAX_CATEGORY_LABEL = 'ضريبة طلبات الموقع (غير موزعة على الفئات)';
 
     /**
      * Normalise report filters into [startDate, endDate, shiftIds] using the
@@ -54,7 +58,7 @@ class TaxReportService
      *     totals: array{taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float},
      *     by_rate: array<string, array{rate: ?float, rate_label: string, is_web_tax: bool, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
      *     by_rule: array<string, array{rule_id: ?int, rule_name: string, rate_label: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
-     *     by_category: array<string, array{category_id: int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
+     *     by_category: array<string, array{category_id: ?int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
      *     by_order_type: array<string, array{order_type: string, order_type_label: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>
      * }
      */
@@ -100,14 +104,6 @@ class TaxReportService
             ->orderByDesc('rate_key')
             ->get();
 
-        $orderNetAfterDiscount = $this->orderNetAfterDiscountSql();
-        $webCollected = DB::query()
-            ->fromSub(clone $orderTotals, 'ot')
-            ->whereRaw('ot.order_tax > 0 AND ot.has_line_tax = 0')
-            ->selectRaw("COALESCE(SUM({$orderNetAfterDiscount}), 0) as taxable_net_sales")
-            ->selectRaw('COALESCE(SUM(ot.order_tax), 0) as tax_collected')
-            ->first();
-
         $refundedLineRows = $this->returnLinesQuery($startDate, $endDate, $shiftIds)
             ->whereRaw('(COALESCE(roi.tax_amount, 0) > 0 OR roi.tax_rule_id IS NOT NULL OR COALESCE(roi.tax_rate, 0) > 0)')
             ->selectRaw('ROUND(COALESCE(roi.tax_rate, 0), 2) as rate_key')
@@ -115,11 +111,6 @@ class TaxReportService
             ->groupBy('rate_key')
             ->pluck('tax_refunded', 'rate_key')
             ->all();
-
-        $webRefunded = (float) ($this->returnLinesQuery($startDate, $endDate, $shiftIds)
-            ->whereRaw('COALESCE(roi.tax_amount, 0) = 0 AND roi.tax_rule_id IS NULL AND COALESCE(roi.tax_rate, 0) = 0 AND COALESCE(ori.tax_amount, 0) > 0')
-            ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunded')
-            ->value('tax_refunded') ?? 0.0);
 
         $rows = [];
         $collectedByRate = [];
@@ -158,19 +149,12 @@ class TaxReportService
             ];
         }
 
-        $webCollectedAmount = round((float) ($webCollected->tax_collected ?? 0), 2);
-        $webNetSales = round((float) ($webCollected->taxable_net_sales ?? 0), 2);
-        $webRefundedAmount = round($webRefunded, 2);
-
-        if ($webCollectedAmount > 0.0 || $webRefundedAmount > 0.0) {
+        if (($webTax = $this->webOrderTaxSummary($orderTotals, $startDate, $endDate, $shiftIds)) !== null) {
             $rows[self::WEB_TAX_KEY] = [
                 'rate' => null,
                 'rate_label' => self::WEB_TAX_LABEL,
                 'is_web_tax' => true,
-                'taxable_net_sales' => $webNetSales,
-                'tax_collected' => $webCollectedAmount,
-                'tax_refunded' => $webRefundedAmount,
-                'net_tax' => round($webCollectedAmount - $webRefundedAmount, 2),
+                ...$webTax,
             ];
         }
 
@@ -283,29 +267,12 @@ class TaxReportService
             ];
         }
 
-        $orderNetAfterDiscount = $this->orderNetAfterDiscountSql();
-        $webCollected = DB::query()
-            ->fromSub(clone $orderTotals, 'ot')
-            ->whereRaw('ot.order_tax > 0 AND ot.has_line_tax = 0')
-            ->selectRaw("COALESCE(SUM({$orderNetAfterDiscount}), 0) as taxable_net_sales")
-            ->selectRaw('COALESCE(SUM(ot.order_tax), 0) as tax_collected')
-            ->first();
-
-        $webRefunded = round((float) ($this->returnLinesQuery($startDate, $endDate, $shiftIds)
-            ->whereRaw('COALESCE(roi.tax_amount, 0) = 0 AND roi.tax_rule_id IS NULL AND COALESCE(roi.tax_rate, 0) = 0 AND COALESCE(ori.tax_amount, 0) > 0')
-            ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunded')
-            ->value('tax_refunded') ?? 0.0), 2);
-
-        $webCollectedAmount = round((float) ($webCollected->tax_collected ?? 0), 2);
-        if ($webCollectedAmount > 0.0 || $webRefunded > 0.0) {
+        if (($webTax = $this->webOrderTaxSummary($orderTotals, $startDate, $endDate, $shiftIds)) !== null) {
             $rows[self::WEB_TAX_KEY] = [
                 'rule_id' => null,
                 'rule_name' => self::WEB_TAX_LABEL,
                 'rate_label' => '—',
-                'taxable_net_sales' => round((float) ($webCollected->taxable_net_sales ?? 0), 2),
-                'tax_collected' => $webCollectedAmount,
-                'tax_refunded' => $webRefunded,
-                'net_tax' => round($webCollectedAmount - $webRefunded, 2),
+                ...$webTax,
             ];
         }
 
@@ -316,7 +283,7 @@ class TaxReportService
 
     /**
      * @param  array<int|string>|null  $shiftIds
-     * @return array<string, array{category_id: int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>
+     * @return array<string, array{category_id: ?int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>
      */
     public function byCategory(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null): array
     {
@@ -325,44 +292,41 @@ class TaxReportService
 
         $lineRows = DB::table('order_items as oi')
             ->joinSub(clone $orderTotals, 'ot', 'ot.order_id', '=', 'oi.order_id')
+            ->whereRaw('NOT (ot.order_tax > 0 AND ot.has_line_tax = 0)')
             ->leftJoin('products as p', 'p.id', '=', 'oi.product_id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
-            ->leftJoin('categories as pc', 'pc.id', '=', 'c.parent_id')
             ->selectRaw('COALESCE(c.id, 0) as cat_id')
-            ->selectRaw('c.name as cat_name')
-            ->selectRaw('pc.name as parent_name')
             ->selectRaw("COALESCE(SUM({$lineTaxBase}), 0) as taxable_net_sales")
             ->selectRaw('COALESCE(SUM(COALESCE(oi.tax_amount, 0)), 0) as tax_collected')
-            ->groupBy('c.id', 'c.name', 'pc.name')
+            ->groupBy('cat_id')
             ->get();
 
         $refundRows = $this->returnLinesQuery($startDate, $endDate, $shiftIds)
             ->leftJoin('products as rp', 'rp.id', '=', 'roi.product_id')
             ->leftJoin('categories as rc', 'rc.id', '=', 'rp.category_id')
-            ->leftJoin('categories as rpc', 'rpc.id', '=', 'rc.parent_id')
             ->whereRaw('(COALESCE(roi.tax_amount, 0) > 0 OR roi.tax_rule_id IS NOT NULL OR COALESCE(roi.tax_rate, 0) > 0)')
             ->selectRaw('COALESCE(rc.id, 0) as cat_id')
-            ->selectRaw('rc.name as cat_name')
-            ->selectRaw('rpc.name as parent_name')
             ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunded')
-            ->groupBy('rc.id', 'rc.name', 'rpc.name')
+            ->groupBy('cat_id')
             ->get()
             ->keyBy(fn ($row): string => 'cat:'.(int) $row->cat_id);
+
+        /** @var Collection<int, Category> $categories */
+        $categories = Category::query()
+            ->select(['id', 'name', 'parent_id'])
+            ->get()
+            ->keyBy('id');
 
         $rows = [];
         foreach ($lineRows as $row) {
             $catId = (int) $row->cat_id;
             $key = 'cat:'.$catId;
-            $label = $catId === 0
-                ? 'غير مصنف'
-                : ($row->parent_name !== null ? $row->parent_name.' › '.$row->cat_name : (string) $row->cat_name);
-
             $collected = round((float) $row->tax_collected, 2);
             $refunded = round((float) ($refundRows->get($key)->tax_refunded ?? 0), 2);
 
             $rows[$key] = [
                 'category_id' => $catId,
-                'category_name' => $label,
+                'category_name' => $this->categoryPath($catId, $categories),
                 'taxable_net_sales' => round((float) $row->taxable_net_sales, 2),
                 'tax_collected' => $collected,
                 'tax_refunded' => $refunded,
@@ -376,18 +340,23 @@ class TaxReportService
             }
 
             $catId = (int) $refundRow->cat_id;
-            $label = $catId === 0
-                ? 'غير مصنف'
-                : ($refundRow->parent_name !== null ? $refundRow->parent_name.' › '.$refundRow->cat_name : (string) $refundRow->cat_name);
             $refunded = round((float) $refundRow->tax_refunded, 2);
 
             $rows[$key] = [
                 'category_id' => $catId,
-                'category_name' => $label,
+                'category_name' => $this->categoryPath($catId, $categories),
                 'taxable_net_sales' => 0.0,
                 'tax_collected' => 0.0,
                 'tax_refunded' => $refunded,
                 'net_tax' => round(-$refunded, 2),
+            ];
+        }
+
+        if (($webTax = $this->webOrderTaxSummary($orderTotals, $startDate, $endDate, $shiftIds)) !== null) {
+            $rows[self::WEB_TAX_KEY] = [
+                'category_id' => null,
+                'category_name' => self::WEB_TAX_CATEGORY_LABEL,
+                ...$webTax,
             ];
         }
 
@@ -561,6 +530,70 @@ class TaxReportService
         $orderDiscount = $this->orderLevelDiscountSql();
 
         return "CASE WHEN ot.net_sum > 0 THEN ({$lineNet}) - (1.0 * ({$orderDiscount}) * ({$lineNet}) / ot.net_sum) ELSE 0 END";
+    }
+
+    /**
+     * Header-only website order tax (and its fallback refunds), or null when zero.
+     *
+     * @param  array<int|string>|null  $shiftIds
+     * @return array{taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}|null
+     */
+    private function webOrderTaxSummary(QueryBuilder $orderTotals, ?string $startDate, ?string $endDate, ?array $shiftIds): ?array
+    {
+        $orderNetAfterDiscount = $this->orderNetAfterDiscountSql();
+        $webCollected = DB::query()
+            ->fromSub(clone $orderTotals, 'ot')
+            ->whereRaw('ot.order_tax > 0 AND ot.has_line_tax = 0')
+            ->selectRaw("COALESCE(SUM({$orderNetAfterDiscount}), 0) as taxable_net_sales")
+            ->selectRaw('COALESCE(SUM(ot.order_tax), 0) as tax_collected')
+            ->first();
+
+        $webRefunded = round((float) ($this->returnLinesQuery($startDate, $endDate, $shiftIds)
+            ->whereRaw('COALESCE(roi.tax_amount, 0) = 0 AND roi.tax_rule_id IS NULL AND COALESCE(roi.tax_rate, 0) = 0 AND COALESCE(ori.tax_amount, 0) > 0')
+            ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunded')
+            ->value('tax_refunded') ?? 0.0), 2);
+
+        $collected = round((float) ($webCollected->tax_collected ?? 0), 2);
+
+        if ($collected === 0.0 && $webRefunded === 0.0) {
+            return null;
+        }
+
+        return [
+            'taxable_net_sales' => round((float) ($webCollected->taxable_net_sales ?? 0), 2),
+            'tax_collected' => $collected,
+            'tax_refunded' => $webRefunded,
+            'net_tax' => round($collected - $webRefunded, 2),
+        ];
+    }
+
+    /**
+     * Walk ancestors from the preloaded categories map to build «مخبوزات › معجنات › كرواسون».
+     *
+     * @param  Collection<int, Category>  $categories
+     */
+    private function categoryPath(int $categoryId, Collection $categories): string
+    {
+        if ($categoryId === 0) {
+            return 'غير مصنف';
+        }
+
+        $names = [];
+        $visited = [];
+        $currentId = $categoryId;
+
+        while ($currentId !== null && ! isset($visited[$currentId])) {
+            $visited[$currentId] = true;
+            $category = $categories->get($currentId);
+            if (! $category instanceof Category) {
+                break;
+            }
+
+            array_unshift($names, (string) $category->name);
+            $currentId = $category->parent_id !== null ? (int) $category->parent_id : null;
+        }
+
+        return $names === [] ? 'غير مصنف' : implode(' › ', $names);
     }
 
     private function rateKey(float $rate): string

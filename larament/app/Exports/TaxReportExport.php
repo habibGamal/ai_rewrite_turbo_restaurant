@@ -16,7 +16,7 @@ class TaxReportExport implements WithMultipleSheets
      *     totals: array{taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float},
      *     by_rate: array<string, array{rate: ?float, rate_label: string, is_web_tax: bool, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
      *     by_rule: array<string, array{rule_id: ?int, rule_name: string, rate_label: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
-     *     by_category: array<string, array{category_id: int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
+     *     by_category: array<string, array{category_id: ?int, category_name: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>,
      *     by_order_type: array<string, array{order_type: string, order_type_label: string, taxable_net_sales: float, tax_collected: float, tax_refunded: float, net_tax: float}>
      * }  $report
      */
@@ -67,7 +67,7 @@ class TaxReportExport implements WithMultipleSheets
                         $money($row['tax_refunded']),
                         $money($row['net_tax']),
                     ], array_values($this->report['by_category'])),
-                    null,
+                    ['الإجمالي', $money($this->report['totals']['taxable_net_sales']), $money($this->report['totals']['tax_collected']), $money($this->report['totals']['tax_refunded']), $money($this->report['totals']['net_tax'])],
                 ),
             ),
             new TaxReportSheet(
