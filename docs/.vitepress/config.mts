@@ -46,6 +46,7 @@ const arabicSidebar: DefaultTheme.Sidebar = [
       { text: 'المصروفات والإيرادات', link: '/admin/expenses-revenues' },
       { text: 'العملاء والتوصيل', link: '/admin/customers-delivery' },
       { text: 'التقارير', link: '/admin/reports' },
+      { text: 'تقرير الضرائب', link: '/admin/tax-report' },
       { text: 'الإعدادات', link: '/admin/settings' },
       { text: 'قواعد الضرائب', link: '/admin/tax-rules' },
       { text: 'المستخدمون والصلاحيات', link: '/admin/users' },

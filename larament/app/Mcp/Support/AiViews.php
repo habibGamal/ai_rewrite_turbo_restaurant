@@ -53,11 +53,13 @@ final class AiViews
             ],
             'ai_order_items' => [
                 'description' => 'Order lines. أصناف الطلبات.',
-                'sql' => 'SELECT id, order_id, product_id, quantity, price, cost, item_discount, total FROM order_items',
+                'sql' => 'SELECT id, order_id, product_id, quantity, price, cost, item_discount, tax_rate, tax_amount, total FROM order_items',
                 'columns' => [
                     'price' => 'Unit price charged.',
                     'cost' => 'Unit cost recorded at sale time.',
-                    'total' => 'Line value before the order-level discount.',
+                    'tax_rate' => 'Tax percentage applied to this line (0 when exempt or unmatched). نسبة الضريبة %.',
+                    'tax_amount' => 'Tax amount added on top of the line net value (after item and order-discount share). قيمة الضريبة.',
+                    'total' => 'Line value before the order-level discount and before tax.',
                 ],
             ],
             'ai_products' => [

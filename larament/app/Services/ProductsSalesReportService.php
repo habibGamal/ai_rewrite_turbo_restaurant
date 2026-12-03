@@ -62,6 +62,7 @@ class ProductsSalesReportService
                 // Total sales across all order types
                 DB::raw('COALESCE(SUM(order_items.quantity), 0) as total_quantity'),
                 DB::raw('COALESCE(SUM(order_items.total), 0) as total_sales'),
+                DB::raw('COALESCE(SUM(order_items.tax_amount), 0) as total_tax'),
                 DB::raw('COALESCE(SUM(order_items.total - (order_items.cost * order_items.quantity)), 0) as total_profit'),
                 // Returns paid in the same scope (restocked vs damaged), and the net figures.
                 DB::raw('MAX(COALESCE(prt.returned_quantity, 0)) as returned_quantity'),
