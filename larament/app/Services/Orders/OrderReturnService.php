@@ -109,6 +109,7 @@ class OrderReturnService
                     'order_equipment_id' => $item['order_equipment_id'] ?? null,
                     'quantity' => $item['quantity'],
                     'refund_amount' => $item['refund_amount'],
+                    'tax_amount' => $item['tax_amount'] ?? 0,
                     'restocked' => $item['restocked'],
                 ]);
             }
@@ -200,16 +201,50 @@ class OrderReturnService
             }
 
             $this->validateReturnLine($order, $item, $returned);
+
+            $taxAmount = 0.0;
+            if (self::isItemLine($item) && isset($item['order_item_id'], $item['quantity'])) {
+                $taxAmount = $this->itemTaxAfter(
+                    $order,
+                    (int) $item['order_item_id'],
+                    (float) $item['quantity'],
+                    (float) ($item['refund_amount'] ?? 0),
+                    $returned,
+                );
+            }
+            $item['tax_amount'] = $taxAmount;
+            $returnItems[$index] = $item;
+
             $returned->push([
                 'order_item_id' => self::isItemLine($item) ? ($item['order_item_id'] ?? null) : null,
                 'order_fee_id' => $item['order_fee_id'] ?? null,
                 'order_equipment_id' => $item['order_equipment_id'] ?? null,
                 'quantity' => isset($item['order_fee_id']) ? 0 : (float) ($item['quantity'] ?? 0),
                 'refund_amount' => (float) ($item['refund_amount'] ?? 0),
+                'tax_amount' => $taxAmount,
             ]);
         }
 
         return $returnItems;
+    }
+
+    /**
+     * The tax share for $quantity units of an item line after the given returns.
+     *
+     * @param  Collection<int, mixed>  $returned
+     */
+    private function itemTaxAfter(Order $order, int $orderItemId, float $quantity, float $refundAmount, Collection $returned): float
+    {
+        $lines = $returned->filter(fn ($line): bool => (int) data_get($line, 'order_item_id') === $orderItemId);
+
+        return $this->refunds->taxFor(
+            $order,
+            $orderItemId,
+            $quantity,
+            (float) $lines->sum(fn ($line): float => (float) data_get($line, 'quantity')),
+            (float) $lines->sum(fn ($line): float => (float) data_get($line, 'tax_amount', 0)),
+            $refundAmount,
+        );
     }
 
     /**

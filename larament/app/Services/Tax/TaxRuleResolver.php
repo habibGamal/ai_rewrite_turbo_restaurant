@@ -164,6 +164,7 @@ class TaxRuleResolver
         return $result;
     }
 
+    /** Clear the in-memory rules and category map; code that syncs rule pivots must call this because Eloquent model events do not fire on pivot changes. */
     public function clearMemo(): void
     {
         $this->rulesByOrderType = null;

@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Returns as reports need them. A refund belongs to the shift (and day) that
  * paid it, not to the original order's. Its profit impact is the refund minus
- * the cost of what went back to stock; a damaged line loses the whole refund.
+ * its tax share and minus the cost of what went back to stock; a damaged line
+ * loses the refund minus its tax share.
  *
  * A returned line is an item, a custom fee (by amount, quantity 0) or an
  * equipment line. Fee and equipment refunds lose their whole amount (equipment
@@ -125,10 +126,10 @@ class ReturnsAggregates
             ->all();
     }
 
-    /** SQL for one line's profit impact: refund − cost of what went back to stock. */
+    /** SQL for one line's profit impact: refund − tax − cost of what went back to stock. */
     public static function profitImpactSql(string $items = 'ori', string $orderItems = 'roi'): string
     {
-        return "{$items}.refund_amount - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$orderItems}.cost, 0) ELSE 0 END";
+        return "{$items}.refund_amount - COALESCE({$items}.tax_amount, 0) - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$orderItems}.cost, 0) ELSE 0 END";
     }
 
     /**

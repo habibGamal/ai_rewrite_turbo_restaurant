@@ -126,6 +126,40 @@ class ReturnRefundCalculator
     }
 
     /**
+     * The tax share of returning $quantity units of a line, given what earlier
+     * returns of the line already took. Mirrors refundFor()'s remainder rule
+     * and never exceeds $refundAmount.
+     */
+    public function taxFor(
+        Order $order,
+        int $orderItemId,
+        float $quantity,
+        float $returnedQuantity = 0.0,
+        float $returnedTax = 0.0,
+        ?float $refundAmount = null,
+    ): float {
+        $line = $this->line($order, $orderItemId);
+        if ($line === null || $quantity <= 0 || $line['quantity'] <= 0 || $line['tax'] <= 0) {
+            return 0.0;
+        }
+
+        $left = max(0.0, round($line['tax'] - $returnedTax, 2));
+
+        // The last units take whatever tax is left of the line.
+        if ($returnedQuantity + $quantity >= $line['quantity'] - 0.0001) {
+            $tax = $left;
+        } else {
+            $tax = min($left, round($line['tax'] * $quantity / $line['quantity'], 2));
+        }
+
+        if ($refundAmount !== null) {
+            $tax = min($tax, max(0.0, round($refundAmount, 2)));
+        }
+
+        return $tax;
+    }
+
+    /**
      * One Arabic line that shows how a line's refundable value was reached,
      * e.g. «100.00 × 2 = 200.00 − خصم الصنف 20.00 − نصيبه من خصم الفاتورة 18.00 = 162.00».
      *

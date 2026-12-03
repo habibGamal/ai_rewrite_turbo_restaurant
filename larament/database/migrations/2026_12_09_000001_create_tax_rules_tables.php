@@ -54,6 +54,10 @@ return new class extends Migration
             $table->unsignedBigInteger('tax_rule_id')->nullable()->after('tax_amount');
         });
 
+        Schema::table('order_return_items', function (Blueprint $table) {
+            $table->decimal('tax_amount', 12, 2)->default(0)->after('refund_amount');
+        });
+
         if (Schema::hasTable('settings') && ! DB::table('settings')->where('key', self::FEATURE_KEY)->exists()) {
             DB::table('settings')->insert([
                 'key' => self::FEATURE_KEY,
@@ -79,6 +83,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        Schema::table('order_return_items', function (Blueprint $table) {
+            $table->dropColumn('tax_amount');
+        });
+
         Schema::table('order_items', function (Blueprint $table) {
             $table->dropColumn(['tax_rate', 'tax_amount', 'tax_rule_id']);
         });
