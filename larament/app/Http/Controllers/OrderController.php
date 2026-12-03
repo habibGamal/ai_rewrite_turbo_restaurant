@@ -47,6 +47,7 @@ use App\Services\Products\PosVariantCatalogService;
 use App\Services\SettingsService;
 use App\Services\ShiftLoggingService;
 use App\Services\ShiftService;
+use App\Services\Tax\TaxRuleResolver;
 use App\Terminals\TerminalSeparation;
 use App\Terminals\TerminalSessionResolver;
 use App\Terminals\UserTerminalLock;
@@ -283,6 +284,7 @@ class OrderController extends Controller
 
         return [
             'categories' => $this->categoryTree(withProducts: ! $remoteCatalog),
+            'taxRates' => $this->taxRatesForOrderType($code),
             'remoteCatalog' => $remoteCatalog,
             'lastSale' => $last instanceof Order ? [
                 'id' => $last->id,
@@ -360,6 +362,7 @@ class OrderController extends Controller
                 $itemArray['kitchen_status'] = $order->getItemKitchenStatus($productId);
                 $product = $item->relationLoaded('product') ? $item->getRelation('product') : null;
                 $itemArray['barcode'] = $product instanceof Product ? $product->barcode : null;
+                $itemArray['category_id'] = $product instanceof Product ? $product->category_id : null;
 
                 return $itemArray;
             })->all();
@@ -437,8 +440,22 @@ class OrderController extends Controller
             ...$this->equipmentProps($order),
             'canAddFees' => $feesEnabled,
             'feeSuggestions' => $feesEnabled ? $feeService->suggestions() : [],
+            'taxRates' => $this->taxRatesForOrderType((string) $order->type),
             'kdsCashierStatusEnabled' => setting(SettingKey::KDS_CASHIER_STATUS_ENABLED) === 'true',
         ]);
+    }
+
+    /**
+     * Map category ID => tax rate (%) for the given order type when tax rules
+     * are enabled; returns an empty object otherwise so Inertia serializes `{}`.
+     */
+    private function taxRatesForOrderType(string $orderTypeCode): object
+    {
+        if (! app(FeatureService::class)->taxRulesEnabled()) {
+            return (object) [];
+        }
+
+        return (object) app(TaxRuleResolver::class)->ratesForOrderType($orderTypeCode);
     }
 
     /**

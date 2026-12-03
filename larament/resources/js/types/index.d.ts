@@ -191,6 +191,7 @@ export interface InstantLastSale {
 
 export interface InstantTabPayload {
   categories: Category[];
+  taxRates?: Record<string, number>;
   lastSale: InstantLastSale | null;
   heldCount: number;
   /** Catalogue too big to send: categories only, products come from the server search. */
@@ -232,6 +233,7 @@ export interface ChangeTypeOption {
 
 export interface OrderItemData {
     product_id: number;
+    category_id?: number | null;
     name: string;
     price: number;
     quantity: number;
@@ -259,6 +261,7 @@ export interface ManageOrderProps {
     categories: Category[];
     receiptFooter?: string;
     kdsCashierStatusEnabled?: boolean;
+    taxRates?: Record<string, number>;
 }
 
 export interface FeatureFlags {
@@ -303,6 +306,7 @@ export interface PageProps {
     scaleBarcodePrefix?: string;
     tabsOrientation?: 'horizontal' | 'vertical';
     paymentMethods?: PaymentMethodOption[];
+    taxRates?: Record<string, number>;
     [key: string]: unknown;
 }
 

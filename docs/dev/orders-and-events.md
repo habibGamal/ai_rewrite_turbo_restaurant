@@ -106,7 +106,7 @@ When the `external_sellers` module (`feature_outsourced_orders_enabled`) is enab
 - Tables: `external_sellers`, `external_products`, `external_orders` (one per seller per host order), `external_order_items`, `external_order_collections` (linked to `shift_id` and `method`), and `external_seller_settlements`.
 - `ExternalOrderService` blocks adding external orders to credit-enabled order types.
 - `App\Orders\GuestBill` (`GuestBillTenderSplitter`) computes combined guest due (`due()`) and splits tenders (`split()`): seller shares are allocated first from `cash`, then remaining tendered methods in configured `sort_order`, leaving the remaining tenders for the restaurant order.
-- `App\Orders\ReceiptView` provides the combined receipt view model (`restaurant_total`, `external_orders`, `external_total`, `guest_total`, `equipment_lines`, `fee_lines`) for Blade and React receipts.
+- `App\Orders\ReceiptView` provides the combined receipt view model (`restaurant_total`, `external_orders`, `external_total`, `guest_total`, `equipment_lines`, `fee_lines`, `tax_lines`) for Blade and React receipts.
 - Cancelling the host order triggers `ReverseSellerSettlements` to record reversing negative settlements if collections were already settled.
 
 ## Kitchen display (KDS)

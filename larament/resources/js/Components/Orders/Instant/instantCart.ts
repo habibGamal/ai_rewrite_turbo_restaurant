@@ -6,7 +6,7 @@ import type {
     OrderItemData,
     Product,
 } from "@/types";
-import { calculateOrderTotals } from "@/utils/orderCalculations";
+import { TaxRatesMap, calculateOrderTotals } from "@/utils/orderCalculations";
 
 export type Tenders = Record<string, number>;
 
@@ -44,14 +44,18 @@ export const itemsForApi = (items: OrderItemData[]) =>
     }));
 
 /** Same arithmetic as ManageOrder, fed from cart state instead of a saved order. */
-export const cartTotals = (items: OrderItemData[], discount: InstantCartDiscount | null) => {
+export const cartTotals = (
+    items: OrderItemData[],
+    discount: InstantCartDiscount | null,
+    taxRates: TaxRatesMap = {}
+) => {
     const pseudoOrder = {
         discount: discount?.type === "value" ? discount.value : 0,
         temp_discount_percent: discount?.type === "percent" ? discount.value : 0,
         service_rate: 0,
         display: undefined,
     } as unknown as Order;
-    return calculateOrderTotals(pseudoOrder, items);
+    return calculateOrderTotals(pseudoOrder, items, taxRates);
 };
 
 export const lineFromProduct = (
@@ -60,6 +64,7 @@ export const lineFromProduct = (
     extra: Partial<OrderItemData> = {}
 ): OrderItemData => ({
     product_id: product.id,
+    category_id: product.category_id ?? null,
     name: product.name,
     barcode: product.barcode ?? null,
     price: Number(product.price),

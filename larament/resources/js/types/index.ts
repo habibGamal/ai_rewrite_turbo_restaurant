@@ -93,6 +93,7 @@ export interface OrderItem {
   id: number;
   order_id: number;
   product_id: number;
+  category_id?: number | null;
   quantity: number;
   price: number;
   notes?: string;
@@ -219,6 +220,7 @@ export interface InstantLastSale {
 
 export interface InstantTabPayload {
   categories: Category[];
+  taxRates?: Record<string, number>;
   lastSale: InstantLastSale | null;
   heldCount: number;
   /** Catalogue too big to send: categories only, products come from the server search. */
@@ -324,6 +326,7 @@ export interface OrderFee {
 
 export interface ReceiptView {
   equipment_lines?: { name: string; quantity: number; price: number; total: number }[];
+  tax_lines?: { label: string; amount: number }[];
   restaurant_total: number;
   external_total: number;
   guest_total: number;
@@ -373,6 +376,7 @@ export interface Receivable {
 
 export interface OrderItemData {
   product_id: number;
+  category_id?: number | null;
   name: string;
   price: number;
   quantity: number;
@@ -458,6 +462,7 @@ export type PageProps<T = {}> = T & {
   scaleBarcodePrefix?: string;
   tabsOrientation?: 'horizontal' | 'vertical';
   paymentMethods?: PaymentMethodOption[];
+  taxRates?: Record<string, number>;
   [key: string]: unknown;
 };
 
@@ -480,6 +485,7 @@ export interface ManageOrderProps extends PageProps {
   paymentMethods?: PaymentMethodOption[];
   equipmentLines?: OrderEquipmentLine[];
   equipmentOptions?: EquipmentOption[];
+  taxRates?: Record<string, number>;
 }
 
 export interface OrderEquipmentLine {
