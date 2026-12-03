@@ -12,13 +12,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Sales of a single product inside the same scope as the products sales
- * performance report: completed orders in the report's shifts (or dates),
- * narrowed to the picked sales point.
+ * performance report: completed orders in the report's shifts (picked, or started in the period),
+ * narrowed to the picked sales point. Sales are after discount (OrderLineSales).
  */
 class ProductDetailReportService
 {
-    private const PROFIT_SQL = 'order_items.total - (order_items.cost * order_items.quantity)';
-
     /**
      * @param  array<int|string>|null  $shiftIds  null = use the dates
      */
@@ -26,21 +24,15 @@ class ProductDetailReportService
     {
         $query = DB::table('order_items')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q))
             ->where('order_items.product_id', $productId)
             ->where('orders.status', OrderStatus::COMPLETED);
 
         app(ReportTerminalScope::class)->orders($query, 'orders.terminal_id');
 
-        if ($shiftIds !== null) {
-            return $shiftIds === []
-                ? $query->whereRaw('1 = 0')
-                : $query->whereIn('orders.shift_id', $shiftIds);
-        }
+        OrderLineSales::scopeToShifts($query, 'orders', $startDate, $endDate, $shiftIds, 29);
 
-        return $query->whereBetween('orders.created_at', [
-            Carbon::parse($startDate ?? now()->subDays(29)->toDateString())->startOfDay(),
-            Carbon::parse($endDate ?? now()->toDateString())->endOfDay(),
-        ]);
+        return $query;
     }
 
     /**
@@ -51,8 +43,8 @@ class ProductDetailReportService
     {
         $row = $this->itemsQuery($productId, $startDate, $endDate, $shiftIds)
             ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity')
-            ->selectRaw('COALESCE(SUM(order_items.total), 0) as sales')
-            ->selectRaw('COALESCE(SUM('.self::PROFIT_SQL.'), 0) as profit')
+            ->selectRaw('COALESCE(SUM('.OrderLineSales::netSql().'), 0) as sales')
+            ->selectRaw('COALESCE(SUM('.OrderLineSales::profitSql().'), 0) as profit')
             ->selectRaw('COUNT(DISTINCT orders.id) as orders_count')
             ->selectRaw('MIN(orders.created_at) as first_sale')
             ->selectRaw('MAX(orders.created_at) as last_sale')
@@ -110,8 +102,8 @@ class ProductDetailReportService
             null,
         )
             ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity')
-            ->selectRaw('COALESCE(SUM(order_items.total), 0) as sales')
-            ->selectRaw('COALESCE(SUM('.self::PROFIT_SQL.'), 0) as profit')
+            ->selectRaw('COALESCE(SUM('.OrderLineSales::netSql().'), 0) as sales')
+            ->selectRaw('COALESCE(SUM('.OrderLineSales::profitSql().'), 0) as profit')
             ->first();
 
         return ['quantity' => (float) $row->quantity, 'sales' => (float) $row->sales, 'profit' => (float) $row->profit];
@@ -127,8 +119,8 @@ class ProductDetailReportService
         return $this->itemsQuery($productId, $startDate, $endDate, $shiftIds)
             ->selectRaw('DATE(orders.created_at) as day')
             ->selectRaw('SUM(order_items.quantity) as quantity')
-            ->selectRaw('SUM(order_items.total) as sales')
-            ->selectRaw('SUM('.self::PROFIT_SQL.') as profit')
+            ->selectRaw('SUM('.OrderLineSales::netSql().') as sales')
+            ->selectRaw('SUM('.OrderLineSales::profitSql().') as profit')
             ->groupBy('day')
             ->orderBy('day')
             ->get();
@@ -142,8 +134,8 @@ class ProductDetailReportService
         return $this->itemsQuery($productId, $startDate, $endDate, $shiftIds)
             ->selectRaw('orders.type as type')
             ->selectRaw('SUM(order_items.quantity) as quantity')
-            ->selectRaw('SUM(order_items.total) as sales')
-            ->selectRaw('SUM('.self::PROFIT_SQL.') as profit')
+            ->selectRaw('SUM('.OrderLineSales::netSql().') as sales')
+            ->selectRaw('SUM('.OrderLineSales::profitSql().') as profit')
             ->groupBy('type')
             ->orderByDesc('sales')
             ->get();
@@ -163,7 +155,7 @@ class ProductDetailReportService
         return $this->itemsQuery($productId, $startDate, $endDate, $shiftIds)
             ->selectRaw("{$hour} as hour")
             ->selectRaw('SUM(order_items.quantity) as quantity')
-            ->selectRaw('SUM(order_items.total) as sales')
+            ->selectRaw('SUM('.OrderLineSales::netSql().') as sales')
             ->groupBy('hour')
             ->orderBy('hour')
             ->get();

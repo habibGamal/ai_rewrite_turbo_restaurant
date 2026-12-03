@@ -2,6 +2,8 @@
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\Shift;
+use Illuminate\Support\Carbon;
 use Laravel\Mcp\Server\Testing\TestResponse;
 
 // Shared by the MCP test files (loaded with require_once).
@@ -19,6 +21,8 @@ if (! function_exists('mcpJson')) {
     function mcpOrder(string $type, float $total, string $at, array $extra = []): Order
     {
         return Order::factory()->create(array_merge([
+            // A shift that started that day, so shift-scoped reports see the order.
+            'shift_id' => fn () => Shift::factory()->create(['start_at' => Carbon::parse($at)->startOfDay(), 'end_at' => null, 'closed' => false])->id,
             'type' => $type,
             'status' => OrderStatus::COMPLETED,
             'sub_total' => $total,

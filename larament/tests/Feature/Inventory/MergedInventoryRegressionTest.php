@@ -69,7 +69,7 @@ function mergedStock(float $cost = 20, float $quantity = 10, ?Warehouse $warehou
 
 function mergedOrder(Product $product, float $quantity = 2, float $total = 200): Order
 {
-    $shift = Shift::factory()->active()->create(['user_id' => auth()->id()]);
+    $shift = Shift::factory()->active()->create(['user_id' => auth()->id(), 'start_at' => now()->startOfDay()]);
     $order = Order::factory()->create(['user_id' => auth()->id(), 'shift_id' => $shift->id, 'type' => 'takeaway', 'status' => OrderStatus::PROCESSING, 'discount' => 0, 'temp_discount_percent' => 0]);
     $order->items()->create(['product_id' => $product->id, 'quantity' => $quantity, 'price' => $total / $quantity, 'cost' => $product->cost, 'total' => $total]);
 

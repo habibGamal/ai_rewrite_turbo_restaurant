@@ -5,6 +5,7 @@ use App\Enums\OrderStatus;
 use App\Filament\Widgets\ProductGroupSalesWidget;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Shift;
 use App\Models\User;
 use App\Services\FeatureService;
 use App\Services\ProductsSalesReportService;
@@ -16,7 +17,7 @@ require_once __DIR__.'/../../Support/VariantGrid.php';
 
 function sellSku(int $productId, float $quantity, float $price, float $cost): void
 {
-    $order = Order::factory()->create(['status' => OrderStatus::COMPLETED, 'created_at' => now()]);
+    $order = Order::factory()->create(['shift_id' => Shift::factory()->create(['start_at' => now()->startOfDay()])->id, 'status' => OrderStatus::COMPLETED, 'created_at' => now()]);
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $productId,
