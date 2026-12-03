@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ProductDetailWidget;
 use App\Models\OrderItem;
+use App\Services\Reports\OrderLineSales;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Support\ReportVisibility;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +29,7 @@ class ProductOrdersTableWidget extends BaseWidget
             ->query(
                 OrderItem::query()
                     ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                    ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q))
                     ->whereIn('order_items.id', $idsQuery)
                     ->select([
                         'order_items.*',
@@ -35,7 +37,8 @@ class ProductOrdersTableWidget extends BaseWidget
                         'orders.type as order_type',
                         'orders.created_at as ordered_at',
                     ])
-                    ->selectRaw('(order_items.total - (order_items.cost * order_items.quantity)) as line_profit')
+                    ->selectRaw(OrderLineSales::netSql().' as line_net')
+                    ->selectRaw(OrderLineSales::profitSql().' as line_profit')
             )
             ->columns([
                 TextColumn::make('order_number')
@@ -50,7 +53,8 @@ class ProductOrdersTableWidget extends BaseWidget
                     ->formatStateUsing(fn (?string $state): string => $state === null ? '' : app(ReportOrderTypesService::class)->label($state)),
                 TextColumn::make('quantity')->label('الكمية')->numeric()->sortable(),
                 TextColumn::make('price')->label('سعر الوحدة')->money('EGP'),
-                TextColumn::make('total')->label('إجمالي الصنف')->money('EGP')->sortable(),
+                TextColumn::make('total')->label('إجمالي الصنف قبل الخصم')->money('EGP')->sortable(),
+                TextColumn::make('line_net')->label('بعد الخصم')->money('EGP'),
                 TextColumn::make('line_profit')
                     ->label('الربح')
                     ->money('EGP')

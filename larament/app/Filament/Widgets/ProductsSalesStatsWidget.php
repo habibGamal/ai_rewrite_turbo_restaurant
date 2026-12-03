@@ -40,7 +40,7 @@ class ProductsSalesStatsWidget extends BaseWidget
                 ->color('primary'),
 
             Stat::make('إجمالي قيمة المبيعات', number_format($summary['total_sales'], 2).' ج.م')
-                ->description('إجمالي قيمة المبيعات لجميع المنتجات')
+                ->description('بعد الخصم، دون الخدمة والضريبة والرسوم')
                 ->descriptionIcon('heroicon-m-banknotes', IconPosition::Before)
                 ->color('success'),
 
@@ -77,6 +77,53 @@ class ProductsSalesStatsWidget extends BaseWidget
                     ->descriptionIcon('heroicon-m-trophy', IconPosition::Before)
                     ->color('success'),
             ] : []),
+
+            ...$this->reconciliationStats($summary['total_sales']),
+        ];
+    }
+
+    /**
+     * The shift report's sales for the same shifts, and what it adds on top
+     * of item sales. Hidden when a category filter narrows the products.
+     *
+     * @return list<Stat>
+     */
+    private function reconciliationStats(float $itemsSales): array
+    {
+        if (ProductsSalesReportService::nullableFilterId($this->pageFilters['mainCategoryId'] ?? null) !== null
+            || ProductsSalesReportService::nullableFilterId($this->pageFilters['subCategoryId'] ?? null) !== null) {
+            return [];
+        }
+
+        [$startDate, $endDate, $shiftIds] = $this->scope();
+        $parts = $this->productsReportService->shiftReportReconciliation($startDate, $endDate, $shiftIds, $itemsSales);
+
+        $lines = ['مبيعات الأصناف '.number_format($parts['items_sales'], 2)];
+        foreach (['service' => 'الخدمة', 'tax' => 'الضريبة', 'fees' => 'الرسوم', 'equipment' => 'المعدات', 'other' => 'التقريب وغيره'] as $key => $label) {
+            if (abs($parts[$key]) > 0.004) {
+                $lines[] = $label.' '.number_format($parts[$key], 2);
+            }
+        }
+
+        return [
+            Stat::make('المبيعات في تقرير فترة الشفتات', number_format($parts['orders_total'], 2).' ج.م')
+                ->description(implode(' + ', $lines))
+                ->descriptionIcon('heroicon-m-scale', IconPosition::Before)
+                ->color('gray'),
+        ];
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: array<int|string>|null}
+     */
+    private function scope(): array
+    {
+        $filterType = $this->pageFilters['filterType'] ?? 'period';
+
+        return [
+            $this->pageFilters['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString(),
+            $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString(),
+            $filterType === 'shifts' ? ($this->pageFilters['shifts'] ?? []) : null,
         ];
     }
 
@@ -87,10 +134,7 @@ class ProductsSalesStatsWidget extends BaseWidget
 
     private function getPeriodSummary(): array
     {
-        $filterType = $this->pageFilters['filterType'] ?? 'period';
-        $startDate = $this->pageFilters['startDate'] ?? now()->subDays(30)->startOfDay()->toDateString();
-        $endDate = $this->pageFilters['endDate'] ?? now()->endOfDay()->toDateString();
-        $shiftIds = $filterType === 'shifts' ? ($this->pageFilters['shifts'] ?? []) : null;
+        [$startDate, $endDate, $shiftIds] = $this->scope();
         $mainCategoryId = ProductsSalesReportService::nullableFilterId($this->pageFilters['mainCategoryId'] ?? null);
         $subCategoryId = ProductsSalesReportService::nullableFilterId($this->pageFilters['subCategoryId'] ?? null);
 

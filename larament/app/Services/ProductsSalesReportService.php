@@ -7,6 +7,7 @@ use App\Enums\ProductType;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\Reports\OrderLineSales;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReportTerminalScope;
 use App\Services\Reports\ReturnsAggregates;
@@ -24,21 +25,9 @@ class ProductsSalesReportService
             'orders.terminal_id',
         );
 
-        if ($shiftIds !== null) {
-            if (empty($shiftIds)) {
-                return $query->whereRaw('1 = 0');
-            }
+        OrderLineSales::scopeToShifts($query->getQuery(), 'orders', $startDate, $endDate, $shiftIds);
 
-            return $query->whereIn('shift_id', $shiftIds);
-        }
-
-        return $query
-            ->when($startDate, function ($query) use ($startDate) {
-                $query->where('created_at', '>=', Carbon::parse($startDate)->startOfDay());
-            })
-            ->when($endDate, function ($query) use ($endDate) {
-                $query->where('created_at', '<=', Carbon::parse($endDate)->endOfDay());
-            });
+        return $query;
     }
 
     public function getProductsSalesPerformanceQuery(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, ?int $mainCategoryId = null, ?int $subCategoryId = null)
@@ -61,55 +50,32 @@ class ProductsSalesReportService
                 'main_categories.name as main_category_name',
                 // Total sales across all order types
                 DB::raw('COALESCE(SUM(order_items.quantity), 0) as total_quantity'),
-                DB::raw('COALESCE(SUM(order_items.total), 0) as total_sales'),
+                DB::raw('COALESCE(SUM('.OrderLineSales::netSql().'), 0) as total_sales'),
                 DB::raw('COALESCE(SUM(order_items.tax_amount), 0) as total_tax'),
-                DB::raw('COALESCE(SUM(order_items.total - (order_items.cost * order_items.quantity)), 0) as total_profit'),
+                DB::raw('COALESCE(SUM('.OrderLineSales::profitSql().'), 0) as total_profit'),
                 // Returns paid in the same scope (restocked vs damaged), and the net figures.
                 DB::raw('MAX(COALESCE(prt.returned_quantity, 0)) as returned_quantity'),
                 DB::raw('MAX(COALESCE(prt.restocked_quantity, 0)) as restocked_quantity'),
                 DB::raw('MAX(COALESCE(prt.damaged_quantity, 0)) as damaged_quantity'),
                 DB::raw('MAX(COALESCE(prt.refund_amount, 0)) as total_refunds'),
                 DB::raw('COALESCE(SUM(order_items.quantity), 0) - MAX(COALESCE(prt.returned_quantity, 0)) as net_quantity'),
-                DB::raw('COALESCE(SUM(order_items.total), 0) - MAX(COALESCE(prt.refund_amount, 0)) as net_sales'),
-                DB::raw('COALESCE(SUM(order_items.total - (order_items.cost * order_items.quantity)), 0) - MAX(COALESCE(prt.profit_impact, 0)) as net_profit'),
+                DB::raw('COALESCE(SUM('.OrderLineSales::netSql().'), 0) - MAX(COALESCE(prt.refund_amount, 0)) as net_sales'),
+                DB::raw('COALESCE(SUM('.OrderLineSales::profitSql().'), 0) - MAX(COALESCE(prt.profit_impact, 0)) as net_profit'),
             ])
             ->leftJoinSub($this->productReturnsQuery($startDate, $endDate, $shiftIds), 'prt', 'prt.product_id', '=', 'products.id')
             ->selectRaw("{$subCategoryIdSql} as sub_category_id")
             ->selectRaw("{$subCategoryNameSql} as sub_category_name")
             ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
             ->leftJoin('categories as main_categories', 'main_categories.id', '=', DB::raw('COALESCE(categories.parent_id, categories.id)'))
-            ->leftJoin('order_items', function ($join) {
-                $join->on('products.id', '=', 'order_items.product_id');
-                // ->whereExists(function ($query) use ($startDate, $endDate) {
-                //     $query->select(DB::raw(1))
-                //         ->from('orders')
-                //         ->whereColumn('orders.id', 'order_items.order_id')
-                //         ->whereBetween('orders.created_at', [
-                //             $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                //             $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay()
-                //         ]);
-                // })
-            })
+            ->leftJoin('order_items', 'products.id', '=', 'order_items.product_id')
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
                 $join->on('order_items.order_id', '=', 'orders.id')
                     ->where('orders.status', OrderStatus::COMPLETED);
                 app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
-                if ($shiftIds !== null) {
-                    if (empty($shiftIds)) {
-                        $join->whereRaw('1 = 0');
-                    } else {
-                        $join->whereIn('orders.shift_id', $shiftIds);
-                    }
-
-                    return;
-                }
-
-                $join->whereBetween('orders.created_at', [
-                    $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                    $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                ]);
+                OrderLineSales::scopeToShifts($join, 'orders', $startDate, $endDate, $shiftIds);
             })
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q))
             ->groupBy(
                 'products.id',
                 'products.name',
@@ -135,7 +101,7 @@ class ProductsSalesReportService
 
         foreach ($this->getReportOrderTypes($startDate, $endDate, $shiftIds) as $type) {
             $code = $type['code'];
-            foreach (['quantity' => 'order_items.quantity', 'sales' => 'order_items.total', 'profit' => 'order_items.total - (order_items.cost * order_items.quantity)'] as $metric => $expression) {
+            foreach (['quantity' => 'order_items.quantity', 'sales' => OrderLineSales::netSql(), 'profit' => OrderLineSales::profitSql()] as $metric => $expression) {
                 $query->selectRaw("COALESCE(SUM(CASE WHEN orders.type = ? THEN {$expression} ELSE 0 END), 0) as type_{$code}_{$metric}", [$code]);
             }
         }
@@ -145,23 +111,20 @@ class ProductsSalesReportService
 
     /**
      * Returned quantities and refunds per product, for returns paid in the
-     * report's scope (its shifts, or its dates by when the refund was paid).
+     * report's shifts (picked, or started in the period), like the shift report.
      */
     public function productReturnsQuery(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null): QueryBuilder
     {
         $aggregates = app(ReturnsAggregates::class);
 
-        if ($shiftIds !== null) {
-            $returns = app(ReportTerminalScope::class)->money(
-                DB::table('order_returns')->whereIn('order_returns.shift_id', $shiftIds === [] ? [0] : $shiftIds),
-                'order_returns.terminal_session_id',
-            );
-        } else {
-            $returns = $aggregates->periodQuery(
-                $startDate ?? now()->subDays(30)->toDateString(),
-                $endDate ?? now()->toDateString(),
-            );
-        }
+        $scope = $shiftIds ?? app(ShiftsReportService::class)->shiftIdsQuery(
+            $startDate ?? now()->subDays(30)->toDateString(),
+            $endDate ?? now()->toDateString(),
+        );
+        $returns = app(ReportTerminalScope::class)->money(
+            DB::table('order_returns')->whereIn('order_returns.shift_id', $scope === [] ? [0] : $scope),
+            'order_returns.terminal_session_id',
+        );
 
         return $aggregates->linesQuery($returns)
             ->select('roi.product_id')
@@ -188,11 +151,10 @@ class ProductsSalesReportService
             ->leftJoin('categories', 'p.category_id', '=', 'categories.id')
             ->select([
                 DB::raw('COUNT(DISTINCT order_items.product_id) as total_products'),
-                DB::raw('SUM(order_items.total) as total_sales'),
-                DB::raw('SUM(order_items.total - (order_items.cost * order_items.quantity)) as total_profit'),
+                DB::raw('SUM('.OrderLineSales::netSql().') as total_sales'),
+                DB::raw('SUM('.OrderLineSales::profitSql().') as total_profit'),
                 DB::raw('SUM(order_items.quantity) as total_quantity'),
-                DB::raw('AVG((order_items.total - (order_items.cost * order_items.quantity)) * 100.0 / order_items.total) as avg_profit_margin'),
-                DB::raw('MAX(order_items.total) as best_selling_product_id'),
+                DB::raw('AVG(CASE WHEN '.OrderLineSales::netSql().' > 0 THEN '.OrderLineSales::profitSql().' * 100.0 / '.OrderLineSales::netSql().' END) as avg_profit_margin'),
             ])
             ->join('order_items', 'p.id', '=', 'order_items.product_id')
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
@@ -200,21 +162,9 @@ class ProductsSalesReportService
                     ->where('orders.status', OrderStatus::COMPLETED);
                 app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
-                if ($shiftIds !== null) {
-                    if (empty($shiftIds)) {
-                        $join->whereRaw('1 = 0');
-                    } else {
-                        $join->whereIn('orders.shift_id', $shiftIds);
-                    }
-
-                    return;
-                }
-
-                $join->whereBetween('orders.created_at', [
-                    $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                    $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                ]);
+                OrderLineSales::scopeToShifts($join, 'orders', $startDate, $endDate, $shiftIds);
             })
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q))
             ->when($subCategoryId !== null, fn ($filtered) => $filtered->where('p.category_id', $subCategoryId))
             ->when($mainCategoryId !== null && $subCategoryId === null, function ($filtered) use ($mainCategoryId) {
                 $filtered->where(function ($inner) use ($mainCategoryId) {
@@ -231,8 +181,8 @@ class ProductsSalesReportService
                 'p.id',
                 'p.name',
                 DB::raw('SUM(order_items.quantity) as total_quantity'),
-                DB::raw('SUM(order_items.total) as total_sales'),
-                DB::raw('SUM(order_items.total - (order_items.cost * order_items.quantity)) as total_profit'),
+                DB::raw('SUM('.OrderLineSales::netSql().') as total_sales'),
+                DB::raw('SUM('.OrderLineSales::profitSql().') as total_profit'),
             ])
             ->join('order_items', 'p.id', '=', 'order_items.product_id')
             ->join('orders', function ($join) use ($startDate, $endDate, $shiftIds) {
@@ -240,21 +190,9 @@ class ProductsSalesReportService
                     ->where('orders.status', OrderStatus::COMPLETED);
                 app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
-                if ($shiftIds !== null) {
-                    if (empty($shiftIds)) {
-                        $join->whereRaw('1 = 0');
-                    } else {
-                        $join->whereIn('orders.shift_id', $shiftIds);
-                    }
-
-                    return;
-                }
-
-                $join->whereBetween('orders.created_at', [
-                    $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                    $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                ]);
+                OrderLineSales::scopeToShifts($join, 'orders', $startDate, $endDate, $shiftIds);
             })
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q))
             ->when($subCategoryId !== null, fn ($filtered) => $filtered->where('p.category_id', $subCategoryId))
             ->when($mainCategoryId !== null && $subCategoryId === null, function ($filtered) use ($mainCategoryId) {
                 $filtered->where(function ($inner) use ($mainCategoryId) {
@@ -298,6 +236,41 @@ class ProductsSalesReportService
     }
 
     /**
+     * How the shift report's sales (order totals) break down against this
+     * report's item sales after discount, for the same orders.
+     *
+     * @return array{orders_total: float, items_sales: float, service: float, tax: float, fees: float, equipment: float, other: float}
+     */
+    public function shiftReportReconciliation(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, float $itemsSales = 0.0): array
+    {
+        $row = $this->getOrdersQuery($startDate, $endDate, $shiftIds)
+            ->toBase()
+            ->selectRaw('COALESCE(SUM(orders.total), 0) as orders_total')
+            ->selectRaw('COALESCE(SUM(orders.service), 0) as service')
+            ->selectRaw('COALESCE(SUM(orders.tax), 0) as tax')
+            ->selectRaw('COALESCE(SUM(orders.fees_total), 0) as fees')
+            ->selectRaw('COALESCE(SUM(orders.equipment_total), 0) as equipment')
+            ->first();
+
+        $ordersTotal = (float) ($row->orders_total ?? 0);
+        $service = (float) ($row->service ?? 0);
+        $tax = (float) ($row->tax ?? 0);
+        $fees = (float) ($row->fees ?? 0);
+        $equipment = (float) ($row->equipment ?? 0);
+
+        return [
+            'orders_total' => round($ordersTotal, 2),
+            'items_sales' => round($itemsSales, 2),
+            'service' => round($service, 2),
+            'tax' => round($tax, 2),
+            'fees' => round($fees, 2),
+            'equipment' => round($equipment, 2),
+            // Rounding the order total up, and raw-material lines.
+            'other' => round($ordersTotal - $itemsSales - $service - $tax - $fees - $equipment, 2),
+        ];
+    }
+
+    /**
      * Get order type performance summary
      */
     public function getOrderTypePerformance(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null, ?int $mainCategoryId = null, ?int $subCategoryId = null): array
@@ -309,10 +282,11 @@ class ProductsSalesReportService
                     'o.type',
                     DB::raw('COUNT(DISTINCT o.id) as total_orders'),
                     DB::raw('SUM(oi.quantity) as total_quantity'),
-                    DB::raw('SUM(oi.total) as total_sales'),
-                    DB::raw('SUM(oi.total - (oi.cost * oi.quantity)) as total_profit'),
+                    DB::raw('SUM('.OrderLineSales::netSql('oi', 'o').') as total_sales'),
+                    DB::raw('SUM('.OrderLineSales::profitSql('oi', 'o').') as total_profit'),
                 ])
                 ->leftJoin('order_items as oi', 'o.id', '=', 'oi.order_id')
+                ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q, 'o'))
                 ->leftJoin('products as p', 'oi.product_id', '=', 'p.id')
                 ->leftJoin('categories', 'p.category_id', '=', 'categories.id')
                 ->where('o.status', OrderStatus::COMPLETED),
@@ -325,25 +299,10 @@ class ProductsSalesReportService
                         ->orWhere('categories.parent_id', $mainCategoryId);
                 });
             })
-            ->when($shiftIds !== null, function ($query) use ($shiftIds) {
-                if (empty($shiftIds)) {
-                    return $query->whereRaw('1 = 0');
-                }
-
-                return $query->whereIn('o.shift_id', $shiftIds);
-            }, function ($query) use ($startDate, $endDate) {
-                return $query
-                    ->when($startDate, function ($query) use ($startDate) {
-                        $query->where('o.created_at', '>=', Carbon::parse($startDate)->startOfDay());
-                    })
-                    ->when($endDate, function ($query) use ($endDate) {
-                        $query->where('o.created_at', '<=', Carbon::parse($endDate)->endOfDay());
-                    });
-            })
+            ->tap(fn ($query) => OrderLineSales::scopeToShifts($query, 'o', $startDate, $endDate, $shiftIds))
             ->groupBy('o.type')
             ->get();
 
-        // dd($performanceData);
         $data = $performanceData->keyBy('type');
 
         return array_map(function (array $type) use ($data): array {
@@ -468,21 +427,9 @@ class ProductsSalesReportService
                     ->where('o.status', OrderStatus::COMPLETED);
                 app(ReportTerminalScope::class)->orders($join, 'o.terminal_id');
 
-                if ($shiftIds !== null) {
-                    if (empty($shiftIds)) {
-                        $join->whereRaw('1 = 0');
-                    } else {
-                        $join->whereIn('o.shift_id', $shiftIds);
-                    }
-
-                    return;
-                }
-
-                $join->whereBetween('o.created_at', [
-                    $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                    $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                ]);
+                OrderLineSales::scopeToShifts($join, 'o', $startDate, $endDate, $shiftIds);
             })
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q, 'o'))
             ->when($subCategoryId !== null, fn ($filtered) => $filtered->where('p.category_id', $subCategoryId))
             ->when($mainCategoryId !== null && $subCategoryId === null, function ($filtered) use ($mainCategoryId) {
                 $filtered->where(function ($inner) use ($mainCategoryId) {
@@ -496,8 +443,8 @@ class ProductsSalesReportService
             DB::raw('COALESCE(mc.id, 0) as main_category_id'),
             DB::raw('COALESCE(mc.name, "غير مصنف") as main_category_name'),
             DB::raw('COALESCE(SUM(oi.quantity), 0) as total_quantity'),
-            DB::raw('COALESCE(SUM(oi.total), 0) as total_sales'),
-            DB::raw('COALESCE(SUM(oi.total - (oi.cost * oi.quantity)), 0) as total_profit'),
+            DB::raw('COALESCE(SUM('.OrderLineSales::netSql('oi', 'o').'), 0) as total_sales'),
+            DB::raw('COALESCE(SUM('.OrderLineSales::profitSql('oi', 'o').'), 0) as total_profit'),
             DB::raw('COUNT(DISTINCT p.id) as products_count'),
         ])
             ->groupBy('mc.id', 'mc.name')
@@ -540,21 +487,9 @@ class ProductsSalesReportService
                     ->where('o.status', OrderStatus::COMPLETED);
                 app(ReportTerminalScope::class)->orders($join, 'o.terminal_id');
 
-                if ($shiftIds !== null) {
-                    if (empty($shiftIds)) {
-                        $join->whereRaw('1 = 0');
-                    } else {
-                        $join->whereIn('o.shift_id', $shiftIds);
-                    }
-
-                    return;
-                }
-
-                $join->whereBetween('o.created_at', [
-                    $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                    $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                ]);
+                OrderLineSales::scopeToShifts($join, 'o', $startDate, $endDate, $shiftIds);
             })
+            ->tap(fn ($q) => OrderLineSales::joinItemDiscountFlag($q, 'o'))
             ->when($subCategoryId !== null, fn ($filtered) => $filtered->where('p.category_id', $subCategoryId))
             ->when($mainCategoryId !== null && $subCategoryId === null, function ($filtered) use ($mainCategoryId) {
                 $filtered->where(function ($inner) use ($mainCategoryId) {
@@ -568,8 +503,8 @@ class ProductsSalesReportService
                 'p.id as product_id',
                 'p.variant_label',
                 DB::raw('SUM(oi.quantity) as quantity'),
-                DB::raw('SUM(oi.total) as sales'),
-                DB::raw('SUM(oi.total - (oi.cost * oi.quantity)) as profit'),
+                DB::raw('SUM('.OrderLineSales::netSql('oi', 'o').') as sales'),
+                DB::raw('SUM('.OrderLineSales::profitSql('oi', 'o').') as profit'),
             ])
             ->groupBy('g.id', 'g.name', 'p.id', 'p.variant_label')
             ->get();
@@ -647,8 +582,8 @@ class ProductsSalesReportService
             DB::raw('COALESCE(categories.name, "غير مصنف") as category_name'),
             DB::raw('COUNT(DISTINCT products.id) as products_count'),
             DB::raw('COALESCE(SUM(order_items.quantity), 0) as total_quantity'),
-            DB::raw('COALESCE(SUM(order_items.total), 0) as total_sales'),
-            DB::raw('COALESCE(SUM(order_items.total - (order_items.cost * order_items.quantity)), 0) as total_profit'),
+            DB::raw('COALESCE(SUM('.OrderLineSales::netSql().'), 0) as total_sales'),
+            DB::raw('COALESCE(SUM('.OrderLineSales::profitSql().'), 0) as total_profit'),
         ];
 
         if ($isSecondary) {
@@ -679,20 +614,7 @@ class ProductsSalesReportService
                         ->where('orders.status', OrderStatus::COMPLETED);
                     app(ReportTerminalScope::class)->orders($query, 'orders.terminal_id');
 
-                    if ($shiftIds !== null) {
-                        if (empty($shiftIds)) {
-                            $query->whereRaw('1 = 0');
-                        } else {
-                            $query->whereIn('orders.shift_id', $shiftIds);
-                        }
-
-                        return;
-                    }
-
-                    $query->whereBetween('orders.created_at', [
-                        $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                        $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-                    ]);
+                    OrderLineSales::scopeToShifts($query, 'orders', $startDate, $endDate, $shiftIds);
                 });
         });
 
@@ -701,21 +623,9 @@ class ProductsSalesReportService
                 ->where('orders.status', OrderStatus::COMPLETED);
             app(ReportTerminalScope::class)->orders($join, 'orders.terminal_id');
 
-            if ($shiftIds !== null) {
-                if (empty($shiftIds)) {
-                    $join->whereRaw('1 = 0');
-                } else {
-                    $join->whereIn('orders.shift_id', $shiftIds);
-                }
-
-                return;
-            }
-
-            $join->whereBetween('orders.created_at', [
-                $startDate ? Carbon::parse($startDate)->startOfDay() : now()->subDays(30)->startOfDay(),
-                $endDate ? Carbon::parse($endDate)->endOfDay() : now()->endOfDay(),
-            ]);
+            OrderLineSales::scopeToShifts($join, 'orders', $startDate, $endDate, $shiftIds);
         });
+        OrderLineSales::joinItemDiscountFlag($query);
 
         $groupBys = ['categories.id', 'categories.name'];
         if ($isSecondary) {

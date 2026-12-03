@@ -30,6 +30,7 @@ use Tests\Support\SafetyNet;
 
 beforeEach(function () {
     ['user' => $this->user, 'shift' => $this->shift] = SafetyNet::till();
+    $this->shift->update(['start_at' => now()->startOfDay()]);
     OrderTypeRow::query()->where('code', 'instant_sale')->update(['is_active' => true]);
     $this->shirt = SafetyNet::product(price: 120, cost: 50, stock: 10);
     $this->socks = SafetyNet::product(price: 30, cost: 10, stock: 10);
@@ -211,7 +212,7 @@ it('marks an exchange on the return', function () {
 
     // The refund paid the exchange: cash in = 270 + 90 (+30 credit), out = 30.
     $stats = app(ShiftsReportService::class)->calculateShiftStats($this->shift->fresh());
-    expect((float) $stats['availableCash'])->toBe((float) $this->shift->start_cash + 270 + 90);
+    expect((float) $stats['availableCash'])->toBe(round((float) $this->shift->start_cash + 270 + 90, 2));
 });
 
 it('keeps sales, returns, quantities and cash right for an exchange to a cheaper item', function () {

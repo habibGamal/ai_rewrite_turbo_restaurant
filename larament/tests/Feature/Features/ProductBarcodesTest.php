@@ -82,7 +82,7 @@ it('shows the barcode column on products sales, stock, and item ledger tables on
     $admin = User::factory()->admin()->create();
     actingAs($admin);
 
-    $shift = Shift::factory()->active()->create(['user_id' => $admin->id]);
+    $shift = Shift::factory()->active()->create(['user_id' => $admin->id, 'start_at' => now()->startOfDay()]);
     $category = Category::factory()->create(['name' => 'مشروبات']);
     $warehouse = Warehouse::default();
 
@@ -201,7 +201,7 @@ it('shows the barcode column on blade, document, returns, cashier changes, and k
     $admin = User::factory()->admin()->create();
     actingAs($admin);
 
-    $shift = Shift::factory()->active()->create(['user_id' => $admin->id]);
+    $shift = Shift::factory()->active()->create(['user_id' => $admin->id, 'start_at' => now()->startOfDay()]);
     $category = Category::factory()->create(['name' => 'مأكولات']);
     $product = Product::factory()->create([
         'name' => 'ساندوتش',
@@ -350,7 +350,7 @@ it('includes item barcode and features.product_barcodes in the cashier order pay
     $admin = User::factory()->admin()->create();
     actingAs($admin);
 
-    $shift = Shift::factory()->active()->create(['user_id' => $admin->id]);
+    $shift = Shift::factory()->active()->create(['user_id' => $admin->id, 'start_at' => now()->startOfDay()]);
     $category = Category::factory()->create();
     $product = Product::factory()->create([
         'name' => 'تيشيرت قطن',
