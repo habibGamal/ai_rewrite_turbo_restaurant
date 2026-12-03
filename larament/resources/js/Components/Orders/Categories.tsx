@@ -181,6 +181,7 @@ export default function Categories({ categories, orderType, dispatch, disabled, 
             type: 'add',
             orderItem: {
                 product_id: product.id,
+                category_id: product.category_id ?? null,
                 name: product.name,
                 barcode: product.barcode ?? null,
                 price: product.price,

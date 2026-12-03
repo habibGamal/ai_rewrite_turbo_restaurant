@@ -1,0 +1,250 @@
+{
+  "cases": [
+    {
+      "name": "item_discounts_fixed_and_percent_ignore_order_discount",
+      "order": {
+        "type": "takeaway",
+        "discount": 25,
+        "temp_discount_percent": 0
+      },
+      "tax_rates": {
+        "pastry": 14,
+        "drink": 10
+      },
+      "items": [
+        {
+          "category": "pastry",
+          "price": 100,
+          "quantity": 2,
+          "item_discount": 40,
+          "item_discount_type": "value",
+          "item_discount_percent": null
+        },
+        {
+          "category": "drink",
+          "price": 50,
+          "quantity": 2,
+          "item_discount": 20,
+          "item_discount_type": "percent",
+          "item_discount_percent": 20
+        },
+        {
+          "category": "drink",
+          "price": 30,
+          "quantity": 1,
+          "item_discount": 30,
+          "item_discount_type": "value",
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 330,
+        "discount": 90,
+        "line_taxes": [22.4, 8, 0],
+        "tax": 30.4,
+        "total": 271
+      }
+    },
+    {
+      "name": "fixed_order_discount_spread_by_net_value",
+      "order": {
+        "type": "takeaway",
+        "discount": 30,
+        "temp_discount_percent": 0
+      },
+      "tax_rates": {
+        "pastry": 14,
+        "drink": 10
+      },
+      "items": [
+        {
+          "category": "pastry",
+          "price": 100,
+          "quantity": 2,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "drink",
+          "price": 50,
+          "quantity": 2,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 300,
+        "discount": 30,
+        "line_taxes": [25.2, 9],
+        "tax": 34.2,
+        "total": 305
+      }
+    },
+    {
+      "name": "percent_order_discount_spread_by_net_value",
+      "order": {
+        "type": "takeaway",
+        "discount": 0,
+        "temp_discount_percent": 15
+      },
+      "tax_rates": {
+        "pastry": 14,
+        "drink": 10
+      },
+      "items": [
+        {
+          "category": "pastry",
+          "price": 100,
+          "quantity": 2,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "drink",
+          "price": 50,
+          "quantity": 2,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 300,
+        "discount": 45,
+        "line_taxes": [23.8, 8.5],
+        "tax": 32.3,
+        "total": 288
+      }
+    },
+    {
+      "name": "rounding_half_up_33_335_and_decimal_edges",
+      "order": {
+        "type": "takeaway",
+        "discount": 0,
+        "temp_discount_percent": 0
+      },
+      "tax_rates": {
+        "half": 50,
+        "ten": 10,
+        "fourteen": 14
+      },
+      "items": [
+        {
+          "category": "half",
+          "price": 66.67,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "ten",
+          "price": 10.05,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "fourteen",
+          "price": 33.33,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 110.05,
+        "discount": 0,
+        "line_taxes": [33.34, 1.01, 4.67],
+        "tax": 39.02,
+        "total": 150
+      }
+    },
+    {
+      "name": "zero_percent_exemption_line",
+      "order": {
+        "type": "takeaway",
+        "discount": 25,
+        "temp_discount_percent": 0
+      },
+      "tax_rates": {
+        "pastry": 14,
+        "exempt": 0
+      },
+      "items": [
+        {
+          "category": "pastry",
+          "price": 100,
+          "quantity": 2,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "exempt",
+          "price": 50,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 250,
+        "discount": 25,
+        "line_taxes": [25.2, 0],
+        "tax": 25.2,
+        "total": 251
+      }
+    },
+    {
+      "name": "missing_or_unmatched_category_defaults_to_zero",
+      "order": {
+        "type": "takeaway",
+        "discount": 0,
+        "temp_discount_percent": 0
+      },
+      "tax_rates": {
+        "pastry": 12.5
+      },
+      "items": [
+        {
+          "category": "pastry",
+          "price": 100,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "unmatched_a",
+          "price": 40,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        },
+        {
+          "category": "unmatched_b",
+          "price": 60,
+          "quantity": 1,
+          "item_discount": 0,
+          "item_discount_type": null,
+          "item_discount_percent": null
+        }
+      ],
+      "expected": {
+        "sub_total": 200,
+        "discount": 0,
+        "line_taxes": [12.5, 0, 0],
+        "tax": 12.5,
+        "total": 213
+      }
+    }
+  ]
+}

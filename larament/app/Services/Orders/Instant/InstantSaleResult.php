@@ -22,6 +22,7 @@ final readonly class InstantSaleResult
             'id' => $this->order->id,
             'order_number' => (int) $this->order->order_number,
             'sub_total' => (float) $this->order->sub_total,
+            'tax' => (float) $this->order->tax,
             'discount' => (float) $this->order->discount,
             'total' => (float) $this->order->total,
             'paid' => $this->paid,

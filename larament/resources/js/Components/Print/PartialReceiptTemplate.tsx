@@ -134,14 +134,16 @@ export default function PartialReceiptTemplate({
                                     {Number(order.service).toFixed(2)}
                                 </td>
                             </tr>
-                            <tr>
-                                <td className="p-2 py-4 border border-solid border-black">
-                                    الضريبة
-                                </td>
-                                <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.tax).toFixed(2)}
-                                </td>
-                            </tr>
+                            {(order.receiptView?.tax_lines ?? (Number(order.tax) > 0 ? [{ label: "الضريبة", amount: Number(order.tax) }] : [])).map((taxLine, index) => (
+                                <tr key={`tax-${index}`}>
+                                    <td className="p-2 py-4 border border-solid border-black">
+                                        {taxLine.label}
+                                    </td>
+                                    <td className="p-2 py-4 border border-solid border-black">
+                                        {Number(taxLine.amount).toFixed(2)}
+                                    </td>
+                                </tr>
+                            ))}
                             {(order.fees ?? []).map((fee) => (
                                 <tr key={`fee-${fee.id}`}>
                                     <td className="p-2 py-4 border border-solid border-black">

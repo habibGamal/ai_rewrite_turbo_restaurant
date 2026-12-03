@@ -82,9 +82,12 @@ export default function ManageOrder({
     paymentMethods,
     equipmentLines = [],
     equipmentOptions = [],
+    taxRates = {},
 }: ManageOrderProps) {
     const { auth, features, receiptFooter, paymentMethods: pagePaymentMethods } =
         usePage<ManageOrderProps>().props;
+    const taxRulesEnabled = Boolean(features?.tax_rules);
+    const effectiveTaxRates = taxRulesEnabled ? taxRates : {};
     const restaurantEnabled = useModule("restaurant");
     const deliveryEnabled = useModule("delivery");
     const externalSellersEnabled = useModule("external_sellers");
@@ -147,6 +150,7 @@ export default function ManageOrder({
 
         return {
             product_id: orderItem.product_id,
+            category_id: orderItem.category_id ?? product?.category_id ?? null,
             name: product?.name || "",
             barcode: orderItem.barcode ?? product?.barcode ?? null,
             price: parseFloat(orderItem.price.toString()),
@@ -235,7 +239,7 @@ export default function ManageOrder({
     };
 
     // Calculate totals
-    const totals = calculateOrderTotals(orderWithDisplay, orderItems);
+    const totals = calculateOrderTotals(orderWithDisplay, orderItems, effectiveTaxRates);
 
     // Check if using item-level discounts
     const hasItemDiscounts = orderItems.some(item => (item.item_discount ?? 0) > 0);
@@ -435,11 +439,15 @@ export default function ManageOrder({
             label: "المجموع",
             children: formatCurrency(totals.subTotal),
         },
-        {
-            key: "2",
-            label: "الضريبة",
-            children: formatCurrency(totals.tax),
-        },
+        ...(taxRulesEnabled && totals.tax > 0
+            ? [
+                  {
+                      key: "2",
+                      label: "الضريبة",
+                      children: formatCurrency(totals.tax),
+                  },
+              ]
+            : []),
         {
             key: "3",
             label: "الخدمة",
@@ -813,6 +821,7 @@ export default function ManageOrder({
                     order={orderWithDisplay}
                     orderItems={orderItems}
                     orderTypeCode={order.type}
+                    taxRates={effectiveTaxRates}
                     paymentMethods={paymentMethods ?? pagePaymentMethods}
                     guestDue={externalOrders.length > 0 ? guestDue : undefined}
                     credit={credit}
