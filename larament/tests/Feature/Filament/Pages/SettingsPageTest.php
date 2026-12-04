@@ -664,3 +664,14 @@ it('keeps the web api key when resetting settings to defaults', function () {
 
     expect(app(SettingsService::class)->getWebApiKey())->toBe('keep-this-key-after-reset');
 });
+
+it('saves the order number mode', function () {
+    livewire(Settings::class)
+        ->assertFormFieldExists(SettingKey::ORDER_NUMBER_MODE->value)
+        ->assertFormSet([SettingKey::ORDER_NUMBER_MODE->value => 'sequential'])
+        ->fillForm([SettingKey::ORDER_NUMBER_MODE->value => 'random'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::where('key', SettingKey::ORDER_NUMBER_MODE->value)->first()->value)->toBe('random');
+});

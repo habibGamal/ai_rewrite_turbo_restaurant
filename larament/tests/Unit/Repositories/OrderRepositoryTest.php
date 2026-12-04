@@ -3,11 +3,17 @@
 use App\DTOs\Orders\CreateOrderDTO;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\SettingKey;
 use App\Models\Order;
+use App\Models\Shift;
+use App\Models\User;
 use App\Orders\OrderOpening;
 use App\Repositories\OrderRepository;
+use App\Services\SettingsService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Tests\Unit\TestCase;
 
-uses(Tests\Unit\TestCase::class);
+uses(TestCase::class);
 
 describe('OrderRepository', function () {
     beforeEach(function () {
@@ -16,8 +22,8 @@ describe('OrderRepository', function () {
 
     describe('create', function () {
         it('creates order from DTO', function () {
-            $user = \App\Models\User::factory()->create();
-            $shift = \App\Models\Shift::factory()->create();
+            $user = User::factory()->create();
+            $shift = Shift::factory()->create();
 
             $createOrderDTO = new CreateOrderDTO(
                 typeCode: 'dine_in',
@@ -38,8 +44,8 @@ describe('OrderRepository', function () {
         });
 
         it('generates sequential order numbers', function () {
-            $user = \App\Models\User::factory()->create();
-            $shift = \App\Models\Shift::factory()->create();
+            $user = User::factory()->create();
+            $shift = Shift::factory()->create();
 
             $dto1 = new CreateOrderDTO('takeaway', $shift->id, $user->id);
             $dto2 = new CreateOrderDTO('takeaway', $shift->id, $user->id);
@@ -52,9 +58,9 @@ describe('OrderRepository', function () {
         });
 
         it('generates order numbers per shift', function () {
-            $user = \App\Models\User::factory()->create();
-            $shift1 = \App\Models\Shift::factory()->create();
-            $shift2 = \App\Models\Shift::factory()->create();
+            $user = User::factory()->create();
+            $shift1 = Shift::factory()->create();
+            $shift2 = Shift::factory()->create();
 
             $dto1 = new CreateOrderDTO('takeaway', $shift1->id, $user->id);
             $dto2 = new CreateOrderDTO('takeaway', $shift2->id, $user->id);
@@ -95,14 +101,14 @@ describe('OrderRepository', function () {
 
         it('throws exception for non-existing order', function () {
             expect(fn () => $this->repository->findByIdOrFail(999))
-                ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+                ->toThrow(ModelNotFoundException::class);
         });
     });
 
     describe('getShiftOrders', function () {
         it('returns orders for specific shift', function () {
-            $shift1 = \App\Models\Shift::factory()->create();
-            $shift2 = \App\Models\Shift::factory()->create();
+            $shift1 = Shift::factory()->create();
+            $shift2 = Shift::factory()->create();
 
             Order::factory()->create(['shift_id' => $shift1->id]);
             Order::factory()->create(['shift_id' => $shift1->id]);
@@ -123,7 +129,7 @@ describe('OrderRepository', function () {
 
     describe('getNextOrderNumber', function () {
         it('returns 1 for first order in shift', function () {
-            $shift = \App\Models\Shift::factory()->create();
+            $shift = Shift::factory()->create();
 
             $orderNumber = $this->repository->getNextOrderNumber($shift->id, []);
 
@@ -131,7 +137,7 @@ describe('OrderRepository', function () {
         });
 
         it('returns incremented number for subsequent orders', function () {
-            $shift = \App\Models\Shift::factory()->create();
+            $shift = Shift::factory()->create();
 
             Order::factory()->create(['shift_id' => $shift->id, 'order_number' => 5]);
 
@@ -141,8 +147,8 @@ describe('OrderRepository', function () {
         });
 
         it('handles different shifts independently', function () {
-            $shift1 = \App\Models\Shift::factory()->create();
-            $shift2 = \App\Models\Shift::factory()->create();
+            $shift1 = Shift::factory()->create();
+            $shift2 = Shift::factory()->create();
 
             Order::factory()->create(['shift_id' => $shift1->id, 'order_number' => 5]);
             Order::factory()->create(['shift_id' => $shift2->id, 'order_number' => 3]);
@@ -155,8 +161,8 @@ describe('OrderRepository', function () {
         });
 
         it('skips a number already taken by a web order in the same shift', function () {
-            $user = \App\Models\User::factory()->create();
-            $shift = \App\Models\Shift::factory()->create();
+            $user = User::factory()->create();
+            $shift = Shift::factory()->create();
 
             $this->repository->create(new CreateOrderDTO('takeaway', $shift->id, $user->id), 1);
 
@@ -173,6 +179,59 @@ describe('OrderRepository', function () {
 
             expect($orderNumber)->toBe(3);
         });
+
+        it('keeps sequential numbering when the setting is missing or invalid', function () {
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'nonsense');
+
+            expect($this->repository->getNextOrderNumber($shift->id, []))->toBe(1);
+        });
+
+        it('gives a random three-digit number in random mode', function () {
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'random');
+
+            $number = $this->repository->getNextOrderNumber($shift->id, []);
+
+            expect($number)->toBeGreaterThanOrEqual(100)->toBeLessThanOrEqual(999);
+        });
+
+        it('never repeats a random number within the same shift, web orders included', function () {
+            $user = User::factory()->create();
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'random');
+
+            // Every three-digit number but one is already taken.
+            $rows = [];
+            foreach (range(100, 999) as $number) {
+                if ($number === 555) {
+                    continue;
+                }
+                $rows[] = [
+                    'shift_id' => $shift->id,
+                    'user_id' => $user->id,
+                    'type' => $number === 700 ? 'web_delivery' : 'takeaway',
+                    'order_number' => (string) $number,
+                    'status' => OrderStatus::COMPLETED->value,
+                    'payment_status' => PaymentStatus::PENDING->value,
+                    'sub_total' => 0, 'tax' => 0, 'service' => 0, 'discount' => 0,
+                    'temp_discount_percent' => 0, 'total' => 0, 'profit' => 0,
+                    'created_at' => now(), 'updated_at' => now(),
+                ];
+            }
+            foreach (array_chunk($rows, 200) as $chunk) {
+                Order::insert($chunk);
+            }
+
+            expect($this->repository->getNextOrderNumber($shift->id, ['web_delivery']))->toBe(555);
+
+            $this->repository->create(new CreateOrderDTO('takeaway', $shift->id, $user->id), 555);
+
+            // Three digits exhausted: moves on to four digits.
+            $next = $this->repository->getNextOrderNumber($shift->id, ['web_delivery']);
+            expect($next)->toBeGreaterThanOrEqual(1000)->toBeLessThanOrEqual(9999);
+        });
+
     });
 
     describe('update', function () {

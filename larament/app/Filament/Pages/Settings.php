@@ -6,6 +6,7 @@ use App\Core\Contracts\WebsiteLink;
 use App\Costing\CostingMethod;
 use App\Costing\CostingMethodSwitcher;
 use App\Enums\KdsSound;
+use App\Enums\OrderNumberMode;
 use App\Enums\ProductType;
 use App\Enums\SettingKey;
 use App\Models\OrderTypeRow;
@@ -251,6 +252,18 @@ class Settings extends Page implements HasForms
                                                     ->required()
                                                     ->live(onBlur: true),
                                             ]),
+                                    ]),
+
+                                Section::make('ترقيم الطلبات')
+                                    ->description('الرقم الذي يظهر على الإيصال وفي شاشة الكاشير والتقارير.')
+                                    ->schema([
+                                        Radio::make(SettingKey::ORDER_NUMBER_MODE->value)
+                                            ->label(SettingKey::ORDER_NUMBER_MODE->label())
+                                            ->helperText(SettingKey::ORDER_NUMBER_MODE->helperText())
+                                            ->options(OrderNumberMode::options())
+                                            ->default(OrderNumberMode::SEQUENTIAL->value)
+                                            ->rules(SettingKey::ORDER_NUMBER_MODE->validationRules())
+                                            ->required(),
                                     ]),
 
                                 Section::make('بادج الدخول')
