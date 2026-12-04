@@ -17,7 +17,7 @@ All UI text in Modern Standard Arabic (no Egyptian dialect).
 
 ## What "blind" means
 
-A user WITHOUT the permission must not be able to see or derive the system quantity anywhere in the stocktaking flow. Because difference = counted − system and the unit price is visible, every quantity difference and money difference also reveals it, so hide those too. Counted quantity («الكمية الفعلية»), product, unit, unit price stay visible.
+A user WITHOUT the permission must not be able to see or derive the system quantity in the stocktaking create/edit form. Because difference = counted − system and the unit price is visible, every quantity difference and money difference also reveals it, so hide those too. Counted quantity («الكمية الفعلية»), product, unit, unit price stay visible.
 
 The value must not reach the browser at all (not only hidden in the UI): no `stock_quantity` in the Livewire form state / snapshot, no difference totals in the state.
 
@@ -31,18 +31,13 @@ The value must not reach the browser at all (not only hidden in the UI): no `sto
    - Make sure the stocktaking header `total` is correct after create/edit for blind users too (the page `mutateFormDataBefore*` hooks compute it from `$data['items']`; if items are saved through the relationship after that, recompute `total` from the saved items in `afterCreate()`/`afterSave()` of `CreateStocktaking`/`EditStocktaking`, for everyone, it is harmless).
    - Warehouse `afterStateUpdated`: for blind users do not write `stock_quantity`/`total` into the state.
 2. `Filament/Components/Forms/StocktakingProductSelector.php` (select + `addScannedProduct`) and `Filament/Actions/Forms/StocktakingProductImporterAction.php`: for blind users do not put `stock_quantity`/`total` in new items, do not set the header `total`, remove «المخزون الحالي: X» from the success notification, and remove «المخزون: X» / «المخزون الحالي: X» from the importer option labels and descriptions. Also reword the importer modal subheading for blind users (it says the current quantities will be imported) e.g. «اختر المنتجات التي تريد إضافتها إلى الجرد.».
-3. View / list:
-   - `infolist()`: hide `total` («إجمالي الفرق») for blind users.
-   - `table()`: hide the `total` column for blind users.
-   - `RelationManagers/ItemsRelationManager.php`: hide `stock_quantity` («الكمية الاصلية»), `variance` («الفرق») and `total` («القيمة الإجمالية») columns and the فائض / عجز / لا يوجد فرق filters for blind users.
-4. `Filament/Actions/CloseStocktakingAction.php` `getModalDescription()`: for blind users keep the warning that N items changed since the count, but without the snapshot/current numbers (names only).
-5. Print: `Services/InvoicePrintService::getStocktakingData()` omit `stock_quantity`, `difference`, `total` per item and the «إجمالي الفرق» additional info for blind users; set a flag (e.g. `'show_stock_quantity' => false`). `resources/js/Pages/Print/InvoicePrint.tsx`: hide the الفرق and الإجمالي columns when the flag is false (keep current look when true). Check `Http/Controllers/InvoicePrintController.php` for any other path.
-6. Grep for anything else in the stocktaking flow that shows `stock_quantity`, variance or the stocktaking total (exports, notifications) and gate it the same way. Out of scope: inventory reports (have their own report permissions), sync to platform, MCP.
+3. SCOPE CHANGE (Habib, 2026-12-04 17:47): hide ONLY while creating/editing a stocktaking. Do NOT change the view page (infolist, `ItemsRelationManager`), the list table, `CloseStocktakingAction`, or printing (`InvoicePrintService`, `InvoicePrint.tsx`). Those keep showing everything to everyone.
+4. Grep for anything else shown inside the create/edit form flow (notifications, importer modal) that reveals `stock_quantity`, a difference or the total, and gate it the same way.
 
 ## Tests (Pest, `larament/tests/Feature/Inventory/StocktakingBlindCountTest.php`)
 
 - Migration/seeder: admin has the permission.
-- Blind user: create page Livewire state has no `stock_quantity`; items relation manager does not render the stock/variance/total columns; infolist/table hide total; print data has no stock_quantity/difference/total.
+- Blind user: create and edit page Livewire state has no `stock_quantity` / difference totals, and the form does not render the difference columns or header total. View page and print are unchanged.
 - Blind user creating a stocktaking via the Filament create page (add a product through the selector or set `data.items`) saves `stock_quantity` = current stock from `StockService` and a correct `total`, even if a forged `stock_quantity` is posted.
 - Permitted user: columns visible, behaviour unchanged.
 Use existing factories / helpers from other Filament tests in `tests/Feature`.
@@ -50,7 +45,7 @@ Use existing factories / helpers from other Filament tests in `tests/Feature`.
 ## Docs + changelog (same PR)
 
 - `docs/dev/permissions.md`: add the permission row (same style as `view_profit`).
-- `docs/admin/users.md`: add a row in Arabic: what it does (الجرد الأعمى: بدونها لا يرى المستخدم رصيد النظام ولا الفروق أثناء الجرد ولا في عرضه أو طباعته).
+- `docs/admin/users.md`: add a row in Arabic: what it does (الجرد الأعمى: بدونها لا يرى المستخدم رصيد النظام ولا الفروق أثناء إنشاء الجرد أو تعديله).
 - `docs/admin/inventory.md`: one sentence near «الجرد» about the blind count permission.
 - `CHANGELOG.md`: one line.
 
