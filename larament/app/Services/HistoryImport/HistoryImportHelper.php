@@ -2,6 +2,7 @@
 
 namespace App\Services\HistoryImport;
 
+use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\File;
@@ -277,5 +278,47 @@ final class HistoryImportHelper
         file_put_contents($path, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         return $path;
+    }
+
+    /**
+     * The user imported shifts belong to when none is given: the first
+     * admin, else the first user.
+     */
+    public static function defaultUserId(): ?int
+    {
+        $adminId = User::query()
+            ->whereHas('roles', fn ($query) => $query->where('name', 'admin'))
+            ->orderBy('id')
+            ->value('id');
+
+        if ($adminId !== null) {
+            return (int) $adminId;
+        }
+
+        $fallbackId = User::query()->orderBy('id')->value('id');
+
+        return $fallbackId !== null ? (int) $fallbackId : null;
+    }
+
+    /**
+     * Saved import run logs, newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function listRunLogs(): array
+    {
+        $files = glob(self::runLogDirectory().DIRECTORY_SEPARATOR.'*.json') ?: [];
+        $logs = [];
+
+        foreach ($files as $file) {
+            $decoded = json_decode((string) file_get_contents($file), true);
+            if (is_array($decoded) && is_string($decoded['run_id'] ?? null)) {
+                $logs[] = $decoded;
+            }
+        }
+
+        usort($logs, fn (array $a, array $b): int => strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')));
+
+        return $logs;
     }
 }

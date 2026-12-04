@@ -32,6 +32,31 @@ PhpSpreadsheet is no longer used to read the file. It refused sheets whose unpac
 
 As a guide, a file with 100,000 orders and 300,000 item lines peaks at about 530 MB for both `--dry-run` and the real import. For bigger files, raise the limit for that one run: `php -d memory_limit=2G artisan pos:import-history <file> --dry-run`.
 
+## Vendor page
+
+The vendor account (god mode) can run every mode from the admin page «استيراد سجل الطلبات القديم» (`App\Filament\Pages\HistoryImport`, `/admin/history-import`, group «إدارة النظام»). The page checks the `vendor.history_import` ability, which only the vendor has, so the customer's admin gets 403 and never sees it in the menu.
+
+| Page control | Command equivalent |
+|---|---|
+| «تحميل ملف النموذج» | `--template` (downloads the workbook) |
+| Upload + «فحص تجريبي» | `<file> --dry-run` |
+| Upload + «استيراد», or «استيراد هذا الملف» on a dry run that passed | `<file>` |
+| «إنشاء الأصناف غير المطابقة» | `--create-missing` |
+| «المستخدم المسؤول عن الورديات المستوردة» | `--user=<id>` (empty = first admin) |
+| «تراجع عن استيراد» (pick a run log) | `--rollback=<run>` |
+| «إرسال إلى المنصة» (pick a run log) | `--push=<run>` |
+
+Each click creates a `history_import_runs` row and dispatches `App\Jobs\RunHistoryImport` on the default queue, so no web request waits for the file. The job uses the same services as the command, saves the phase and progress (days written of total) on the row, and the runs table refreshes every 3 seconds while a run is queued or running. «التفاصيل» shows the dry-run summary, monthly sales, the first 200 errors and unmatched products, and the import counts; «ملف الأخطاء» and «الأصناف غير المطابقة» download the full reports (saved under `storage/app/history-import/runs/<id>/`). Only one run may be queued or running at a time; «إلغاء» cancels a queued run or marks a run that stopped reporting for 30 minutes as stopped.
+
+Uploads are stored on the private `local` disk under `storage/app/history-import/uploads/`. A successful import deletes its upload; uploads of runs older than 7 days are pruned when a new run starts.
+
+Server requirements:
+
+- A queue worker must be running (`php artisan queue:work`). A run stays «في الانتظار» until a worker picks it up.
+- The job sets `$timeout = 3600` and `$tries = 1`, and raises `memory_limit` to 2 GB for itself (a dry run of 120,000 orders / 360,000 lines peaked at about 790 MB). The worker's own `memory_limit` can stay lower.
+- A run longer than the queue's `retry_after` (90 s by default) may be picked up again by a second worker. With one try that copy fails at once with `MaxAttemptsExceededException` and never runs; the job's `failed()` leaves the running row alone. It does leave a row in `failed_jobs`, which is harmless.
+- Livewire uploads are allowed up to 50 MB (`config/livewire.php`, `temporary_file_upload.rules` and `max_upload_time` 15 minutes). PHP `upload_max_filesize` and `post_max_size`, and the web server's body limit, must also allow the file; the page warns under the upload field when PHP's limit is lower than 50 MB.
+
 ## What it writes
 
 To keep stock ledgers untouched and prevent model observers (`SyncOutboxObserver`, `Order::creating` terminal hook) from firing, the importer writes via chunked `DB::table(...)->insert()` calls inside one database transaction per business day:

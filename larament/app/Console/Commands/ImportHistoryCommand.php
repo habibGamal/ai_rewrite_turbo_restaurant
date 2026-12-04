@@ -279,18 +279,9 @@ class ImportHistoryCommand extends Command
             return $userId;
         }
 
-        $adminId = User::query()
-            ->whereHas('roles', fn ($query) => $query->where('name', 'admin'))
-            ->orderBy('id')
-            ->value('id');
-
-        if ($adminId !== null) {
-            return (int) $adminId;
-        }
-
-        $fallbackId = User::query()->orderBy('id')->value('id');
-        if ($fallbackId !== null) {
-            return (int) $fallbackId;
+        $defaultId = HistoryImportHelper::defaultUserId();
+        if ($defaultId !== null) {
+            return $defaultId;
         }
 
         $this->error('لا يوجد مستخدم متاح في النظام. يُرجى تحديد رقم المستخدم عبر --user.');
