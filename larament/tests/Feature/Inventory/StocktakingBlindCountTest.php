@@ -85,6 +85,7 @@ it('keeps the system quantity out of the create form state for a blind user', fu
         ->and($component->get('data'))->not->toHaveKey('total');
 
     $component->assertFormFieldDoesNotExist('total')
+        ->assertDontSee('الكمية الأصلية')
         ->assertDontSee('الفرق (ج.م)');
 });
 
@@ -101,7 +102,18 @@ it('still shows the system quantity in the create form to a permitted user', fun
         ->and((float) $items[0]['total'])->toBe(-500.0);
 
     $component->assertFormFieldExists('total')
+        ->assertSee('الكمية الأصلية')
         ->assertSee('الفرق (ج.م)');
+
+    $key = array_key_first($component->get('data.items'));
+    $component->set("data.items.{$key}.real_quantity", 48)
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $item = Stocktaking::latest('id')->first()->items()->first();
+
+    expect((float) $item->stock_quantity)->toBe(50.0)
+        ->and((float) $item->total)->toBe(-20.0);
 });
 
 it('captures the system quantity on the server when a blind user saves', function () {
