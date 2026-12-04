@@ -85,6 +85,14 @@ Shop-editable, shown in «الإعدادات العامة» → «باركود �
 | `purchase_barcode_digits` | `4` | Zero-padded width (1–12). |
 | `purchase_barcode_next_number` | `1` | Next number. Advanced under a row lock; taken codes and codes that would parse as scale labels are skipped. |
 
+## Badge code length
+
+Shop-editable, in «الإعدادات العامة» → «بادج الدخول».
+
+| Key | Default | Purpose |
+|---|---|---|
+| `badge_code_length` | `16` | Digits in a newly issued badge (`SettingKey::BADGE_CODE_MIN_LENGTH`–`BADGE_CODE_MAX_LENGTH`, 8–32). `BadgeService::issue()` reads it and clamps out-of-range stored values. Existing badges keep working: login hashes whatever was scanned, so codes of any earlier length still match. |
+
 ## Environment (`.env`)
 
 | Variable | Purpose |

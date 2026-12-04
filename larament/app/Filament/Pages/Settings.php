@@ -252,6 +252,21 @@ class Settings extends Page implements HasForms
                                                     ->live(onBlur: true),
                                             ]),
                                     ]),
+
+                                Section::make('بادج الدخول')
+                                    ->description('كارت الباركود الذي يدخل به الكاشير إلى نقطة البيع.')
+                                    ->schema([
+                                        TextInput::make(SettingKey::BADGE_CODE_LENGTH->value)
+                                            ->label(SettingKey::BADGE_CODE_LENGTH->label())
+                                            ->helperText(SettingKey::BADGE_CODE_LENGTH->helperText())
+                                            ->placeholder(SettingKey::BADGE_CODE_LENGTH->placeholder())
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(SettingKey::BADGE_CODE_MIN_LENGTH)
+                                            ->maxValue(SettingKey::BADGE_CODE_MAX_LENGTH)
+                                            ->rules(SettingKey::BADGE_CODE_LENGTH->validationRules())
+                                            ->required(),
+                                    ]),
                             ]),
 
                         Tabs\Tab::make(Wording::text('إعدادات المطعم'))

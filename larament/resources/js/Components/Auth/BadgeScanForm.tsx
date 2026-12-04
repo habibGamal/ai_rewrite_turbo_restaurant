@@ -65,7 +65,7 @@ export default function BadgeScanForm({ action, submitLabel, onDone }: BadgeScan
             <Input.Password
                 ref={badgeRef}
                 size="large"
-                placeholder="اعمل سكان للبادج"
+                placeholder="امسح البادج بقارئ الباركود"
                 value={badge}
                 visibilityToggle={false}
                 autoComplete="off"
