@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Categories list: a main category's «عدد المنتجات» now includes its subcategories' products, and a subcategory without its own kitchen station shows the inherited one, e.g. «بار (موروثة من البار)», instead of «عام». The kitchen station field explains the inheritance. Routing itself is unchanged (it already used the main category's station). See `docs/admin/products.md`.
 - Added the `order_number_mode` setting («الإعدادات العامة» → «ترقيم الطلبات», `App\Enums\OrderNumberMode`): `sequential` (default, unchanged) or `random`, a three-digit number (four digits once those run out) that never repeats within the same shift, across terminals and web orders. Applies to newly opened POS orders only. See `docs/admin/settings.md`.
 - Fixed the customer receipt items table wrapping headers and numbers mid-word on 80 mm printers (e.g. «الكمية», `140.00`): the table is now the shared `print/receipt-lines-table.blade.php` with no-wrap number cells, and «الخصم» / «الصافي» columns print only when a line has a discount. Receipt amounts drop a whole `.00` (`20` instead of `20.00`, `receipt_number()` / `receiptNumber()`), and the service and tax rows are hidden when 0, in the Blade and React receipt templates. See `docs/dev/printing.md`.
 - The unit on the new consumable product form («منتج استهلاكي») now defaults to «قطعة» (`piece`); it can still be changed. See `docs/admin/products.md`.

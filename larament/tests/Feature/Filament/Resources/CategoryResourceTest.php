@@ -476,3 +476,27 @@ it('can expand all and collapse all category tree rows', function () {
         ->assertDontSee('ساندوتشات')
         ->assertDontSee('كيك');
 });
+
+it('counts subcategory products in the main category count', function () {
+    $main = Category::factory()->create(['parent_id' => null]);
+    $sub = Category::factory()->create(['parent_id' => $main->id]);
+    Product::factory()->count(2)->create(['category_id' => $main->id]);
+    Product::factory()->count(3)->create(['category_id' => $sub->id]);
+
+    livewire(ListCategories::class)
+        ->assertTableColumnStateSet('products_count', 5, $main)
+        ->assertTableColumnStateSet('products_count', 3, $sub);
+});
+
+it('shows the main category kitchen station as inherited on subcategories', function () {
+    $bar = KitchenStation::factory()->create(['name' => 'بار']);
+    $grill = KitchenStation::factory()->create(['name' => 'مشويات']);
+    $main = Category::factory()->create(['parent_id' => null, 'name' => 'البار', 'kitchen_station_id' => $bar->id]);
+    $inheriting = Category::factory()->create(['parent_id' => $main->id, 'kitchen_station_id' => null]);
+    $own = Category::factory()->create(['parent_id' => $main->id, 'kitchen_station_id' => $grill->id]);
+
+    livewire(ListCategories::class)
+        ->assertTableColumnStateSet('kitchenStation.name', 'بار', $main)
+        ->assertTableColumnStateSet('kitchenStation.name', 'بار (موروثة من البار)', $inheriting)
+        ->assertTableColumnStateSet('kitchenStation.name', 'مشويات', $own);
+});
