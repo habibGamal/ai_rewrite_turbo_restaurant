@@ -142,6 +142,7 @@ class ConsumableProductResource extends Resource
                         'slice' => 'شريحة',
                         'loaf' => 'رغيف',
                     ])
+                    ->default('piece')
                     ->required(),
                 Select::make('printers')
                     ->label('الطابعات')

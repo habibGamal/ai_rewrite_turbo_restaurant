@@ -3,10 +3,11 @@
 namespace App\Filament\Actions\Forms;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Forms\StocktakingProductSelector;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Warehouse;
-use App\Services\StockService;
+use App\Support\StocktakingVisibility;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -68,14 +69,18 @@ class StocktakingProductImporterAction extends Action
 
                         $this->products = $query->get();
 
-                        return $this->products->mapWithKeys(function ($product) {
+                        $showStock = StocktakingVisibility::canViewStockQuantity();
+
+                        return $this->products->mapWithKeys(function ($product) use ($showStock) {
                             $price = $product->cost ?? $product->price;
                             $categoryName = $product->category ? $product->category->name : 'بدون فئة';
-                            $currentStock = $product->inventoryItem ? $product->inventoryItem->quantity : 0;
+                            $label = $product->name.' - '.$price.' ج.م'.' ('.$categoryName.')';
 
-                            return [
-                                $product->id => $product->name.' - '.$price.' ج.م'.' ('.$categoryName.') - المخزون: '.$currentStock,
-                            ];
+                            if ($showStock) {
+                                $label .= ' - المخزون: '.($product->inventoryItem ? $product->inventoryItem->quantity : 0);
+                            }
+
+                            return [$product->id => $label];
                         });
                     })
                     ->searchable()
@@ -87,11 +92,16 @@ class StocktakingProductImporterAction extends Action
                         $set('selected_collection', collect([...$get('selected_collection'), ...$state])->unique()->values());
                     })
                     ->descriptions(function (Get $get) {
-                        return $this->products->mapWithKeys(function ($product) {
+                        $showStock = StocktakingVisibility::canViewStockQuantity();
+
+                        return $this->products->mapWithKeys(function ($product) use ($showStock) {
                             $cost = $product->cost ?? 0;
                             $price = $product->price ?? 0;
-                            $currentStock = $product->inventoryItem ? $product->inventoryItem->quantity : 0;
-                            $description = "سعر التكلفة: {$cost} ج.م | سعر البيع: {$price} ج.م | المخزون الحالي: {$currentStock}";
+                            $description = "سعر التكلفة: {$cost} ج.م | سعر البيع: {$price} ج.م";
+                            if ($showStock) {
+                                $currentStock = $product->inventoryItem ? $product->inventoryItem->quantity : 0;
+                                $description .= " | المخزون الحالي: {$currentStock}";
+                            }
                             if ($product->unit) {
                                 $description .= " | الوحدة: {$product->unit}";
                             }
@@ -102,10 +112,9 @@ class StocktakingProductImporterAction extends Action
             ])
             ->action(function (array $data, Set $set, Get $get, $livewire) {
                 $selectedProducts = $data['selected_collection'] ?? [];
-                $products = Product::with('inventoryItem')->whereIn('id', $selectedProducts)->get();
+                $products = Product::query()->whereIn('id', $selectedProducts)->get();
                 $currentItems = $get('items') ?? [];
                 $warehouseId = (int) ($get('warehouse_id') ?: ($get('../warehouse_id') ?: (($livewire->data['warehouse_id'] ?? null) ?: (($livewire->record->warehouse_id ?? null) ?: Warehouse::default()->id))));
-                $stockService = app(StockService::class);
 
                 // Get existing product IDs to avoid duplicates
                 $existingProductIds = collect($currentItems)->pluck('product_id')->filter()->toArray();
@@ -123,21 +132,7 @@ class StocktakingProductImporterAction extends Action
 
                     $product = $products->where('id', $productId)->first();
                     if ($product) {
-                        $price = $product->cost ?? $product->price ?? 0;
-                        $stockQuantity = $stockService->getCurrentStock($product->id, $warehouseId);
-                        $realQuantity = 0; // Default to zero
-                        $total = ($realQuantity - $stockQuantity) * $price; // Will be 0 initially
-
-                        $currentItems[] = [
-                            'product_id' => $product->id,
-                            'product_name' => $product->name,
-                            'barcode' => $product->barcode,
-                            'unit' => Product::formatUnit($product->unit),
-                            'stock_quantity' => $stockQuantity,
-                            'real_quantity' => $realQuantity,
-                            'price' => $price,
-                            'total' => $total,
-                        ];
+                        $currentItems[] = StocktakingProductSelector::newItem($product, 0.0, $warehouseId);
                         $addedCount++;
                     }
                 }
@@ -166,7 +161,9 @@ class StocktakingProductImporterAction extends Action
                     ->send();
             })
             ->modalHeading('استيراد المنتجات للجرد')
-            ->modalSubheading('اختر المنتجات التي تريد إضافتها إلى الجرد. سيتم استيراد الكميات الحالية من المخزون.')
+            ->modalSubheading(fn (): string => StocktakingVisibility::canViewStockQuantity()
+                ? 'اختر المنتجات التي تريد إضافتها إلى الجرد. سيتم استيراد الكميات الحالية من المخزون.'
+                : 'اختر المنتجات التي تريد إضافتها إلى الجرد.')
             ->modalWidth('2xl')
             ->slideOver();
     }
