@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets\Returns;
 
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\Product;
 use App\Services\FeatureService;
@@ -46,7 +47,7 @@ class ReturnedProductsTable extends BaseWidget
             ->columns([
                 TextColumn::make('name')->label('الصنف')->searchable()->weight('medium'),
                 ProductBarcodeColumn::make('barcode')
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('products.barcode', 'like', "%{$search}%")),
+                    ->searchable(query: fn (Builder $query, string $search): Builder => tap($query, fn (Builder $query) => ProductBarcodeSearch::whereMatches($query, $search, includeName: false, alternates: ProductBarcodeSearch::enabled()))),
                 TextColumn::make('returns_count')->label('عدد المرتجعات')->numeric()->sortable(),
                 TextColumn::make('returned_quantity')->label('الكمية المرتجعة')->numeric()->sortable(),
                 TextColumn::make('restocked_quantity')->label('رجع للمخزن')->numeric()->sortable()->color('success'),

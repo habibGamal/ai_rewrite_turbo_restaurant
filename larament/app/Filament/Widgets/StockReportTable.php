@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\StockReportExporter;
 use App\Services\Reports\StockReportService;
@@ -67,7 +68,7 @@ class StockReportTable extends BaseWidget
 
                 ProductBarcodeColumn::make('barcode')
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->where('products.barcode', 'like', "%{$search}%");
+                        return tap($query, fn (Builder $query) => ProductBarcodeSearch::whereMatches($query, $search, includeName: false, alternates: ProductBarcodeSearch::enabled()));
                     }),
 
                 TextColumn::make('category.name')

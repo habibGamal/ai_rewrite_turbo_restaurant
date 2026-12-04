@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Reports;
 
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Components\PeriodFilterFormComponent;
 use App\Filament\Traits\ViewerAccess;
 use App\Models\Category;
@@ -14,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 abstract class InventoryDocumentReport extends Dashboard
 {
@@ -24,6 +26,15 @@ abstract class InventoryDocumentReport extends Dashboard
     protected static string|\UnitEnum|null $navigationGroup = 'التقارير';
 
     protected static ?int $navigationSort = 2;
+
+    /** @return Builder<Product> */
+    private static function productFilterQuery(Get $get): Builder
+    {
+        return Product::query()
+            ->when($get('sub_category_id'), fn ($query, $id) => $query->where('category_id', $id))
+            ->when($get('main_category_id'), fn ($query, $id) => $query->whereHas('category', fn ($query) => $query->where('id', $id)->orWhere('parent_id', $id)))
+            ->orderBy('name');
+    }
 
     public function filtersForm(Schema $schema): Schema
     {
@@ -45,10 +56,8 @@ abstract class InventoryDocumentReport extends Dashboard
                         ->orderBy('name')->pluck('name', 'id'))
                     ->afterStateUpdated(fn (Set $set) => $set('product_id', null))->searchable()->live(),
                 Select::make('product_id')->label('المنتج')->placeholder('كل المنتجات')
-                    ->options(fn (Get $get) => Product::query()
-                        ->when($get('sub_category_id'), fn ($query, $id) => $query->where('category_id', $id))
-                        ->when($get('main_category_id'), fn ($query, $id) => $query->whereHas('category', fn ($query) => $query->where('id', $id)->orWhere('parent_id', $id)))
-                        ->orderBy('name')->pluck('name', 'id'))
+                    ->options(fn (Get $get) => ProductBarcodeSearch::options(self::productFilterQuery($get)))
+                    ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, fn (Get $get) => self::productFilterQuery($get)))
                     ->searchable()->live(),
             ]),
         ]);

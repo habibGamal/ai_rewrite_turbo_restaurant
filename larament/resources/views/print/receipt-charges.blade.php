@@ -8,8 +8,8 @@
                 <tr>
                     <td class="product-cell">{{ $line['name'] }}</td>
                     <td class="number-cell">{{ $line['quantity'] }}</td>
-                    <td class="number-cell">{{ number_format($line['price'], 2) }}</td>
-                    <td class="number-cell">{{ number_format($line['total'], 2) }}</td>
+                    <td class="number-cell">{{ receipt_number($line['price']) }}</td>
+                    <td class="number-cell">{{ receipt_number($line['total']) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -23,7 +23,7 @@
             @foreach ($receiptView['fee_lines'] as $fee)
                 <tr>
                     <td class="product-cell">{{ $fee['name'] }}</td>
-                    <td class="number-cell">{{ number_format($fee['amount'], 2) }}</td>
+                    <td class="number-cell">{{ receipt_number($fee['amount']) }}</td>
                 </tr>
             @endforeach
         </tbody>

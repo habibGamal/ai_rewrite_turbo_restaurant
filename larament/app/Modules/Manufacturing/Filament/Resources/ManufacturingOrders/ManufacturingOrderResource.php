@@ -3,16 +3,17 @@
 namespace App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders;
 
 use App\Enums\ProductType;
-use App\Modules\Manufacturing\Filament\Actions\CompleteManufacturingOrderAction;
-use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\CreateManufacturingOrder;
-use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\EditManufacturingOrder;
-use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\ListManufacturingOrders;
-use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\ViewManufacturingOrder;
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Traits\BelongsToModule;
 use App\Models\ManufacturingOrder;
 use App\Models\ManufacturingRecipe;
 use App\Models\Product;
 use App\Models\Warehouse;
+use App\Modules\Manufacturing\Filament\Actions\CompleteManufacturingOrderAction;
+use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\CreateManufacturingOrder;
+use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\EditManufacturingOrder;
+use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\ListManufacturingOrders;
+use App\Modules\Manufacturing\Filament\Resources\ManufacturingOrders\Pages\ViewManufacturingOrder;
 use App\Modules\Manufacturing\Services\ManufacturingCostPreviewService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -68,13 +69,12 @@ class ManufacturingOrderResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $stockProductOptions = fn (): array => Product::query()
+        $stockProductQuery = fn () => Product::query()
             ->whereIn('type', [
                 ProductType::RawMaterial->value,
                 ProductType::Consumable->value,
-            ])
-            ->pluck('name', 'id')
-            ->all();
+            ]);
+        $stockProductOptions = fn (): array => ProductBarcodeSearch::options($stockProductQuery());
 
         return $schema->components([
             Section::make('بيانات أمر التصنيع')->schema([
@@ -280,6 +280,7 @@ class ManufacturingOrderResource extends Resource
                             ->label('المنتج')
                             ->options($stockProductOptions)
                             ->searchable()
+                            ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, $stockProductQuery))
                             ->required()
                             ->live()
                             ->afterStateUpdated(function ($state, Set $set, Get $get) {
@@ -382,6 +383,7 @@ class ManufacturingOrderResource extends Resource
                             ->label('المنتج')
                             ->options($stockProductOptions)
                             ->searchable()
+                            ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, $stockProductQuery))
                             ->required()
                             ->disabled(fn (Get $get) => (bool) $get('is_main'))
                             ->dehydrated()

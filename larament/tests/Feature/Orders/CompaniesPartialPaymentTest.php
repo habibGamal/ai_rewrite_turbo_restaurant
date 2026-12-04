@@ -89,8 +89,8 @@ describe('companies partial payment', function () {
 
         expect($html)->toContain('المدفوع')
             ->and($html)->toContain('المتبقي')
-            ->and($html)->toContain('60.00')
-            ->and($html)->toContain('40.00')
+            ->and($html)->toContain('>60</td>')
+            ->and($html)->toContain('>40</td>')
             ->and($html)->toContain('شركة النيل');
     });
 

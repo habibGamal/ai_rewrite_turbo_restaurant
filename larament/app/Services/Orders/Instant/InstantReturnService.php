@@ -11,6 +11,7 @@ use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\FeatureService;
 use App\Services\Orders\OrderReturnService;
 use App\Services\Orders\ReturnRefundCalculator;
 use App\Services\Orders\ReturnRules;
@@ -141,6 +142,7 @@ class InstantReturnService
             ->get()
             ->keyBy('order_item_id');
         $lines = $this->refunds->lines($order);
+        $withBarcodes = app(FeatureService::class)->productBarcodesEnabled();
 
         $items = [];
         foreach ($order->items as $item) {
@@ -154,6 +156,7 @@ class InstantReturnService
                 'id' => $item->id,
                 'product_id' => $item->product_id,
                 'name' => $product instanceof Product ? $product->name : '',
+                ...($withBarcodes ? ['barcode' => $product instanceof Product ? $product->barcode : null] : []),
                 'quantity' => (float) $item->quantity,
                 'price' => (float) $item->price,
                 'returnable_quantity' => max(0.0, (float) $item->quantity - (float) ($returned[$item->id]->quantity ?? 0)),

@@ -79,8 +79,8 @@ it('groups per-rate tax lines, formats rates without trailing zeros, and exclude
             'receiptView' => $receiptView,
         ])->render());
 
-        expect($text)->toContain('ضريبة 14% 28.00')
-            ->and($text)->toContain('ضريبة 12.5% 5.00')
+        expect($text)->toContain('ضريبة 14% 28')
+            ->and($text)->toContain('ضريبة 12.5% 5')
             ->and($text)->not->toContain('14.00%')
             ->and($text)->not->toContain('ضريبة 0%');
     }
@@ -145,7 +145,7 @@ it('shows a single الضريبة row for web orders carrying website tax', func
             'receiptView' => $receiptView,
         ])->render());
 
-        expect($text)->toContain('الضريبة 14.00');
+        expect($text)->toContain('الضريبة 14');
     }
 });
 

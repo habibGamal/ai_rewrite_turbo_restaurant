@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\StockTransfers\RelationManagers;
 
 use App\Filament\Components\Forms\DocumentBarcodeField;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\Product;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -39,10 +40,8 @@ class ItemsRelationManager extends RelationManager
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('product.barcode')
-                    ->label('الباركود')
+                ProductBarcodeColumn::make('product.barcode')
                     ->placeholder('بدون باركود')
-                    ->searchable()
                     ->visible(fn (): bool => DocumentBarcodeField::enabled()),
                 TextColumn::make('quantity')
                     ->label('الكمية')

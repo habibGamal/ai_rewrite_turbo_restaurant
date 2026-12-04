@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Orders\RelationManagers;
 
 use App\Enums\KitchenItemStatus;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\KitchenTicketItem;
 use App\Modules\Module;
 use App\Services\FeatureService;
@@ -48,6 +49,7 @@ class KitchenItemsRelationManager extends RelationManager
                     ->weight('bold')
                     ->searchable()
                     ->sortable(),
+                ProductBarcodeColumn::make('product.barcode'),
 
                 TextColumn::make('station.name')
                     ->label('المحطة')

@@ -82,7 +82,7 @@ class ReturnLinesTable extends BaseWidget
 
                         return $product instanceof Product ? $product->barcode : null;
                     })
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('orderItem.product', fn (Builder $product) => $product->where('barcode', 'like', "%{$search}%"))),
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search, 'orderItem.product.barcode')),
 
                 TextColumn::make('quantity')
                     ->label('الكمية')
