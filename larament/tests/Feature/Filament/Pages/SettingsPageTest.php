@@ -121,6 +121,21 @@ it('tells the web orders module after a new website link is saved', function () 
     expect($link->saved)->toBe(1);
 });
 
+it('saves the badge code length within its range', function () {
+    livewire(Settings::class)
+        ->fillForm([SettingKey::BADGE_CODE_LENGTH->value => '7'])
+        ->call('save')
+        ->assertHasFormErrors([SettingKey::BADGE_CODE_LENGTH->value]);
+
+    livewire(Settings::class)
+        ->assertFormFieldExists(SettingKey::BADGE_CODE_LENGTH->value)
+        ->fillForm([SettingKey::BADGE_CODE_LENGTH->value => '12'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::where('key', SettingKey::BADGE_CODE_LENGTH->value)->first()->value)->toBe('12');
+});
+
 it('indicates validation errors on the affected tab', function () {
     $component = livewire(Settings::class)
         ->fillForm([SettingKey::KDS_WARNING_PERCENT->value => '150'])

@@ -177,8 +177,8 @@ class UserResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading(fn (User $record): string => 'طباعة بادج لـ '.$record->name)
                     ->modalDescription(fn (User $record): string => $record->badge_issued_at !== null
-                        ? 'هيتعمل بادج جديد والبادج القديم هيبطل يشتغل.'
-                        : 'هيتعمل بادج جديد للمستخدم ده.')
+                        ? 'سيُنشأ بادج جديد، ويتوقف البادج القديم عن العمل.'
+                        : 'سيُنشأ بادج جديد لهذا المستخدم.')
                     ->action(function (User $record, Action $action): void {
                         $code = app(BadgeService::class)->issue($record);
                         session()->put('badge_print.'.$record->getKey(), $code);

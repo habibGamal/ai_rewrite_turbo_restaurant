@@ -59,6 +59,7 @@ enum SettingKey: string
     case PURCHASE_BARCODE_PREFIX = 'purchase_barcode_prefix';
     case PURCHASE_BARCODE_DIGITS = 'purchase_barcode_digits';
     case PURCHASE_BARCODE_NEXT_NUMBER = 'purchase_barcode_next_number';
+    case BADGE_CODE_LENGTH = 'badge_code_length';
     case MAX_TERMINALS = 'max_terminals';
     case FEATURE_TERMINAL_SEPARATION_ENABLED = 'feature_terminal_separation_enabled';
     case WEB_ORDERS_TERMINAL_ID = 'web_orders_terminal_id';
@@ -68,6 +69,11 @@ enum SettingKey: string
     case RETURNS_MAX_DAYS = 'returns_max_days';
     case WEB_API_KEY = 'web_api_key';
     case WEBSITE_INTEGRATION_TOKEN = 'website_integration_token';
+
+    /** Allowed range for {@see self::BADGE_CODE_LENGTH}. */
+    public const BADGE_CODE_MIN_LENGTH = 8;
+
+    public const BADGE_CODE_MAX_LENGTH = 32;
 
     /**
      * Get default value for this setting
@@ -122,6 +128,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => '',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
+            self::BADGE_CODE_LENGTH => '16',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'false',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -189,6 +196,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]*$/'],
             self::PURCHASE_BARCODE_DIGITS => ['required', 'integer', 'min:1', 'max:12'],
             self::PURCHASE_BARCODE_NEXT_NUMBER => ['required', 'integer', 'min:0', 'max:999999999999'],
+            self::BADGE_CODE_LENGTH => ['required', 'integer', 'min:'.self::BADGE_CODE_MIN_LENGTH, 'max:'.self::BADGE_CODE_MAX_LENGTH],
             self::MAX_TERMINALS => ['required', 'integer', 'min:1', 'max:50'],
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::storedBooleanRules(),
             self::WEB_ORDERS_TERMINAL_ID => ['nullable', 'integer', 'min:1'],
@@ -255,6 +263,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => 'بادئة الباركود المولد',
             self::PURCHASE_BARCODE_DIGITS => 'عدد أرقام المسلسل',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'الرقم التالي في المسلسل',
+            self::BADGE_CODE_LENGTH => 'عدد أرقام كود البادج',
             self::MAX_TERMINALS => 'أقصى عدد لمنافذ البيع',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'فصل منافذ البيع',
             self::WEB_ORDERS_TERMINAL_ID => 'منفذ طلبات الموقع',
@@ -321,6 +330,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
+            self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود الأقصر أسهل في التخمين.',
             self::MAX_TERMINALS => 'عدد منافذ البيع المفعلة التي يستطيع المدير إضافتها في شاشة «منافذ البيع».',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'يعمل كل منفذ بيع كفرع مستقل لنفس العلامة التجارية: يُصرف مخزون طلباته من مخزن المنفذ، ولا يستطيع منفذ آخر محاسبة طلباته أو تعديلها أو إلغاءها أو إرجاعها.',
             self::WEB_ORDERS_TERMINAL_ID => 'المنفذ الذي تتبعه طلبات الموقع الإلكتروني عند فصل منافذ البيع، ويُصرف مخزونها من مخزنه.',
@@ -387,6 +397,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => 'بدون بادئة',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
+            self::BADGE_CODE_LENGTH => '16',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'تفعيل',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -443,6 +454,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => $value === null || (is_string($value) && preg_match('/^[A-Za-z0-9]{0,10}$/', $value) === 1),
             self::PURCHASE_BARCODE_DIGITS => self::isIntInRange($value, 1, 12),
             self::PURCHASE_BARCODE_NEXT_NUMBER => self::isIntInRange($value, 0, 999_999_999_999),
+            self::BADGE_CODE_LENGTH => self::isIntInRange($value, self::BADGE_CODE_MIN_LENGTH, self::BADGE_CODE_MAX_LENGTH),
             self::MAX_TERMINALS => self::isIntInRange($value, 1, 50),
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::isStoredBoolean($value),
             self::WEB_ORDERS_TERMINAL_ID => $value === null || $value === '' || self::isIntInRange($value, 1, PHP_INT_MAX),

@@ -1,9 +1,11 @@
 <?php
 
 use App\Auth\BadgeService;
+use App\Enums\SettingKey;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 
@@ -190,4 +192,40 @@ it('keeps badge sessions away from the profile page', function () {
 it('has no public broadcast test routes', function () {
     $this->get('/test-broadcast')->assertNotFound();
     $this->get('/test-simple')->assertNotFound();
+});
+
+it('issues badges with the configured code length and keeps older badges valid', function () {
+    $cashier = User::factory()->cashier()->create();
+    $other = User::factory()->cashier()->create();
+    $badges = app(BadgeService::class);
+
+    $old = $badges->issue($other);
+    app(SettingsService::class)->set(SettingKey::BADGE_CODE_LENGTH->value, '10');
+    $new = $badges->issue($cashier);
+
+    expect($old)->toMatch('/^\d{16}$/')
+        ->and($new)->toMatch('/^\d{10}$/')
+        ->and($badges->find($old)?->is($other))->toBeTrue()
+        ->and($badges->find($new)?->is($cashier))->toBeTrue();
+
+    $this->post(route('badge.login.store'), ['badge' => $old])
+        ->assertRedirect(route('orders.index'));
+    $this->assertAuthenticatedAs($other);
+});
+
+it('keeps the badge code length inside the allowed range', function () {
+    $settings = app(SettingsService::class);
+    $badges = app(BadgeService::class);
+    $key = SettingKey::BADGE_CODE_LENGTH;
+
+    $settings->set($key->value, '3');
+    expect($badges->codeLength())->toBe(8);
+
+    $settings->set($key->value, '99');
+    expect($badges->codeLength())->toBe(32);
+
+    expect($key->validate('8'))->toBeTrue()
+        ->and($key->validate('32'))->toBeTrue()
+        ->and($key->validate('7'))->toBeFalse()
+        ->and($key->validate('33'))->toBeFalse();
 });
