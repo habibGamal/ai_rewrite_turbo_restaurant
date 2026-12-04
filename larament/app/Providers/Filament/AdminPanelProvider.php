@@ -4,12 +4,13 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\App\Profile;
 use App\Filament\Pages\Auth\Login;
+use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Http\Middleware\EnsureModuleScreenEnabled;
+use App\Http\Middleware\RedirectEmptyAdminHome;
 use App\Http\Middleware\RejectBadgeSessions;
 use App\Modules\ModuleFilament;
 use App\Services\FeatureService;
 use Devletes\FilamentPinnableNavigation\PinnableNavigationPlugin;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
@@ -127,8 +128,9 @@ class AdminPanelProvider extends PanelProvider
                 EnsureModuleScreenEnabled::class,
             ], isPersistent: true)
             ->authMiddleware([
-                Authenticate::class,
+                AuthenticateAdminPanel::class,
                 RejectBadgeSessions::class,
+                RedirectEmptyAdminHome::class,
             ]);
     }
 }
