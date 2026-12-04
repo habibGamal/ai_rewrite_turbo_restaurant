@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, ConfigProvider, Divider, Empty, Radio, RadioChangeEvent, Spin, Typography } from 'antd';
 import { Input } from 'antd';
+import { usePage } from '@inertiajs/react';
 
-import { Category, Product, ProductGroupTile, User, OrderItemAction, OrderItemData } from '@/types';
+import { Category, Product, ProductGroupTile, User, OrderItemAction, OrderItemData, PageProps } from '@/types';
 import VariantPickerModal, { formatPriceRange } from '@/Components/Orders/VariantPickerModal';
 import { searchProducts } from '@/Components/Orders/Instant/remoteCatalog';
 
@@ -77,6 +78,8 @@ function groupsForOrder(categories: Category[], orderType: string): ProductGroup
 }
 
 export default function Categories({ categories, orderType, dispatch, disabled, user, remote = false, onProductsLoaded }: CategoriesProps) {
+    const { features } = usePage<PageProps>().props;
+    const barcodesOn = Boolean(features?.product_barcodes);
     const visibleMains = useMemo(
         () => categories.filter((category) => !isBlocked(category, orderType)),
         [categories, orderType],
@@ -157,12 +160,17 @@ export default function Categories({ categories, orderType, dispatch, disabled, 
     }, [remote, remoteIdle, search, remoteCategoryId, orderType, onProductsLoaded]);
 
     const term = search.toLowerCase();
+    const barcodeTerm = term.trim();
+    // With product barcodes on, typing or scanning a code into the search box finds the product.
+    const matchesBarcode = (product: Product) => Boolean(
+        barcodesOn && barcodeTerm !== '' && (product.barcode ?? '').toLowerCase().includes(barcodeTerm),
+    );
     const products = remote
         ? remoteProducts
-        : baseProducts.filter((product) => product.name.toLowerCase().includes(term));
+        : baseProducts.filter((product) => product.name.toLowerCase().includes(term) || matchesBarcode(product));
     const groups = remote ? [] : baseGroups.filter((group) =>
         group.name.toLowerCase().includes(term)
-        || group.skus.some((sku) => sku.name.toLowerCase().includes(term)),
+        || group.skus.some((sku) => sku.name.toLowerCase().includes(term) || matchesBarcode(sku)),
     );
 
     const onChangeCategory = ({ target: { value } }: RadioChangeEvent) => {

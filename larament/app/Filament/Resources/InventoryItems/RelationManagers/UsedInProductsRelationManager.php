@@ -4,6 +4,7 @@ namespace App\Filament\Resources\InventoryItems\RelationManagers;
 
 use App\Enums\MovementReason;
 use App\Enums\OrderStatus;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\InventoryItem;
 use App\Models\InventoryItemMovement;
 use App\Models\Order;
@@ -55,6 +56,7 @@ class UsedInProductsRelationManager extends RelationManager
                     ->label('المنتج المصنع')
                     ->searchable()
                     ->sortable(),
+                ProductBarcodeColumn::make('product.barcode'),
                 TextColumn::make('product.category.name')
                     ->label('الفئة')
                     ->searchable()

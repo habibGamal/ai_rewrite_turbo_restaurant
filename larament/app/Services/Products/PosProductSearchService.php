@@ -4,6 +4,7 @@ namespace App\Services\Products;
 
 use App\Enums\ProductType;
 use App\Models\Product;
+use App\Services\FeatureService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -51,9 +52,16 @@ class PosProductSearchService
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
 
                 $match->where('name', 'like', $like)
-                    ->orWhere('barcode', $term)
-                    ->orWhere('sku', $term)
-                    ->orWhereHas('barcodes', fn (Builder $barcodes) => $barcodes->where('barcode', $term));
+                    ->orWhere('sku', $term);
+
+                if (app(FeatureService::class)->productBarcodesEnabled()) {
+                    // Typed part of a code finds the product, primary or alternate.
+                    $match->orWhere('barcode', 'like', $like)
+                        ->orWhereHas('barcodes', fn (Builder $barcodes) => $barcodes->where('barcode', 'like', $like));
+                } else {
+                    $match->orWhere('barcode', $term)
+                        ->orWhereHas('barcodes', fn (Builder $barcodes) => $barcodes->where('barcode', $term));
+                }
             }))
             ->orderBy('name')
             ->limit(min(max($limit, 1), 200))

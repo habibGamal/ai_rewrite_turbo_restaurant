@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProductGroups\RelationManagers;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\InventoryItem;
 use App\Models\Product;
 use App\Models\ProductBarcode;
@@ -131,7 +132,7 @@ class VariantsRelationManager extends RelationManager
                     ->placeholder('-'),
                 TextColumn::make('barcode')
                     ->label('الباركود')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search))
                     ->placeholder('-'),
                 TextColumn::make('price')
                     ->label('السعر')

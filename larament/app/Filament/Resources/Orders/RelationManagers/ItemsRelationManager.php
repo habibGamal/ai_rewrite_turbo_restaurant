@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\RelationManagers;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Support\ReportVisibility;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -36,6 +37,7 @@ class ItemsRelationManager extends RelationManager
                     ->label('اسم المنتج')
                     ->searchable()
                     ->sortable(),
+                ProductBarcodeColumn::make('product.barcode'),
 
                 TextColumn::make('product.category.name')
                     ->label('الفئة')

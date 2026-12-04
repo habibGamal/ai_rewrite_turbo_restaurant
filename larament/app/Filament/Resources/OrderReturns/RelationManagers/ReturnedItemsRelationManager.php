@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\OrderReturns\RelationManagers;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\OrderReturnItem;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -39,6 +40,7 @@ class ReturnedItemsRelationManager extends RelationManager
                         ->whereHas('orderItem.product', fn (Builder $product) => $product->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('orderFee', fn (Builder $fee) => $fee->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('orderEquipment', fn (Builder $line) => $line->where('name', 'like', "%{$search}%")))),
+                ProductBarcodeColumn::make('orderItem.product.barcode'),
 
                 TextColumn::make('quantity')
                     ->label('الكمية المرتجعة')

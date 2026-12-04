@@ -8,6 +8,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductSelector extends Select
 {
@@ -44,24 +45,10 @@ class ProductSelector extends Select
             //         console.log(\$wire.data);
             //     JS
             // ])
-            ->options(function () {
-                $products = Product::whereIn('type', [
-                    ProductType::RawMaterial,
-                    ProductType::Consumable,
-                ])
-                    ->with('category')
-                    ->get();
-
-                return $products->mapWithKeys(function ($product) {
-                    $price = $product->cost ?? $product->price;
-                    $categoryName = $product->category ? $product->category->name : 'بدون فئة';
-                    $unit = $product->unit ? ' ('.Product::formatUnit($product->unit).')' : '';
-
-                    $label = $product->name.$unit.' - '.$price.' ج.م'.' ('.$categoryName.')';
-
-                    return [$product->id => $label];
-                });
-            })
+            ->options(fn () => self::productQuery()->get()->mapWithKeys(fn ($product) => [$product->id => self::optionLabel($product)]))
+            ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => $select->getSearchResultsUsing(
+                fn (string $search): array => ProductBarcodeSearch::results(self::productQuery(), $search, fn ($product) => self::optionLabel($product)),
+            ))
             ->live()
             ->afterStateUpdated(function ($state, Set $set, Get $get) {
                 if (! $state) {
@@ -131,6 +118,24 @@ class ProductSelector extends Select
 
             })
             ->dehydrated(false); // Don't save this field's value
+    }
+
+    /** @return Builder<Product> */
+    protected static function productQuery()
+    {
+        return Product::whereIn('type', [
+            ProductType::RawMaterial,
+            ProductType::Consumable,
+        ])->with('category');
+    }
+
+    protected static function optionLabel(Product $product): string
+    {
+        $price = $product->cost ?? $product->price;
+        $categoryName = $product->category ? $product->category->name : 'بدون فئة';
+        $unit = $product->unit ? ' ('.Product::formatUnit($product->unit).')' : '';
+
+        return $product->name.ProductBarcodeSearch::suffix($product->barcode, html: true).$unit.' - '.$price.' ج.م'.' ('.$categoryName.')';
     }
 
     /**

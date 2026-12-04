@@ -75,7 +75,7 @@ Disabling a module or feature can be blocked while it still has open data, throu
 | Purchase barcodes | `feature_purchase_barcodes_enabled` | «توليد باركود للأصناف» on purchase invoices: sequential codes from `purchase_barcode_prefix` / `_digits` / `_next_number`. |
 | Label printing | `feature_label_printing_enabled` | «تصميمات الملصقات», «طباعة ملصقات» actions, `print_labels`. See [Printing](/dev/printing). |
 | Document barcodes | `feature_document_barcodes_enabled` | Barcode column on purchase invoices, purchase returns, stock issues, stock transfers and waste; label printing from the first four. |
-| Product barcodes | `feature_product_barcodes_enabled` | «الباركود» column on product report tables and their exports, plus each item's barcode under its name on cashier order item lines. |
+| Product barcodes | `feature_product_barcodes_enabled` | «الباركود» column (searchable by primary and alternate codes) on product report tables, their exports and every Filament product or product-line table (inventory items, order, return, purchase, stock and stocktaking items, product lists); document and stocktaking repeaters also show it (`DocumentBarcodeField::enabled()`); product selects and report filters find products by barcode (`ProductBarcodeSearch`); cashier search matches barcodes and each item's barcode shows under its name on order item lines and the returns table. |
 | AI assistant («المساعد الذكي») | `feature_ai_assistant_enabled` | The remote MCP server at `/mcp/pos` and its admin pages, `use_ai_assistant`. See [AI assistant](/dev/ai-mcp). |
 | AI direct queries | `feature_ai_queries_enabled` | `run_readonly_query` + `describe_data_model` MCP tools on `ai_*` views, admins and vendor only. |
 
