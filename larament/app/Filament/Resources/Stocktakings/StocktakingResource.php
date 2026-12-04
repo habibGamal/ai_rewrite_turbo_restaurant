@@ -13,11 +13,13 @@ use App\Filament\Resources\Stocktakings\Pages\ListStocktakings;
 use App\Filament\Resources\Stocktakings\Pages\ViewStocktaking;
 use App\Models\Product;
 use App\Models\Stocktaking;
+use App\Models\StocktakingItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Products\ProductLookupResult;
 use App\Services\Resources\StocktakingCalculatorService;
 use App\Services\StockService;
+use App\Support\StocktakingVisibility;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -62,10 +64,12 @@ class StocktakingResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        $showStock = StocktakingVisibility::canViewStockQuantity();
+
         return $schema
             ->components([
                 Section::make('معلومات الجرد')
-                    ->schema([
+                    ->schema(array_values(array_filter([
                         Select::make('user_id')
                             ->label('المستخدم')
                             ->options(User::all()->pluck('name', 'id'))
@@ -85,7 +89,11 @@ class StocktakingResource extends Resource
                             ->preload()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(function ($state, Set $set, Get $get): void {
+                            ->afterStateUpdated(function ($state, Set $set, Get $get) use ($showStock): void {
+                                if (! $showStock) {
+                                    return;
+                                }
+
                                 $warehouseId = (int) ($state ?: Warehouse::default()->id);
                                 $items = $get('items') ?? [];
                                 $stockService = app(StockService::class);
@@ -112,25 +120,25 @@ class StocktakingResource extends Resource
                             })
                             ->disabled(fn (?Stocktaking $record): bool => $record?->closed_at !== null),
 
-                        TextInput::make('total')
+                        $showStock ? TextInput::make('total')
                             ->label('إجمالي الفرق (ج.م)')
                             ->numeric()
                             ->prefix('ج.م')
                             ->disabled()
                             ->dehydrated(false)
-                            ->default(0),
+                            ->default(0) : null,
 
                         Textarea::make('notes')
                             ->label('ملاحظات')
                             ->required(false)
                             ->columnSpanFull(),
-                    ])
+                    ])))
                     ->columns(2),
 
                 Section::make('أصناف الجرد')
-                    ->extraAttributes([
+                    ->extraAttributes($showStock ? [
                         'x-init' => StocktakingCalculatorService::getJavaScriptCalculation(),
-                    ])
+                    ] : [])
                     ->schema([
                         Actions::make([
                             StocktakingProductImporterAction::make('importProducts'),
@@ -145,7 +153,7 @@ class StocktakingResource extends Resource
                         Repeater::make('items')
                             ->label('الأصناف')
                             ->relationship('items', fn ($query) => $query->with('product'))
-                            ->table([
+                            ->table(array_filter([
                                 TableColumn::make('المنتج')
                                     ->width('150px'),
                                 TableColumn::make('الوحدة')
@@ -154,10 +162,10 @@ class StocktakingResource extends Resource
                                     ->width('120px'),
                                 TableColumn::make('سعر الوحدة (ج.م)')
                                     ->width('120px'),
-                                TableColumn::make('الفرق (ج.م)')
-                                    ->width('120px'),
-                            ])
-                            ->schema([
+                                $showStock ? TableColumn::make('الفرق (ج.م)')
+                                    ->width('120px') : null,
+                            ]))
+                            ->schema(array_values(array_filter([
                                 Hidden::make('product_id'),
 
                                 TextInput::make('product_name')
@@ -176,11 +184,11 @@ class StocktakingResource extends Resource
                                     ->disabled()
                                     ->dehydrated(false),
 
-                                Hidden::make('stock_quantity')
+                                $showStock ? Hidden::make('stock_quantity')
                                     ->label('الكمية المخزنة')
                                     ->required()
                                     ->default(0)
-                                    ->dehydrated(true),
+                                    ->dehydrated(true) : null,
 
                                 TextInput::make('real_quantity')
                                     ->label('الكمية الفعلية')
@@ -199,25 +207,59 @@ class StocktakingResource extends Resource
                                     ->disabled()
                                     ->dehydrated(true),
 
-                                TextInput::make('total')
+                                $showStock ? TextInput::make('total')
                                     ->label('الفرق (ج.م)')
                                     ->numeric()
                                     ->prefix('ج.م')
                                     ->disabled()
-                                    ->dehydrated(false),
-                            ])
+                                    ->dehydrated(false) : null,
+                            ])))
                             ->defaultItems(0)
                             ->reorderableWithButtons()
                             ->dehydrated(true)
-                            ->mutateRelationshipDataBeforeCreateUsing(function ($data) {
+                            ->mutateRelationshipDataBeforeFillUsing(function (array $data) use ($showStock): array {
+                                if (! $showStock) {
+                                    unset($data['stock_quantity'], $data['total']);
+                                }
+
+                                return $data;
+                            })
+                            ->mutateRelationshipDataBeforeCreateUsing(function (array $data, Get $get) use ($showStock): array {
+                                if (! $showStock) {
+                                    $data['stock_quantity'] = self::currentStock((int) ($data['product_id'] ?? 0), $get('warehouse_id'));
+                                }
+
                                 return StocktakingCalculatorService::prepareItemData($data);
                             })
-                            ->mutateRelationshipDataBeforeSaveUsing(function ($data) {
+                            ->mutateRelationshipDataBeforeSaveUsing(function (array $data, StocktakingItem $record, Get $get) use ($showStock): array {
+                                if (! $showStock) {
+                                    $warehouseId = (int) ($get('warehouse_id') ?: Warehouse::default()->id);
+                                    $sameProduct = (int) ($data['product_id'] ?? $record->product_id) === (int) $record->product_id;
+                                    $sameWarehouse = (int) $record->stocktaking()->value('warehouse_id') === $warehouseId;
+
+                                    $data['stock_quantity'] = $sameProduct && $sameWarehouse
+                                        ? (float) $record->stock_quantity
+                                        : self::currentStock((int) ($data['product_id'] ?? $record->product_id), $warehouseId);
+                                }
+
                                 return StocktakingCalculatorService::prepareItemData($data);
                             })
                             ->collapsible(),
                     ]),
             ])->columns(1);
+    }
+
+    /**
+     * System quantity of a product in the stocktaking's warehouse, read on the server
+     * so a blind count never sends it to the browser.
+     */
+    private static function currentStock(int $productId, mixed $warehouseId): float
+    {
+        if ($productId <= 0) {
+            return 0.0;
+        }
+
+        return (float) app(StockService::class)->getCurrentStock($productId, (int) ($warehouseId ?: Warehouse::default()->id));
     }
 
     public static function infolist(Schema $schema): Schema
