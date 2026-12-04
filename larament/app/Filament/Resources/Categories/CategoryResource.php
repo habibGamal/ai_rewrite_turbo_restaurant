@@ -8,6 +8,8 @@ use App\Filament\Resources\Categories\Pages\EditCategory;
 use App\Filament\Resources\Categories\Pages\ListCategories;
 use App\Filament\Resources\Categories\Pages\ViewCategory;
 use App\Models\Category;
+use App\Models\KitchenStation;
+use App\Models\Product;
 use App\Modules\Module;
 use App\Orders\OrderBehaviorRegistry;
 use App\Services\FeatureService;
@@ -130,7 +132,12 @@ class CategoryResource extends Resource
                                 'name',
                                 fn (Builder $query): Builder => $query->where('is_active', true)
                             )
-                            ->placeholder('بدون محطة (عام)')
+                            ->placeholder(fn (Get $get): string => blank($get('parent_id'))
+                                ? 'بدون محطة (عام)'
+                                : 'محطة التصنيف الرئيسي')
+                            ->helperText(fn (Get $get): string => blank($get('parent_id'))
+                                ? 'تسري على التصنيفات الفرعية التي ليست لها محطة خاصة.'
+                                : 'اتركها فارغة لاستخدام محطة التصنيف الرئيسي.')
                             ->searchable()
                             ->nullable(),
 
@@ -180,11 +187,15 @@ class CategoryResource extends Resource
                             ->placeholder('—'),
                         TextColumn::make('products_count')
                             ->label('عدد المنتجات')
-                            ->counts('products')
+                            ->tooltip(fn (Category $record): ?string => $record->parent_id === null && $record->children_count > 0
+                                ? 'يشمل منتجات التصنيفات الفرعية'
+                                : null)
                             ->sortable(),
                         TextColumn::make('kitchenStation.name')
                             ->visible(fn (): bool => self::restaurantEnabled())
                             ->label('محطة المطبخ')
+                            ->state(fn (Category $record): ?string => self::kitchenStationLabel($record))
+                            ->color(fn (Category $record): ?string => $record->kitchen_station_id === null ? 'gray' : null)
                             ->searchable()
                             ->placeholder('عام'),
                         TextColumn::make('created_at')
@@ -217,7 +228,42 @@ class CategoryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['parent', 'blockedOrderTypes']);
+        return parent::getEloquentQuery()
+            ->with(['parent.kitchenStation', 'kitchenStation', 'blockedOrderTypes'])
+            ->withCount('children')
+            ->addSelect([
+                // A main category counts its own products plus its subcategories' products.
+                'products_count' => Product::query()
+                    ->selectRaw('count(*)')
+                    ->where(function (Builder $query): void {
+                        $query->whereColumn('products.category_id', 'categories.id')
+                            ->orWhereIn(
+                                'products.category_id',
+                                Category::query()
+                                    ->from('categories', 'subcategories')
+                                    ->select('subcategories.id')
+                                    ->whereColumn('subcategories.parent_id', 'categories.id'),
+                            );
+                    }),
+            ]);
+    }
+
+    /**
+     * The category's own station, or its main category's station marked as inherited.
+     */
+    private static function kitchenStationLabel(Category $record): ?string
+    {
+        $station = $record->kitchenStation;
+        if ($station instanceof KitchenStation) {
+            return $station->name;
+        }
+
+        $parent = $record->parent;
+        $inherited = $parent instanceof Category ? $parent->kitchenStation : null;
+
+        return $parent instanceof Category && $inherited instanceof KitchenStation
+            ? $inherited->name.' (موروثة من '.$parent->name.')'
+            : null;
     }
 
     public static function getPages(): array
