@@ -3,14 +3,20 @@
 namespace App\Repositories;
 
 use App\DTOs\Orders\CreateOrderDTO;
+use App\Enums\OrderNumberMode;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\SettingKey;
 use App\Models\Order;
 use App\Models\Shift;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Collection;
 
 class OrderRepository
 {
+    /** Digits of the smallest random order number (100–999). */
+    public const RANDOM_MIN_DIGITS = 3;
+
     public function create(CreateOrderDTO $orderDTO, int $orderNumber): Order
     {
         return Order::create([
@@ -82,11 +88,24 @@ class OrderRepository
     }
 
     /**
+     * The number for the next order the POS opens in the shift. Holds a lock
+     * on the shift row, so it must run inside the transaction that creates
+     * the order: concurrent openings (several terminals in one shift) then
+     * never get the same number.
+     *
+     * Sequential mode continues after the highest POS-numbered order
+     * ($excludedCodes are the order types that keep their own number, such
+     * as web orders). Random mode follows the «order_number_mode» setting.
+     *
      * @param  list<string>  $excludedCodes
      */
     public function getNextOrderNumber(int $shiftId, array $excludedCodes): int
     {
         Shift::whereKey($shiftId)->lockForUpdate()->first();
+
+        if ($this->numberMode() === OrderNumberMode::RANDOM) {
+            return $this->randomOrderNumber($shiftId);
+        }
 
         $lastOrder = Order::where('shift_id', $shiftId)
             ->whereNotIn('type', $excludedCodes)
@@ -98,6 +117,51 @@ class OrderRepository
         }
 
         return $nextNumber;
+    }
+
+    private function numberMode(): OrderNumberMode
+    {
+        $stored = app(SettingsService::class)->get(
+            SettingKey::ORDER_NUMBER_MODE->value,
+            SettingKey::ORDER_NUMBER_MODE->defaultValue(),
+        );
+
+        return OrderNumberMode::tryFrom((string) $stored) ?? OrderNumberMode::SEQUENTIAL;
+    }
+
+    /**
+     * A random number not used by any order of the shift (web orders
+     * included). Starts with three digits (100–999) and moves to four, then
+     * five … digits only when every number of the current width is taken.
+     */
+    private function randomOrderNumber(int $shiftId): int
+    {
+        /** @var array<int, true> $used */
+        $used = [];
+        foreach (Order::where('shift_id', $shiftId)->pluck('order_number') as $number) {
+            if (is_numeric($number)) {
+                $used[(int) $number] = true;
+            }
+        }
+
+        $digits = self::RANDOM_MIN_DIGITS;
+        while (true) {
+            $min = 10 ** ($digits - 1);
+            $max = 10 ** $digits - 1;
+
+            $free = [];
+            for ($number = $min; $number <= $max; $number++) {
+                if (! array_key_exists($number, $used)) {
+                    $free[] = $number;
+                }
+            }
+
+            if (count($free) > 0) {
+                return $free[random_int(0, count($free) - 1)];
+            }
+
+            $digits++;
+        }
     }
 
     public function update(Order $order, array $data): bool
