@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\InventoryItems;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Resources\InventoryItems\Pages\ListInventoryItems;
 use App\Filament\Resources\InventoryItems\Pages\ViewInventoryItem;
 use App\Filament\Resources\InventoryItems\RelationManagers\MovementsRelationManager;
@@ -56,6 +57,7 @@ class InventoryItemResource extends Resource
                     ->label('اسم المنتج')
                     ->searchable()
                     ->sortable(),
+                ProductBarcodeColumn::make('product.barcode'),
                 TextColumn::make('product.category.name')
                     ->label('الفئة')
                     ->searchable()

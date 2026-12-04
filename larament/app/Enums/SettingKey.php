@@ -60,6 +60,7 @@ enum SettingKey: string
     case PURCHASE_BARCODE_DIGITS = 'purchase_barcode_digits';
     case PURCHASE_BARCODE_NEXT_NUMBER = 'purchase_barcode_next_number';
     case BADGE_CODE_LENGTH = 'badge_code_length';
+    case ORDER_NUMBER_MODE = 'order_number_mode';
     case MAX_TERMINALS = 'max_terminals';
     case FEATURE_TERMINAL_SEPARATION_ENABLED = 'feature_terminal_separation_enabled';
     case WEB_ORDERS_TERMINAL_ID = 'web_orders_terminal_id';
@@ -129,6 +130,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
             self::BADGE_CODE_LENGTH => '16',
+            self::ORDER_NUMBER_MODE => OrderNumberMode::SEQUENTIAL->value,
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'false',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -197,6 +199,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_DIGITS => ['required', 'integer', 'min:1', 'max:12'],
             self::PURCHASE_BARCODE_NEXT_NUMBER => ['required', 'integer', 'min:0', 'max:999999999999'],
             self::BADGE_CODE_LENGTH => ['required', 'integer', 'min:'.self::BADGE_CODE_MIN_LENGTH, 'max:'.self::BADGE_CODE_MAX_LENGTH],
+            self::ORDER_NUMBER_MODE => ['required', 'string', 'in:sequential,random'],
             self::MAX_TERMINALS => ['required', 'integer', 'min:1', 'max:50'],
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::storedBooleanRules(),
             self::WEB_ORDERS_TERMINAL_ID => ['nullable', 'integer', 'min:1'],
@@ -264,6 +267,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_DIGITS => 'عدد أرقام المسلسل',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'الرقم التالي في المسلسل',
             self::BADGE_CODE_LENGTH => 'عدد أرقام كود البادج',
+            self::ORDER_NUMBER_MODE => 'ترقيم الطلبات',
             self::MAX_TERMINALS => 'أقصى عدد لمنافذ البيع',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'فصل منافذ البيع',
             self::WEB_ORDERS_TERMINAL_ID => 'منفذ طلبات الموقع',
@@ -325,12 +329,13 @@ enum SettingKey: string
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => 'يسمح من صفحة «مصروفات وإيرادات الورديات» بإضافة مصروفات وإيرادات وردية مغلقة أو تعديلها أو حذفها، مع سبب إلزامي وسجل للتعديل وإعادة حساب النقدية المتوقعة. يحتاج المستخدم أيضاً صلاحية «تعديل مصروفات وإيرادات الورديات المغلقة». عند الإيقاف تُعرض الورديات المغلقة للاطلاع فقط.',
             self::FEATURE_AI_ASSISTANT_ENABLED => 'يتيح للمستخدمين الذين يملكون صلاحية «استخدام المساعد الذكي» ربط تطبيقات الذكاء الاصطناعي (ChatGPT وClaude وGemini) ببيانات المتجر للاطلاع فقط وتحليل المبيعات والأصناف، عبر الرابط /mcp/pos. لا يرى المساعد إلا التقارير التي يملك المستخدم صلاحيتها، ولا يستطيع تعديل أي بيانات.',
             self::FEATURE_AI_QUERIES_ENABLED => 'يضيف إلى المساعد الذكي أداة تقرأ البيانات باستعلامات SELECT مباشرة على جداول عرض مخصصة (ai_*) للأسئلة التي لا تغطيها الأدوات الجاهزة. تظهر للمدير والدعم الفني فقط، ولا تصل إلى المستخدمين أو كلمات المرور أو الإعدادات أو أرقام الهواتف، ولكل استعلام حد زمني قدره 5 ثوانٍ وحد أقصى قدره 500 صف، ويُسجَّل في سجل المساعد الذكي.',
-            self::FEATURE_PRODUCT_BARCODES_ENABLED => 'يضيف عمود الباركود إلى تقارير الأصناف، ويعرض باركود كل صنف تحت اسمه في سطور الطلب بشاشات الكاشير. لكل متغير (مقاس/لون) باركوده الخاص.',
+            self::FEATURE_PRODUCT_BARCODES_ENABLED => 'يضيف عمود الباركود وبحثاً بالباركود (الأساسي والإضافي) إلى كل قوائم الأصناف وسطور المستندات وقوائم اختيار الصنف وفلاتر التقارير، ويعرض باركود كل صنف تحت اسمه في سطور الطلب بشاشات الكاشير ويبحث به. لكل متغير (مقاس/لون) باركوده الخاص.',
             self::FEATURE_TAX_RULES_ENABLED => 'يتيح تحديد نسبة ضريبة لكل مجموعة من الفئات وأنواع الطلبات، مثل 14% على المعجنات في الصالة.',
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
             self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود الأقصر أسهل في التخمين.',
+            self::ORDER_NUMBER_MODE => 'متسلسل: تبدأ أرقام الطلبات من 1 في كل وردية وتزيد بالترتيب. عشوائي: يأخذ كل طلب رقماً عشوائياً من ثلاثة أرقام لا يتكرر داخل الوردية نفسها، ويزيد عدد الأرقام تلقائياً إذا نفدت. لا يتغير رقم الطلبات المفتوحة سابقاً، ولا تتأثر طلبات الموقع لأنها تحمل رقم الموقع.',
             self::MAX_TERMINALS => 'عدد منافذ البيع المفعلة التي يستطيع المدير إضافتها في شاشة «منافذ البيع».',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'يعمل كل منفذ بيع كفرع مستقل لنفس العلامة التجارية: يُصرف مخزون طلباته من مخزن المنفذ، ولا يستطيع منفذ آخر محاسبة طلباته أو تعديلها أو إلغاءها أو إرجاعها.',
             self::WEB_ORDERS_TERMINAL_ID => 'المنفذ الذي تتبعه طلبات الموقع الإلكتروني عند فصل منافذ البيع، ويُصرف مخزونها من مخزنه.',
@@ -398,6 +403,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
             self::BADGE_CODE_LENGTH => '16',
+            self::ORDER_NUMBER_MODE => 'اختر طريقة الترقيم',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'تفعيل',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -455,6 +461,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_DIGITS => self::isIntInRange($value, 1, 12),
             self::PURCHASE_BARCODE_NEXT_NUMBER => self::isIntInRange($value, 0, 999_999_999_999),
             self::BADGE_CODE_LENGTH => self::isIntInRange($value, self::BADGE_CODE_MIN_LENGTH, self::BADGE_CODE_MAX_LENGTH),
+            self::ORDER_NUMBER_MODE => is_string($value) && OrderNumberMode::tryFrom($value) !== null,
             self::MAX_TERMINALS => self::isIntInRange($value, 1, 50),
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::isStoredBoolean($value),
             self::WEB_ORDERS_TERMINAL_ID => $value === null || $value === '' || self::isIntInRange($value, 1, PHP_INT_MAX),

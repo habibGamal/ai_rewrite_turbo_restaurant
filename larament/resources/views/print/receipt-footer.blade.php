@@ -79,7 +79,7 @@
             border: 1px solid black;
             padding: 8px;
             text-align: center;
-            word-break: break-word;
+            word-break: normal;
             font-size: 20px;
         }
 
@@ -89,10 +89,8 @@
         }
 
         .number-cell {
-            max-width: 80px;
-            font-size: 18px;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            font-size: 20px;
+            white-space: nowrap;
         }
 
         .reference {
@@ -134,46 +132,48 @@
             <tbody>
                 <tr>
                     <td>اجمالي الطلب</td>
-                    <td class="number-cell">{{ number_format($order->sub_total, 2) }}</td>
+                    <td class="number-cell">{{ receipt_number($order->sub_total) }}</td>
                 </tr>
                 <tr>
                     <td>الخصم</td>
-                    <td class="number-cell">{{ number_format($order->discount, 2) }}</td>
+                    <td class="number-cell">{{ receipt_number($order->discount) }}</td>
                 </tr>
-                <tr>
-                    <td>الخدمة</td>
-                    <td class="number-cell">{{ number_format($order->service, 2) }}</td>
-                </tr>
-                @foreach ($receiptView['tax_lines'] ?? [] as $taxLine)
+                @if ((float) $order->service != 0)
+                    <tr>
+                        <td>الخدمة</td>
+                        <td class="number-cell">{{ receipt_number($order->service) }}</td>
+                    </tr>
+                @endif
+                @foreach (collect($receiptView['tax_lines'] ?? [])->filter(fn ($taxLine) => (float) $taxLine['amount'] != 0) as $taxLine)
                     <tr>
                         <td>{{ $taxLine['label'] }}</td>
-                        <td class="number-cell">{{ number_format($taxLine['amount'], 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($taxLine['amount']) }}</td>
                     </tr>
                 @endforeach
                 @if ((float) $order->equipment_total > 0)
                     <tr>
                         <td>المعدات</td>
-                        <td class="number-cell">{{ number_format($order->equipment_total, 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($order->equipment_total) }}</td>
                     </tr>
                 @endif
                 @if ((float) $order->fees_total > 0)
                     <tr>
                         <td>رسوم إضافية</td>
-                        <td class="number-cell">{{ number_format($order->fees_total, 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($order->fees_total) }}</td>
                     </tr>
                 @endif
                 <tr>
                     <td>الاجمالي النهائي</td>
-                    <td class="number-cell">{{ number_format($receiptView['restaurant_total'], 2) }}</td>
+                    <td class="number-cell">{{ receipt_number($receiptView['restaurant_total']) }}</td>
                 </tr>
                 @if ($receiptPayment->partial)
                     <tr>
                         <td>المدفوع</td>
-                        <td class="number-cell">{{ number_format($receiptPayment->paid, 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($receiptPayment->paid) }}</td>
                     </tr>
                     <tr>
                         <td>المتبقي</td>
-                        <td class="number-cell">{{ number_format($receiptPayment->remaining, 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($receiptPayment->remaining) }}</td>
                     </tr>
                 @endif
                 @if (! $hasExternalOrders)

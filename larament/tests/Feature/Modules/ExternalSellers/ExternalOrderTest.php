@@ -193,8 +193,8 @@ it('renders external lines on both receipt forms and accounts for cash and settl
         $html = view($view, ['order' => $order->fresh(['items', 'payments', 'user'])])->render();
         $text = preg_replace('/\s+/u', ' ', strip_tags($html));
         expect($html)->toContain('طلب خارجي — عربة الصوص')
-            ->and($text)->toContain('إجمالي المطعم 100.00')
-            ->toContain('المطلوب من العميل 140.00')
+            ->and($text)->toContain('إجمالي المطعم 100')
+            ->toContain('المطلوب من العميل 140')
             // The reference barcode comes after the seller lines and the amount due.
             ->and(mb_strpos($text, 'الرقم المرجعي'))->toBeGreaterThan(mb_strpos($text, 'المطلوب من العميل'));
     }

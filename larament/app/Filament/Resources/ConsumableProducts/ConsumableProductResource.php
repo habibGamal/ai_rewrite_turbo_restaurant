@@ -6,6 +6,7 @@ use App\Enums\ProductType;
 use App\Filament\Actions\PrintLabelsAction;
 use App\Filament\Components\Forms\KitchenDisplayFields;
 use App\Filament\Components\Forms\ProductBarcodeFields;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Resources\ConsumableProducts\Pages\CreateConsumableProduct;
 use App\Filament\Resources\ConsumableProducts\Pages\EditConsumableProduct;
 use App\Filament\Resources\ConsumableProducts\Pages\ListConsumableProducts;
@@ -168,7 +169,7 @@ class ConsumableProductResource extends Resource
                     ->sortable(),
                 TextColumn::make('barcode')
                     ->label('الباركود')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search))
                     ->placeholder('غير محدد'),
                 TextColumn::make('category.name')
                     ->label('الفئة')

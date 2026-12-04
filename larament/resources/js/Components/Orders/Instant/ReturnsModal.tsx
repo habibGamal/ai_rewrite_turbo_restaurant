@@ -46,6 +46,8 @@ interface ReturnLine {
     id: number;
     product_id: number;
     name: string;
+    /** Sent only while product barcodes are on. */
+    barcode?: string | null;
     quantity: number;
     price: number;
     returnable_quantity: number;
@@ -424,7 +426,20 @@ export default function ReturnsModal({ open, onClose, products, resolveProduct, 
                         pagination={false}
                         dataSource={order.items}
                         columns={[
-                            { title: "الصنف", dataIndex: "name" },
+                            {
+                                title: "الصنف",
+                                dataIndex: "name",
+                                render: (name: string, line) => (
+                                    <>
+                                        {name}
+                                        {line.barcode ? (
+                                            <Typography.Text type="secondary" className="block text-xs" dir="ltr">
+                                                {line.barcode}
+                                            </Typography.Text>
+                                        ) : null}
+                                    </>
+                                ),
+                            },
                             { title: "الكمية", dataIndex: "quantity" },
                             { title: "قابل للرد", dataIndex: "returnable_quantity" },
                             {

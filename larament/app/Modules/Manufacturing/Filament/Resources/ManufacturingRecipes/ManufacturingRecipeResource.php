@@ -3,13 +3,14 @@
 namespace App\Modules\Manufacturing\Filament\Resources\ManufacturingRecipes;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Forms\ProductBarcodeSearch;
+use App\Filament\Traits\BelongsToModule;
+use App\Models\ManufacturingRecipe;
+use App\Models\Product;
 use App\Modules\Manufacturing\Filament\Resources\ManufacturingRecipes\Pages\CreateManufacturingRecipe;
 use App\Modules\Manufacturing\Filament\Resources\ManufacturingRecipes\Pages\EditManufacturingRecipe;
 use App\Modules\Manufacturing\Filament\Resources\ManufacturingRecipes\Pages\ListManufacturingRecipes;
 use App\Modules\Manufacturing\Filament\Resources\ManufacturingRecipes\Pages\ViewManufacturingRecipe;
-use App\Filament\Traits\BelongsToModule;
-use App\Models\ManufacturingRecipe;
-use App\Models\Product;
 use App\Modules\Manufacturing\Services\ManufacturingCostPreviewService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -55,13 +56,12 @@ class ManufacturingRecipeResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $stockProductOptions = fn (): array => Product::query()
+        $stockProductQuery = fn () => Product::query()
             ->whereIn('type', [
                 ProductType::RawMaterial->value,
                 ProductType::Consumable->value,
-            ])
-            ->pluck('name', 'id')
-            ->all();
+            ]);
+        $stockProductOptions = fn (): array => ProductBarcodeSearch::options($stockProductQuery());
 
         return $schema
             ->components([
@@ -80,6 +80,7 @@ class ManufacturingRecipeResource extends Resource
                             ->label('المنتج الرئيسي')
                             ->options($stockProductOptions)
                             ->searchable()
+                            ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, $stockProductQuery))
                             ->required()
                             ->live(),
 
@@ -117,6 +118,7 @@ class ManufacturingRecipeResource extends Resource
                                     ->label('المنتج')
                                     ->options($stockProductOptions)
                                     ->searchable()
+                                    ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, $stockProductQuery))
                                     ->required()
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Get $get) {
@@ -232,6 +234,7 @@ class ManufacturingRecipeResource extends Resource
                                     ->label('المنتج')
                                     ->options($stockProductOptions)
                                     ->searchable()
+                                    ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, $stockProductQuery))
                                     ->required()
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set) {

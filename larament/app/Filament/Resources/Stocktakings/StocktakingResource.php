@@ -6,6 +6,7 @@ use App\Filament\Actions\CloseStocktakingAction;
 use App\Filament\Actions\Forms\StocktakingProductImporterAction;
 use App\Filament\Actions\PrintStocktakingAction;
 use App\Filament\Components\Forms\BarcodeScanInput;
+use App\Filament\Components\Forms\DocumentBarcodeField;
 use App\Filament\Components\Forms\StocktakingProductSelector;
 use App\Filament\Resources\Stocktakings\Pages\CreateStocktaking;
 use App\Filament\Resources\Stocktakings\Pages\EditStocktaking;
@@ -153,9 +154,12 @@ class StocktakingResource extends Resource
                         Repeater::make('items')
                             ->label('الأصناف')
                             ->relationship('items', fn ($query) => $query->with('product'))
-                            ->table(array_filter([
+                            ->table(array_values(array_filter([
                                 TableColumn::make('المنتج')
                                     ->width('150px'),
+                                DocumentBarcodeField::enabled()
+                                    ? TableColumn::make('الباركود')->width('140px')
+                                    : null,
                                 TableColumn::make('الوحدة')
                                     ->width('100px'),
                                 TableColumn::make('الكمية الفعلية')
@@ -164,7 +168,7 @@ class StocktakingResource extends Resource
                                     ->width('120px'),
                                 $showStock ? TableColumn::make('الفرق (ج.م)')
                                     ->width('120px') : null,
-                            ]))
+                            ])))
                             ->schema(array_values(array_filter([
                                 Hidden::make('product_id'),
 
@@ -175,6 +179,8 @@ class StocktakingResource extends Resource
                                     })
                                     ->dehydrated(false)
                                     ->disabled(),
+
+                                ...DocumentBarcodeField::whenEnabled(),
 
                                 TextInput::make('unit')
                                     ->label('الوحدة')

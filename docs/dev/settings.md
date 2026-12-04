@@ -85,6 +85,14 @@ Shop-editable, shown in «الإعدادات العامة» → «باركود �
 | `purchase_barcode_digits` | `4` | Zero-padded width (1–12). |
 | `purchase_barcode_next_number` | `1` | Next number. Advanced under a row lock; taken codes and codes that would parse as scale labels are skipped. |
 
+## Order number mode
+
+Shop-editable, in «الإعدادات العامة» → «ترقيم الطلبات».
+
+| Key | Default | Purpose |
+|---|---|---|
+| `order_number_mode` | `sequential` | `App\Enums\OrderNumberMode`. `sequential` continues after the highest POS-numbered order of the shift. `random` picks a free number of the shift (any order type, web orders included) from 100–999, then 1000–9999 once every three-digit number is used. `OrderRepository::getNextOrderNumber()` reads it under the shift row lock taken inside `OrderOpeningService`'s transaction, so terminals sharing a shift never get the same number; the `(shift_id, order_number)` unique index stays the backstop. Unknown stored values fall back to `sequential`. Web orders keep the website's number. |
+
 ## Badge code length
 
 Shop-editable, in «الإعدادات العامة» → «بادج الدخول».

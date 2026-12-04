@@ -3,6 +3,7 @@
 namespace App\Modules\Restaurant\Filament\Resources\KitchenStations\RelationManagers;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\Category;
 use App\Models\Product;
 use Filament\Actions\AssociateAction;
@@ -60,6 +61,7 @@ class ProductsRelationManager extends RelationManager
                     ->label('اسم المنتج')
                     ->searchable()
                     ->sortable(),
+                ProductBarcodeColumn::make('barcode', searchable: true),
 
                 TextColumn::make('category.name')
                     ->label('التصنيف')

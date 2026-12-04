@@ -9,8 +9,8 @@ use Filament\Schemas\Components\Utilities\Set;
 
 /**
  * Read-only «الباركود» of a document line's product (purchase invoices,
- * purchase returns, stock issues, stock transfers, waste), shown while the vendor
- * has switched document barcodes on.
+ * purchase returns, stock issues, stock transfers, waste, stocktaking), shown while
+ * the vendor has switched document barcodes or product barcodes on.
  *
  * Add it to a schema only when enabled() (spread it in, never ->visible()):
  * a table repeater still gives an invisible field a cell, shifting the
@@ -20,7 +20,9 @@ final class DocumentBarcodeField
 {
     public static function enabled(): bool
     {
-        return app(FeatureService::class)->documentBarcodesEnabled();
+        $features = app(FeatureService::class);
+
+        return $features->documentBarcodesEnabled() || $features->productBarcodesEnabled();
     }
 
     public static function make(): TextInput

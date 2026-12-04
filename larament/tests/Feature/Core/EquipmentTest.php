@@ -299,10 +299,10 @@ it('shows equipment and custom fee lines on the printed receipt', function () {
 
         expect($html)->toContain('المعدات')
             ->toContain('شيشة')
-            ->toContain('100.00')
+            ->toContain('>100</td>')
             ->toContain('رسوم إضافية')
             ->toContain('رسوم توصيل')
-            ->toContain('30.00')
-            ->toContain('230.00');
+            ->toContain('>30</td>')
+            ->toContain('>230</td>');
     }
 });

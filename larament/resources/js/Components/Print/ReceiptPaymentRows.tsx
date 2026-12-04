@@ -1,4 +1,5 @@
 import { Order } from "@/types";
+import { receiptNumber } from "@/helpers/receiptNumber";
 import { usePage } from "@inertiajs/react";
 
 const cell = "p-2 py-4 border border-solid border-black";
@@ -30,7 +31,7 @@ export default function ReceiptPaymentRows({ order }: { order: Order }) {
                 {methods.map((method) => (
                     <tr key={method.code}>
                         <td className={cell}>{method.label}</td>
-                        <td className={cell}>{Number(method.amount).toFixed(2)}</td>
+                        <td className={cell}>{receiptNumber(method.amount)}</td>
                     </tr>
                 ))}
             </>

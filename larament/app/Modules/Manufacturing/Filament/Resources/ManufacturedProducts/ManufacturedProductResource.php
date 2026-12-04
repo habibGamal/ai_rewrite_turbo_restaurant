@@ -8,6 +8,7 @@ use App\Filament\Actions\PrintLabelsAction;
 use App\Filament\Components\Forms\KitchenDisplayFields;
 use App\Filament\Components\Forms\ProductBarcodeFields;
 use App\Filament\Components\Forms\ProductComponentSelector;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Traits\BelongsToModule;
 use App\Models\Category;
 use App\Models\Product;
@@ -278,7 +279,7 @@ class ManufacturedProductResource extends Resource
                     ->sortable(),
                 TextColumn::make('barcode')
                     ->label('الباركود')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search))
                     ->placeholder('غير محدد'),
                 TextColumn::make('category.name')
                     ->label('الفئة')

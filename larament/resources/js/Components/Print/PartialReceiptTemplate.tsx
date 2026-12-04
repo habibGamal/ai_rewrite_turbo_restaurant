@@ -1,4 +1,5 @@
 import { Order, OrderItemData } from "@/types";
+import { receiptNumber } from "@/helpers/receiptNumber";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
 import ReceiptPaymentRows, { ExternalReceiptPaymentTable } from "./ReceiptPaymentRows";
@@ -70,19 +71,19 @@ export default function PartialReceiptTemplate({
                     )}
                 </>
             )}
-            <table className="w-full mt-4 table-fixed border-collapse border-solid border border-black">
+            <table className="w-full mt-4 border-collapse border-solid border border-black">
                 <thead>
                     <tr>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             المنتج
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             الكمية
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             السعر
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             الاجمالي
                         </th>
                     </tr>
@@ -93,14 +94,14 @@ export default function PartialReceiptTemplate({
                             <td className="px-2 py-4 border border-solid border-black">
                                 {item.name}
                             </td>
-                            <td className="px-2 border border-solid border-black">
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
                                 {item.quantity}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {Number(item.price).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(item.price)}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {(item.quantity * item.price).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(item.quantity * item.price)}
                             </td>
                         </tr>
                     ))}
@@ -115,7 +116,7 @@ export default function PartialReceiptTemplate({
                                     اجمالي الطلب
                                 </td>
                                 <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.sub_total).toFixed(2)}
+                                    {receiptNumber(order.sub_total)}
                                 </td>
                             </tr>
                             <tr>
@@ -123,24 +124,26 @@ export default function PartialReceiptTemplate({
                                     الخصم
                                 </td>
                                 <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.discount).toFixed(2)}
+                                    {receiptNumber(order.discount)}
                                 </td>
                             </tr>
-                            <tr>
-                                <td className="p-2 py-4 border border-solid border-black">
-                                    الخدمة
-                                </td>
-                                <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.service).toFixed(2)}
-                                </td>
-                            </tr>
-                            {(order.receiptView?.tax_lines ?? (Number(order.tax) > 0 ? [{ label: "الضريبة", amount: Number(order.tax) }] : [])).map((taxLine, index) => (
+                            {Number(order.service) !== 0 && (
+                                <tr>
+                                    <td className="p-2 py-4 border border-solid border-black">
+                                        الخدمة
+                                    </td>
+                                    <td className="p-2 py-4 border border-solid border-black">
+                                        {receiptNumber(order.service)}
+                                    </td>
+                                </tr>
+                            )}
+                            {(order.receiptView?.tax_lines ?? (Number(order.tax) > 0 ? [{ label: "الضريبة", amount: Number(order.tax) }] : [])).filter((taxLine) => Number(taxLine.amount) !== 0).map((taxLine, index) => (
                                 <tr key={`tax-${index}`}>
                                     <td className="p-2 py-4 border border-solid border-black">
                                         {taxLine.label}
                                     </td>
                                     <td className="p-2 py-4 border border-solid border-black">
-                                        {Number(taxLine.amount).toFixed(2)}
+                                        {receiptNumber(taxLine.amount)}
                                     </td>
                                 </tr>
                             ))}
@@ -150,7 +153,7 @@ export default function PartialReceiptTemplate({
                                         {fee.name}
                                     </td>
                                     <td className="p-2 py-4 border border-solid border-black">
-                                        {Number(fee.amount).toFixed(2)}
+                                        {receiptNumber(fee.amount)}
                                     </td>
                                 </tr>
                             ))}
@@ -159,7 +162,7 @@ export default function PartialReceiptTemplate({
                                     الاجمالي النهائي
                                 </td>
                                 <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.total).toFixed(2)}
+                                    {receiptNumber(order.total)}
                                 </td>
                             </tr>
                             {order.payment_status === "partial_paid" && order.receiptPayment && (
@@ -169,7 +172,7 @@ export default function PartialReceiptTemplate({
                                             المدفوع
                                         </td>
                                         <td className="p-2 py-4 border border-solid border-black">
-                                            {Number(order.receiptPayment.paid).toFixed(2)}
+                                            {receiptNumber(order.receiptPayment.paid)}
                                         </td>
                                     </tr>
                                     <tr>
@@ -177,7 +180,7 @@ export default function PartialReceiptTemplate({
                                             المتبقي
                                         </td>
                                         <td className="p-2 py-4 border border-solid border-black">
-                                            {Number(order.receiptPayment.remaining).toFixed(2)}
+                                            {receiptNumber(order.receiptPayment.remaining)}
                                         </td>
                                     </tr>
                                 </>
