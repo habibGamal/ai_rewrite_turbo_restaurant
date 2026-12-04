@@ -121,6 +121,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'create_stocktakings' => 'إضافة جرد',
                 'update_stocktakings' => 'تعديل جرد',
                 'delete_stocktakings' => 'حذف جرد',
+                'stocktaking.view_stock_quantity' => 'عرض الكمية الأصلية (رصيد النظام) أثناء الجرد',
 
                 'view_wastes' => 'عرض الهوالك',
                 'create_wastes' => 'تسجيل هالك',

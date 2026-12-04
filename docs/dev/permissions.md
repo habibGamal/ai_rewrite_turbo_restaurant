@@ -35,6 +35,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `shift_money.manage` / `shift_money.edit_closed` | مصروفات وإيرادات الورديات / المغلقة |
 | `view_inventory_movements_report` | تقرير حركة المخزون |
 | `view_profit` | عرض الأرباح والتكاليف في التقارير (hides profit, margin, cost of sales and net/total revenue across reports, exports and MCP while keeping sales totals visible when missing) |
+| `stocktaking.view_stock_quantity` | عرض الكمية الأصلية (رصيد النظام) أثناء الجرد (without it the stocktaking create/edit form never receives the system quantity or any difference: `StocktakingVisibility::canViewStockQuantity()`; the snapshot is captured on the server at save time. View page, close dialog and print are unchanged. Granted by migration to `admin` and every role that already had a stocktaking permission) |
 | `print_labels` | طباعة ملصقات الباركود (feature: label printing) |
 | `view_label_templates` / `create_…` / `update_…` / `delete_label_templates` | تصميمات الملصقات |
 | `use_ai_assistant` | استخدام المساعد الذكي (feature: AI assistant) |

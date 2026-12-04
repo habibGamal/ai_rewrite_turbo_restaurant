@@ -6,6 +6,7 @@ use App\Enums\ProductType;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Services\StockService;
+use App\Support\StocktakingVisibility;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
@@ -26,13 +27,12 @@ class StocktakingProductSelector extends Select
                     ProductType::RawMaterial,
                     ProductType::Consumable,
                 ])
-                    ->with(['category', 'inventoryItem'])
+                    ->with(['category'])
                     ->get();
 
                 return $products->mapWithKeys(function ($product) {
                     $price = $product->cost ?? $product->price;
                     $categoryName = $product->category ? $product->category->name : 'بدون فئة';
-                    $currentStock = $product->inventoryItem ? $product->inventoryItem->quantity : 0;
                     $unit = $product->unit ? ' ('.Product::formatUnit($product->unit).')' : '';
 
                     $label = $product->name.$unit.' - '.$price.' ج.م'.' ('.$categoryName.')';
@@ -46,7 +46,7 @@ class StocktakingProductSelector extends Select
                     return;
                 }
 
-                $product = Product::with('inventoryItem')->find($state);
+                $product = Product::find($state);
                 if (! $product) {
                     return;
                 }
@@ -69,44 +69,23 @@ class StocktakingProductSelector extends Select
                     return;
                 }
 
-                // Prepare new item data for stocktaking
                 $warehouseId = (int) ($get('warehouse_id') ?: Warehouse::default()->id);
-                $price = $product->cost ?? $product->price ?? 0;
-                $stockQuantity = app(StockService::class)->getCurrentStock($product->id, $warehouseId);
-                $realQuantity = 0; // Default to zero
-                $total = ($realQuantity - $stockQuantity) * $price; // Will be 0 initially
+                $newItem = static::newItem($product, 0.0, $warehouseId);
 
-                $newItem = [
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'unit' => Product::formatUnit($product->unit),
-                    'stock_quantity' => $stockQuantity,
-                    'real_quantity' => $realQuantity,
-                    'price' => $price,
-                    'total' => $total,
-                ];
-
-                // Add the new item
                 $currentItems[] = $newItem;
                 $set('items', $currentItems);
-
-                // Recalculate stocktaking total
-                $stocktakingTotal = 0;
-                foreach ($currentItems as $item) {
-                    $stockQty = (float) ($item['stock_quantity'] ?? 0);
-                    $realQty = (float) ($item['real_quantity'] ?? 0);
-                    $price = (float) ($item['price'] ?? 0);
-                    $stocktakingTotal += ($realQty - $stockQty) * $price;
-                }
-                $set('total', $stocktakingTotal);
+                self::refreshTotal($currentItems, $set);
 
                 // Reset the select
                 $set('stocktaking_product_selector', null);
 
-                // Show success notification
+                $body = StocktakingVisibility::canViewStockQuantity()
+                    ? "تم إضافة {$product->name} بنجاح - المخزون الحالي: {$newItem['stock_quantity']}"
+                    : "تم إضافة {$product->name} بنجاح";
+
                 Notification::make()
                     ->title('تم إضافة المنتج للجرد')
-                    ->body("تم إضافة {$product->name} بنجاح - المخزون الحالي: {$stockQuantity}")
+                    ->body($body)
                     ->success()
                     ->send();
             })
@@ -126,7 +105,9 @@ class StocktakingProductSelector extends Select
             if ((int) ($item['product_id'] ?? 0) === $product->id) {
                 $real = (float) ($item['real_quantity'] ?? 0) + $quantity;
                 $items[$key]['real_quantity'] = $real;
-                $items[$key]['total'] = ($real - (float) ($item['stock_quantity'] ?? 0)) * (float) ($item['price'] ?? 0);
+                if (array_key_exists('stock_quantity', $item)) {
+                    $items[$key]['total'] = ($real - (float) $item['stock_quantity']) * (float) ($item['price'] ?? 0);
+                }
                 $found = true;
                 break;
             }
@@ -134,20 +115,48 @@ class StocktakingProductSelector extends Select
 
         if (! $found) {
             $warehouseId = (int) ($get('warehouse_id') ?: Warehouse::default()->id);
-            $price = (float) ($product->cost ?? $product->price ?? 0);
-            $stockQuantity = app(StockService::class)->getCurrentStock($product->id, $warehouseId);
-            $items[] = [
-                'product_id' => $product->id,
-                'product_name' => $product->name,
-                'unit' => Product::formatUnit($product->unit),
-                'stock_quantity' => $stockQuantity,
-                'real_quantity' => $quantity,
-                'price' => $price,
-                'total' => ($quantity - $stockQuantity) * $price,
-            ];
+            $items[] = static::newItem($product, $quantity, $warehouseId);
         }
 
         $set('items', $items);
+        self::refreshTotal($items, $set);
+    }
+
+    /**
+     * Form row for a product added to the count. The system quantity and the difference
+     * are left out for a blind count (they are computed on the server when saving).
+     *
+     * @return array<string, mixed>
+     */
+    public static function newItem(Product $product, float $realQuantity, int $warehouseId): array
+    {
+        $price = (float) ($product->cost ?? $product->price ?? 0);
+        $item = [
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit' => Product::formatUnit($product->unit),
+            'real_quantity' => $realQuantity,
+            'price' => $price,
+        ];
+
+        if (StocktakingVisibility::canViewStockQuantity()) {
+            $stockQuantity = app(StockService::class)->getCurrentStock($product->id, $warehouseId);
+            $item['stock_quantity'] = $stockQuantity;
+            $item['total'] = ($realQuantity - $stockQuantity) * $price;
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param  array<int|string, array<string, mixed>>  $items
+     */
+    private static function refreshTotal(array $items, Set $set): void
+    {
+        if (! StocktakingVisibility::canViewStockQuantity()) {
+            return;
+        }
+
         $set('total', collect($items)->sum(fn ($item) => ((float) ($item['real_quantity'] ?? 0) - (float) ($item['stock_quantity'] ?? 0)) * (float) ($item['price'] ?? 0)));
     }
 
