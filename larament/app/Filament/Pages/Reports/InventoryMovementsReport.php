@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Exports\InventoryMovementsExport;
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Components\PeriodFilterFormComponent;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\InventoryAlertsWidget;
@@ -81,6 +82,21 @@ class InventoryMovementsReport extends BaseDashboard
         ];
     }
 
+    /** @return Builder<Product> */
+    private static function productFilterQuery(Get $get): Builder
+    {
+        $mainId = $get('main_category_id');
+        $subId = $get('sub_category_id');
+
+        return Product::query()
+            ->when(is_numeric($subId), fn (Builder $query) => $query->where('category_id', (int) $subId))
+            ->when(is_numeric($mainId) && ! is_numeric($subId), fn (Builder $query) => $query->whereIn(
+                'category_id',
+                Category::query()->select('id')->where('id', (int) $mainId)->orWhere('parent_id', (int) $mainId),
+            ))
+            ->orderBy('name');
+    }
+
     public function filtersForm(Schema $schema): Schema
     {
         return $schema
@@ -127,20 +143,8 @@ class InventoryMovementsReport extends BaseDashboard
                         Select::make('product_id')
                             ->label('الصنف')
                             ->placeholder('كل الأصناف')
-                            ->options(function (Get $get): array {
-                                $mainId = $get('main_category_id');
-                                $subId = $get('sub_category_id');
-
-                                return Product::query()
-                                    ->when(is_numeric($subId), fn (Builder $query) => $query->where('category_id', (int) $subId))
-                                    ->when(is_numeric($mainId) && ! is_numeric($subId), fn (Builder $query) => $query->whereIn(
-                                        'category_id',
-                                        Category::query()->select('id')->where('id', (int) $mainId)->orWhere('parent_id', (int) $mainId),
-                                    ))
-                                    ->orderBy('name')
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
+                            ->options(fn (Get $get): array => ProductBarcodeSearch::options(self::productFilterQuery($get)))
+                            ->when(ProductBarcodeSearch::enabled(), fn (Select $select) => ProductBarcodeSearch::apply($select, fn (Get $get) => self::productFilterQuery($get)))
                             ->searchable()
                             ->live(),
                     ]),

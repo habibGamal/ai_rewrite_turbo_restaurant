@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\ProductType;
+use App\Filament\Components\Forms\ProductBarcodeSearch;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Exports\ProductsSalesTableExporter;
 use App\Filament\Pages\Reports\ProductSalesDetails;
@@ -98,7 +99,7 @@ class ProductsSalesTableWidget extends BaseWidget
 
                 ProductBarcodeColumn::make('barcode')
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->where('products.barcode', 'like', "%{$search}%");
+                        return tap($query, fn (Builder $query) => ProductBarcodeSearch::whereMatches($query, $search, includeName: false, alternates: ProductBarcodeSearch::enabled()));
                     }),
 
                 TextColumn::make('main_category_name')

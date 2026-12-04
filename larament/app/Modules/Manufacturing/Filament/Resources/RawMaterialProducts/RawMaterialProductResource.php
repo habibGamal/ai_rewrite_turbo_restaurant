@@ -5,6 +5,7 @@ namespace App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts;
 use App\Enums\ProductType;
 use App\Filament\Actions\PrintLabelsAction;
 use App\Filament\Components\Forms\ProductBarcodeFields;
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Traits\BelongsToModule;
 use App\Models\Category;
 use App\Models\Printer;
@@ -126,7 +127,7 @@ class RawMaterialProductResource extends Resource
                     ->sortable(),
                 TextColumn::make('barcode')
                     ->label('الباركود')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search))
                     ->placeholder('غير محدد'),
                 TextColumn::make('category.name')
                     ->label('الفئة')
