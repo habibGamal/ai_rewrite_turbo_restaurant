@@ -32,6 +32,11 @@ it('can render the create page', function () {
         ->assertSuccessful();
 });
 
+it('defaults the unit to piece on the create form', function () {
+    livewire(CreateConsumableProduct::class)
+        ->assertSchemaStateSet(['unit' => 'piece']);
+});
+
 it('can render the edit page', function () {
     $record = Product::factory()->create(['type' => ProductType::Consumable]);
 
