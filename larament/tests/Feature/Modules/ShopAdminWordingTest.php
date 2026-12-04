@@ -3,6 +3,7 @@
 use App\Enums\OrderStatus;
 use App\Filament\Pages\AiAssistant\AiConnections;
 use App\Filament\Pages\AiAssistant\AiToolCallLog;
+use App\Filament\Pages\HistoryImport;
 use App\Filament\Pages\SetupWizard;
 use App\Filament\Pages\VendorConsole;
 use App\Models\Category;
@@ -139,7 +140,7 @@ it('shows no restaurant or terminal words in the admin panel of a shop', functio
     foreach (adminScreenUrls() as $key => ['class' => $class, 'url' => $url]) {
         $response = get($url);
 
-        if (in_array($class, [VendorConsole::class, SetupWizard::class, AiConnections::class, AiToolCallLog::class], true)) {
+        if (in_array($class, [VendorConsole::class, SetupWizard::class, HistoryImport::class, AiConnections::class, AiToolCallLog::class], true)) {
             continue; // vendor-only or optional-feature-gated screens, 403 for a default shop admin
         }
 
