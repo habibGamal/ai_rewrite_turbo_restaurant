@@ -162,6 +162,8 @@ class StocktakingResource extends Resource
                                     : null,
                                 TableColumn::make('الوحدة')
                                     ->width('100px'),
+                                $showStock ? TableColumn::make('الكمية الأصلية')
+                                    ->width('120px') : null,
                                 TableColumn::make('الكمية الفعلية')
                                     ->width('120px'),
                                 TableColumn::make('سعر الوحدة (ج.م)')
@@ -190,10 +192,11 @@ class StocktakingResource extends Resource
                                     ->disabled()
                                     ->dehydrated(false),
 
-                                $showStock ? Hidden::make('stock_quantity')
-                                    ->label('الكمية المخزنة')
-                                    ->required()
+                                $showStock ? TextInput::make('stock_quantity')
+                                    ->label('الكمية الأصلية')
+                                    ->numeric()
                                     ->default(0)
+                                    ->disabled()
                                     ->dehydrated(true) : null,
 
                                 TextInput::make('real_quantity')
