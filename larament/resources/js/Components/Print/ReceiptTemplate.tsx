@@ -1,4 +1,5 @@
 import { FeatureFlags, Order, OrderItemData } from "@/types";
+import { receiptNumber } from "@/helpers/receiptNumber";
 import { Code128Barcode } from "@/utils/code128";
 import { usePage } from "@inertiajs/react";
 import ExternalReceipt from "./ExternalReceipt";
@@ -56,19 +57,19 @@ export default function ReceiptTemplate({
             {order.display?.showDriver && (
                 <p>السائق : {order.driver?.name || "-"}</p>
             )}
-            <table className="w-full mt-4 table-fixed border-collapse border-solid border border-black">
+            <table className="w-full mt-4 border-collapse border-solid border border-black">
                 <thead>
                     <tr>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             المنتج
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             الكمية
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             السعر
                         </th>
-                        <th className="p-2 border border-solid border-black">
+                        <th className="p-2 border border-solid border-black whitespace-nowrap">
                             الاجمالي
                         </th>
                     </tr>
@@ -79,14 +80,14 @@ export default function ReceiptTemplate({
                             <td className="px-2 py-4 border border-solid border-black">
                                 {item.name}
                             </td>
-                            <td className="px-2 border border-solid border-black">
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
                                 {item.quantity}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {Number(item.price).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(item.price)}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {(item.quantity * item.price).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(item.quantity * item.price)}
                             </td>
                         </tr>
                     ))}
@@ -95,14 +96,14 @@ export default function ReceiptTemplate({
                             <td className="px-2 py-4 border border-solid border-black">
                                 {line.name}
                             </td>
-                            <td className="px-2 border border-solid border-black">
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
                                 {line.quantity}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {Number(line.price).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(line.price)}
                             </td>
-                            <td className="px-2 border border-solid border-black">
-                                {Number(line.total).toFixed(2)}
+                            <td className="px-2 border border-solid border-black whitespace-nowrap">
+                                {receiptNumber(line.total)}
                             </td>
                         </tr>
                     ))}
@@ -115,7 +116,7 @@ export default function ReceiptTemplate({
                             اجمالي الطلب
                         </td>
                         <td className="p-2 py-4 border border-solid border-black">
-                            {Number(order.sub_total).toFixed(2)}
+                            {receiptNumber(order.sub_total)}
                         </td>
                     </tr>
                     <tr>
@@ -123,34 +124,36 @@ export default function ReceiptTemplate({
                             الخصم
                         </td>
                         <td className="p-2 py-4 border border-solid border-black">
-                            {Number(order.discount).toFixed(2)}
+                            {receiptNumber(order.discount)}
                         </td>
                     </tr>
-                    <tr>
-                        <td className="p-2 py-4 border border-solid border-black">
-                            الخدمة
-                        </td>
-                        <td className="p-2 py-4 border border-solid border-black">
-                            {Number(order.service).toFixed(2)}
-                        </td>
-                    </tr>
+                    {Number(order.service) !== 0 && (
+                        <tr>
+                            <td className="p-2 py-4 border border-solid border-black">
+                                الخدمة
+                            </td>
+                            <td className="p-2 py-4 border border-solid border-black">
+                                {receiptNumber(order.service)}
+                            </td>
+                        </tr>
+                    )}
                     {Number(order.equipment_total ?? 0) > 0 && (
                         <tr>
                             <td className="p-2 py-4 border border-solid border-black">
                                 المعدات
                             </td>
                             <td className="p-2 py-4 border border-solid border-black">
-                                {Number(order.equipment_total).toFixed(2)}
+                                {receiptNumber(order.equipment_total)}
                             </td>
                         </tr>
                     )}
-                    {(order.receiptView?.tax_lines ?? (Number(order.tax) > 0 ? [{ label: "الضريبة", amount: Number(order.tax) }] : [])).map((taxLine, index) => (
+                    {(order.receiptView?.tax_lines ?? (Number(order.tax) > 0 ? [{ label: "الضريبة", amount: Number(order.tax) }] : [])).filter((taxLine) => Number(taxLine.amount) !== 0).map((taxLine, index) => (
                         <tr key={`tax-${index}`}>
                             <td className="p-2 py-4 border border-solid border-black">
                                 {taxLine.label}
                             </td>
                             <td className="p-2 py-4 border border-solid border-black">
-                                {Number(taxLine.amount).toFixed(2)}
+                                {receiptNumber(taxLine.amount)}
                             </td>
                         </tr>
                     ))}
@@ -160,7 +163,7 @@ export default function ReceiptTemplate({
                                 {fee.name}
                             </td>
                             <td className="p-2 py-4 border border-solid border-black">
-                                {Number(fee.amount).toFixed(2)}
+                                {receiptNumber(fee.amount)}
                             </td>
                         </tr>
                     ))}
@@ -169,7 +172,7 @@ export default function ReceiptTemplate({
                             الاجمالي النهائي
                         </td>
                         <td className="p-2 py-4 border border-solid border-black">
-                            {Number(order.total).toFixed(2)}
+                            {receiptNumber(order.total)}
                         </td>
                     </tr>
                     {order.payment_status === "partial_paid" && order.receiptPayment && (
@@ -179,7 +182,7 @@ export default function ReceiptTemplate({
                                     المدفوع
                                 </td>
                                 <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.receiptPayment.paid).toFixed(2)}
+                                    {receiptNumber(order.receiptPayment.paid)}
                                 </td>
                             </tr>
                             <tr>
@@ -187,7 +190,7 @@ export default function ReceiptTemplate({
                                     المتبقي
                                 </td>
                                 <td className="p-2 py-4 border border-solid border-black">
-                                    {Number(order.receiptPayment.remaining).toFixed(2)}
+                                    {receiptNumber(order.receiptPayment.remaining)}
                                 </td>
                             </tr>
                         </>

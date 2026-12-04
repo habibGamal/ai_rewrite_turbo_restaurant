@@ -1,4 +1,5 @@
 import { ReceiptView } from "@/types";
+import { receiptNumber } from "@/helpers/receiptNumber";
 import { useTerms } from "@/lib/wording";
 
 const cell = "p-2 py-4 border border-solid border-black";
@@ -26,8 +27,8 @@ export default function ExternalReceipt({ receipt }: { receipt?: ReceiptView }) 
                                 <tr key={itemIndex}>
                                     <td className={cell}>{item.name}</td>
                                     <td className={cell}>{item.quantity}</td>
-                                    <td className={cell}>{Number(item.price).toFixed(2)}</td>
-                                    <td className={cell}>{Number(item.total).toFixed(2)}</td>
+                                    <td className={cell}>{receiptNumber(item.price)}</td>
+                                    <td className={cell}>{receiptNumber(item.total)}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -38,16 +39,16 @@ export default function ExternalReceipt({ receipt }: { receipt?: ReceiptView }) 
                 <tbody>
                     <tr>
                         <td className={cell}>{terms.hostTotal}</td>
-                        <td className={cell}>{Number(receipt.restaurant_total).toFixed(2)}</td>
+                        <td className={cell}>{receiptNumber(receipt.restaurant_total)}</td>
                     </tr>
                     <tr>
                         <td className={cell}>إجمالي الطلبات الخارجية</td>
-                        <td className={cell}>{Number(receipt.external_total).toFixed(2)}</td>
+                        <td className={cell}>{receiptNumber(receipt.external_total)}</td>
                     </tr>
                     <tr className="border-t-[3px] border-solid border-black">
                         <td className={`${cell} text-2xl font-bold`}>المطلوب من العميل</td>
                         <td className={`${cell} text-3xl font-bold`}>
-                            {Number(receipt.guest_total).toFixed(2)}
+                            {receiptNumber(receipt.guest_total)}
                         </td>
                     </tr>
                 </tbody>
