@@ -39,3 +39,17 @@ if (! function_exists('shouldDayBeOpen')) {
         return true;
     }
 }
+
+if (! function_exists('receipt_number')) {
+    /**
+     * Format an amount for printed receipts: two decimals, minus a ".00" tail (20 not 20.00, 12.50 stays).
+     */
+    function receipt_number(float|int|string|null $value, int $decimals = 2): string
+    {
+        $formatted = number_format((float) $value, $decimals);
+
+        $formatted = $decimals > 0 ? (string) preg_replace('/\.0+$/', '', $formatted) : $formatted;
+
+        return $formatted === '-0' ? '0' : $formatted;
+    }
+}

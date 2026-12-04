@@ -257,7 +257,7 @@ describe('Customer receipt templates and PrintService', function () {
 
         $singlePages = captureReceiptHtml($singleOrder);
         expect($singlePages)->toHaveCount(1);
-        expect(normalizedText($singlePages[0]))->toContain('كاش 120.00');
+        expect(normalizedText($singlePages[0]))->toContain('كاش 120');
 
         // Multi-page receipt (> 5 items) with split multi-method payments
         $multiOrder = makeReceiptOrder($this->shift, $this->user, 50);
@@ -287,9 +287,9 @@ describe('Customer receipt templates and PrintService', function () {
         // Header and middle items chunks must not contain payment methods; footer must contain all split methods.
         expect(normalizedText($multiPages[0]))->not->toContain('إنستاباي');
         $footerText = normalizedText(end($multiPages));
-        expect($footerText)->toContain('كاش 50.00')
-            ->and($footerText)->toContain('فيزا 75.00')
-            ->and($footerText)->toContain('إنستاباي 75.00');
+        expect($footerText)->toContain('كاش 50')
+            ->and($footerText)->toContain('فيزا 75')
+            ->and($footerText)->toContain('إنستاباي 75');
     });
 
     it('renders combined restaurant and external seller payment breakdown on customer receipts', function () {
@@ -305,11 +305,11 @@ describe('Customer receipt templates and PrintService', function () {
 
         foreach (['print.receipt-template', 'print.receipt-footer'] as $view) {
             $text = normalizedText(view($view, ['order' => $completed->fresh()])->render());
-            expect($text)->toContain('المطلوب من العميل 140.00')
-                ->and($text)->toContain('كاش 60.00')
-                ->and($text)->toContain('فيزا 80.00')
-                ->and(mb_strpos($text, 'كاش 60.00'))->toBeGreaterThan(mb_strpos($text, 'المطلوب من العميل 140.00'))
-                ->and(mb_strpos($text, 'الرقم المرجعي'))->toBeGreaterThan(mb_strpos($text, 'فيزا 80.00'));
+            expect($text)->toContain('المطلوب من العميل 140')
+                ->and($text)->toContain('كاش 60')
+                ->and($text)->toContain('فيزا 80')
+                ->and(mb_strpos($text, 'كاش 60'))->toBeGreaterThan(mb_strpos($text, 'المطلوب من العميل 140'))
+                ->and(mb_strpos($text, 'الرقم المرجعي'))->toBeGreaterThan(mb_strpos($text, 'فيزا 80'));
         }
     });
 
@@ -329,10 +329,10 @@ describe('Customer receipt templates and PrintService', function () {
 
         foreach (['print.receipt-template', 'print.receipt-footer'] as $view) {
             $text = normalizedText(view($view, ['order' => $partialCompleted->fresh()])->render());
-            expect($text)->toContain('المدفوع 60.00')
-                ->and($text)->toContain('المتبقي 40.00')
-                ->and($text)->toContain('كاش 35.00')
-                ->and($text)->toContain('فيزا 25.00')
+            expect($text)->toContain('المدفوع 60')
+                ->and($text)->toContain('المتبقي 40')
+                ->and($text)->toContain('كاش 35')
+                ->and($text)->toContain('فيزا 25')
                 ->and($text)->not->toContain('غير مدفوع');
         }
     });
@@ -353,7 +353,7 @@ describe('Customer receipt templates and PrintService', function () {
 
         foreach (['print.receipt-template', 'print.receipt-footer'] as $view) {
             $text = normalizedText(view($view, ['order' => $order->fresh()])->render());
-            expect($text)->toContain('بطاقة ميزة 75.00');
+            expect($text)->toContain('بطاقة ميزة 75');
         }
     });
 
@@ -374,16 +374,16 @@ describe('Customer receipt templates and PrintService', function () {
 
         foreach (['print.receipt-template', 'print.receipt-footer'] as $view) {
             $paidText = normalizedText(view($view, ['order' => $paidOrder->fresh()])->render());
-            expect($paidText)->not->toContain('كاش 100.00');
+            expect($paidText)->not->toContain('كاش 100');
 
             $unpaidText = normalizedText(view($view, ['order' => $unpaidOrder->fresh()])->render());
             expect($unpaidText)->not->toContain('غير مدفوع');
 
             $partialText = normalizedText(view($view, ['order' => $partialCompleted->fresh()])->render());
-            expect($partialText)->toContain('المدفوع 60.00')
-                ->and($partialText)->toContain('المتبقي 40.00')
-                ->and($partialText)->not->toContain('كاش 40.00')
-                ->and($partialText)->not->toContain('فيزا 20.00');
+            expect($partialText)->toContain('المدفوع 60')
+                ->and($partialText)->toContain('المتبقي 40')
+                ->and($partialText)->not->toContain('كاش 40')
+                ->and($partialText)->not->toContain('فيزا 20');
         }
     });
 

@@ -8,8 +8,8 @@
                     <tr>
                         <td class="product-cell">{{ $item['name'] }}</td>
                         <td class="number-cell">{{ $item['quantity'] }}</td>
-                        <td class="number-cell">{{ number_format($item['price'], 2) }}</td>
-                        <td class="number-cell">{{ number_format($item['total'], 2) }}</td>
+                        <td class="number-cell">{{ receipt_number($item['price']) }}</td>
+                        <td class="number-cell">{{ receipt_number($item['total']) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -19,15 +19,15 @@
         <tbody>
             <tr>
                 <td>إجمالي المطعم</td>
-                <td class="number-cell">{{ number_format($receiptView['restaurant_total'], 2) }}</td>
+                <td class="number-cell">{{ receipt_number($receiptView['restaurant_total']) }}</td>
             </tr>
             <tr>
                 <td>إجمالي الطلبات الخارجية</td>
-                <td class="number-cell">{{ number_format($receiptView['external_total'], 2) }}</td>
+                <td class="number-cell">{{ receipt_number($receiptView['external_total']) }}</td>
             </tr>
             <tr style="border-top: 3px solid black;">
                 <td style="font-size: 30px; padding: 12px 8px;">المطلوب من العميل</td>
-                <td style="font-size: 36px; padding: 12px 8px;">{{ number_format($receiptView['guest_total'], 2) }}</td>
+                <td style="font-size: 36px; padding: 12px 8px;">{{ receipt_number($receiptView['guest_total']) }}</td>
             </tr>
         </tbody>
     </table>
