@@ -15,7 +15,9 @@ class OrderReturn extends Model
 
     protected $fillable = [
         'uuid',
+        'client_uuid',
         'order_id',
+        'order_type',
         'user_id',
         'shift_id',
         'total_refund',
@@ -28,6 +30,11 @@ class OrderReturn extends Model
         'total_refund' => 'decimal:2',
         'reverse_stock' => 'boolean',
     ];
+
+    public function isDirect(): bool
+    {
+        return $this->order_id === null;
+    }
 
     public function order(): BelongsTo
     {

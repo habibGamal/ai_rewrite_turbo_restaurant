@@ -8,13 +8,17 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\InstantSaleRequest;
 use App\Models\Order;
 use App\Models\User;
+use App\Orders\Behaviors\InstantSaleBehavior;
+use App\Orders\OrderTypeCatalog;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\FeatureService;
+use App\Services\Orders\Instant\DirectReturnService;
 use App\Services\Orders\Instant\InstantReturnService;
 use App\Services\Orders\ReturnRules;
 use App\Services\PrintService;
 use App\Services\ShiftService;
 use App\Terminals\TerminalSeparation;
+use App\Terminals\TerminalSessionResolver;
 use App\Terminals\UserTerminalLock;
 use Illuminate\Contracts\Validation\Validator as ValidationValidator;
 use Illuminate\Http\JsonResponse;
@@ -99,14 +103,7 @@ class InstantReturnController extends Controller
 
         $validator->after(function (ValidationValidator $validator) use ($request): void {
             $catalog = app(PaymentMethodCatalog::class);
-
-            $refundMethod = $request->input('refund_method');
-            if (is_string($refundMethod) && trim($refundMethod) !== '') {
-                $reason = $catalog->rejectionReason(trim($refundMethod), null);
-                if ($reason !== null) {
-                    $validator->errors()->add('refund_method', $reason);
-                }
-            }
+            $this->validateRefundMethod($validator, $request->input('refund_method'), $catalog);
 
             $tenders = $request->input('tenders');
             if (is_array($tenders)) {
@@ -170,6 +167,82 @@ class InstantReturnController extends Controller
             'exchange_order' => $result['exchange']?->toArray(),
             'net' => $result['net'],
         ]);
+    }
+
+    public function storeDirect(Request $request, DirectReturnService $directReturns, ShiftService $shifts): JsonResponse
+    {
+        app(FeatureService::class)->abortUnlessEnabled(OptionalFeature::DIRECT_ITEM_RETURNS, 404);
+
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->can(ReturnRules::DIRECT_RETURN), 403, 'غير مسموح لك بالمرتجع بدون فاتورة');
+
+        $validator = Validator::make($request->all(), [
+            'client_uuid' => ['required', 'uuid'],
+            'type' => ['nullable', 'string', 'exists:order_types,code'],
+            'reason' => ['nullable', 'string', 'max:255'],
+            'refund_method' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'items.*.unit_price' => ['required', 'numeric', 'gt:0'],
+        ], [
+            'items.*.unit_price.gt' => 'سعر الرد للقطعة يجب أن يكون أكبر من صفر',
+        ]);
+
+        $validator->after(function (ValidationValidator $validator) use ($request): void {
+            $this->validateRefundMethod($validator, $request->input('refund_method'), app(PaymentMethodCatalog::class));
+        });
+
+        $validated = $validator->validate();
+
+        $deviceTerminalId = app(TerminalSessionResolver::class)->terminal()?->id;
+        if ($deviceTerminalId !== null && ! UserTerminalLock::allowsTerminal($user, $deviceTerminalId)) {
+            abort(403, UserTerminalLock::denialMessage($user));
+        }
+
+        $terminalId = $deviceTerminalId ?? UserTerminalLock::forUser($user);
+        $orderType = filled($validated['type'] ?? null)
+            ? trim((string) $validated['type'])
+            : FeatureService::INSTANT_SALE_TYPE;
+
+        abort_unless($user->canSeeTab('type:'.$orderType), 403, 'غير مسموح لك بهذا النوع من الطلبات');
+        if (! app(OrderTypeCatalog::class)->behaviorFor($orderType) instanceof InstantSaleBehavior) {
+            throw new OrderException('هذا النوع لا يدعم المرتجع المباشر');
+        }
+
+        $result = $directReturns->process(
+            clientUuid: (string) $validated['client_uuid'],
+            lines: array_map(fn (array $line): array => [
+                'product_id' => (int) $line['product_id'],
+                'quantity' => (float) $line['quantity'],
+                'unit_price' => (float) $line['unit_price'],
+            ], $validated['items']),
+            reason: (string) ($validated['reason'] ?? ''),
+            shiftId: $this->shift($shifts),
+            userId: $user->id,
+            refundMethod: filled($validated['refund_method'] ?? null) ? trim((string) $validated['refund_method']) : 'cash',
+            orderType: $orderType,
+            terminalId: $terminalId,
+        );
+
+        return response()->json([
+            'return' => ['id' => $result['return']->id, 'total_refund' => $result['refund']],
+            'exchange_order' => null,
+            'net' => $result['net'],
+            'duplicate' => $result['duplicate'],
+        ]);
+    }
+
+    private function validateRefundMethod(ValidationValidator $validator, mixed $refundMethod, PaymentMethodCatalog $catalog): void
+    {
+        if (! is_string($refundMethod) || trim($refundMethod) === '') {
+            return;
+        }
+
+        $reason = $catalog->rejectionReason(trim($refundMethod), null);
+        if ($reason !== null) {
+            $validator->errors()->add('refund_method', $reason);
+        }
     }
 
     private function authorizeReturns(Request $request): User

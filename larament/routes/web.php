@@ -109,6 +109,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/held-sales/{heldSale}', [HeldSaleController::class, 'destroy'])->name('held-sales.destroy');
         Route::get('/instant-returns/lookup', [InstantReturnController::class, 'lookup'])->name('instant-returns.lookup');
         Route::post('/instant-returns', [InstantReturnController::class, 'store'])->name('instant-returns.store');
+        Route::post('/direct-returns', [InstantReturnController::class, 'storeDirect'])->name('direct-returns.store');
     });
 
     // Printer Management Routes

@@ -222,6 +222,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'order.complete' => 'محاسبة وإنهاء الطلب',
                 'order.cancel' => 'إلغاء الطلبات',
                 'order.return' => 'مرتجع واستبدال من نقطة البيع',
+                'order.direct_return' => 'مرتجع بدون فاتورة (بالباركود) من البيع المباشر',
                 'order.return_without_restock' => 'مرتجع تالف (بدون إرجاع للمخزن)',
                 'order.return_any_age' => 'مرتجع طلبات أقدم من الحد المسموح',
                 'order.apply_discount' => 'تطبيق خصم على الطلبات والأصناف',

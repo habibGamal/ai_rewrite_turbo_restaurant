@@ -1,0 +1,106 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 989e5c5..c864edf 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
+ 
+ ## Unreleased
+ 
++- Added «طي الكل» and «توسيع الكل» controls to the Filament admin sidebar (`resources/views/filament/sidebar/collapse-controls.blade.php` via `PanelsRenderHook::SIDEBAR_NAV_START` in `AdminPanelProvider`). See `docs/start/first-run.md`.
+ - Fixed the products sales performance report's margin card: «هامش الربح» is now total profit ÷ total sales (it was a plain average of each line's margin, e.g. 45.3% instead of 42.3%). Added a «الأرباح في تقرير فترة الشفتات» card (behind `view_profit`) that splits the shift report's profit into item profit, service, fees, equipment after cost and rounding/other. See `docs/admin/reports.md`.
+ - Fixed «تقرير أداء المنتجات في المبيعات» not matching «تقرير فترة الشفتات»: product sales and profit are now after discount (`App\Services\Reports\OrderLineSales`: item discount on its line, order discount shared by line value), period filters use the shifts that started in the period (`ShiftsReportService::shiftIdsQuery`) instead of order dates, returns follow the same shifts, and a new «المبيعات في تقرير فترة الشفتات» card breaks the shift report total into item sales, service, tax, fees, equipment and rounding. Applies to the product details page and the `product_performance` MCP tool too. See `docs/admin/reports.md`.
+ - Added cashier and receipt tax rule integration (`OrderController` `taxRates` + item `category_id` props for `ManageOrder` and instant sale, per-line tax parity in `orderCalculations.ts` pinned by `tests/fixtures/tax-calculation-cases.json`, gated «الضريبة» rows in `ManageOrder`/`PaymentModal`/`InstantSaleTab`, and grouped per-rate `tax_lines` in `ReceiptView` across Blade and React receipt templates). See `docs/dev/money.md` and `docs/guide/cashier.md`.
+diff --git a/docs/start/first-run.md b/docs/start/first-run.md
+index 3a5a0b2..310fa41 100644
+--- a/docs/start/first-run.md
++++ b/docs/start/first-run.md
+@@ -40,6 +40,10 @@
+ 
+ التفاصيل في صفحة [الإعدادات](/admin/settings).
+ 
++## التنقل في القائمة الجانبية للوحة الإدارة
++
++تظهر في أعلى القائمة الجانبية للوحة الإدارة أزرار «طي الكل» و«توسيع الكل» عندما تكون القائمة مفتوحة. اضغط «طي الكل» لإغلاق جميع مجموعات التنقل دفعة واحدة، واضغط «توسيع الكل» لإعادة فتحها جميعاً. يحتفظ المتصفح باختيارك تلقائياً بين الزيارات.
++
+ ## «الدعم الفني» في السجلات
+ 
+ قد ترى اسم «الدعم الفني» بجانب بعض السجلات أو التعديلات. هذا حساب الدعم الذي ضبط النظام لك، وهو لا يظهر في قائمة المستخدمين.
+diff --git a/larament/app/Providers/Filament/AdminPanelProvider.php b/larament/app/Providers/Filament/AdminPanelProvider.php
+index c81ff31..32560d8 100644
+--- a/larament/app/Providers/Filament/AdminPanelProvider.php
++++ b/larament/app/Providers/Filament/AdminPanelProvider.php
+@@ -50,6 +50,10 @@ public function panel(Panel $panel): Panel
+                     ? view('filament.labels.print-script')->render()
+                     : '',
+             )
++            ->renderHook(
++                PanelsRenderHook::SIDEBAR_NAV_START,
++                fn (): string => view('filament.sidebar.collapse-controls')->render(),
++            )
+             ->brandName(config('app.name', 'Turbo'))
+             ->brandLogo('/images/turbo_logo.png')
+             ->brandLogoHeight('2rem')
+diff --git a/larament/resources/views/filament/sidebar/collapse-controls.blade.php b/larament/resources/views/filament/sidebar/collapse-controls.blade.php
+new file mode 100644
+index 0000000..6b9e2c8
+--- /dev/null
++++ b/larament/resources/views/filament/sidebar/collapse-controls.blade.php
+@@ -0,0 +1,32 @@
++<div
++    x-cloak
++    x-data="{}"
++    x-show="$store.sidebar.isOpen"
++    style="margin-block-end: -0.75rem;"
++>
++    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
++        <x-filament::link
++            tag="button"
++            type="button"
++            color="gray"
++            size="xs"
++            icon="heroicon-m-chevron-up"
++            aria-label="طي جميع مجموعات القائمة"
++            x-on:click="$store.sidebar.collapsedGroups = [...new Set(Array.from(($el.closest('nav') ?? document).querySelectorAll('.fi-sidebar-group.fi-collapsible')).map((el) => el.dataset.groupLabel).filter((label) => typeof label === 'string' && label.trim().length > 0))]"
++        >
++            طي الكل
++        </x-filament::link>
++
++        <x-filament::link
++            tag="button"
++            type="button"
++            color="gray"
++            size="xs"
++            icon="heroicon-m-chevron-down"
++            aria-label="توسيع جميع مجموعات القائمة"
++            x-on:click="$store.sidebar.collapsedGroups = []"
++        >
++            توسيع الكل
++        </x-filament::link>
++    </div>
++</div>
+diff --git a/larament/tests/Feature/Filament/SidebarCollapseControlsTest.php b/larament/tests/Feature/Filament/SidebarCollapseControlsTest.php
+new file mode 100644
+index 0000000..f386e82
+--- /dev/null
++++ b/larament/tests/Feature/Filament/SidebarCollapseControlsTest.php
+@@ -0,0 +1,20 @@
++<?php
++
++use App\Models\User;
++
++use function Pest\Laravel\actingAs;
++
++it('renders sidebar collapse and expand all controls on the admin panel', function () {
++    $admin = User::factory()->admin()->create();
++
++    actingAs($admin);
++
++    $this->followingRedirects()
++        ->get('/admin')
++        ->assertOk()
++        ->assertSee('طي الكل')
++        ->assertSee('توسيع الكل')
++        ->assertSee('aria-label="طي جميع مجموعات القائمة"', false)
++        ->assertSee('aria-label="توسيع جميع مجموعات القائمة"', false)
++        ->assertSee('type="button"', false);
++});

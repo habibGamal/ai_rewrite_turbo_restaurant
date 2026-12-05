@@ -6,6 +6,7 @@ use App\Core\Orders\GuestStats;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Orders\PaymentMethodCatalog;
+use App\Services\FeatureService;
 use App\Services\Reports\Channels\ChannelReportFilters;
 use App\Services\Reports\ReportOrderTypesService;
 use App\Services\Reports\ReportTerminalScope;
@@ -261,7 +262,18 @@ class ChannelPerformanceReportService
 
         $returnsQuery = $this->returns->periodQuery($filters->startDate(), $filters->endDate());
         if ($filters->channels !== []) {
-            $returnsQuery->whereIn('order_returns.order_id', Order::query()->whereIn('type', $filters->channels)->select('id'));
+            $returnsQuery->where(function ($query) use ($filters): void {
+                $query->whereIn('order_returns.order_id', Order::query()->whereIn('type', $filters->channels)->select('id'))
+                    ->orWhere(function ($direct) use ($filters): void {
+                        $direct->whereNull('order_returns.order_id')
+                            ->where(function ($types) use ($filters): void {
+                                $types->whereIn('order_returns.order_type', $filters->channels);
+                                if (in_array(FeatureService::INSTANT_SALE_TYPE, $filters->channels, true)) {
+                                    $types->orWhereNull('order_returns.order_type');
+                                }
+                            });
+                    });
+            });
         }
         $refunds = $this->returns->groupedBy($returnsQuery, SqlDates::day('orr.created_at'));
 

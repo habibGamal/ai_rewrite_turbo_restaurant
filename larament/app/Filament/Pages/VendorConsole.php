@@ -155,12 +155,20 @@ class VendorConsole extends Page implements HasForms, HasTable
                                 ->label($feature->label())
                                 ->helperText($feature->helperText())
                                 ->inline(false)
-                                ->live($feature === OptionalFeature::MULTI_TERMINAL),
+                                ->live(condition: in_array($feature, [OptionalFeature::MULTI_TERMINAL, OptionalFeature::RETURNS], true)),
                             array_values(array_filter(
                                 OptionalFeature::standalone(),
-                                fn (OptionalFeature $feature): bool => $feature !== OptionalFeature::TERMINAL_SEPARATION,
+                                fn (OptionalFeature $feature): bool => ! in_array($feature, [
+                                    OptionalFeature::TERMINAL_SEPARATION,
+                                    OptionalFeature::DIRECT_ITEM_RETURNS,
+                                ], true),
                             )),
                         )),
+                        Toggle::make('features.'.OptionalFeature::DIRECT_ITEM_RETURNS->value)
+                            ->label(OptionalFeature::DIRECT_ITEM_RETURNS->label())
+                            ->helperText(OptionalFeature::DIRECT_ITEM_RETURNS->helperText())
+                            ->inline(false)
+                            ->visible(fn (Get $get): bool => (bool) $get('features.'.OptionalFeature::RETURNS->value)),
                         TextInput::make('max_terminals')
                             ->label(SettingKey::MAX_TERMINALS->label())
                             ->helperText(SettingKey::MAX_TERMINALS->helperText())
@@ -208,6 +216,9 @@ class VendorConsole extends Page implements HasForms, HasTable
                 $featureStates = [];
                 foreach (OptionalFeature::standalone() as $feature) {
                     $featureStates[$feature->value] = (bool) ($data['features'][$feature->value] ?? false);
+                }
+                if (! ($featureStates[OptionalFeature::RETURNS->value] ?? false)) {
+                    $featureStates[OptionalFeature::DIRECT_ITEM_RETURNS->value] = false;
                 }
                 $service->updateFeatures($featureStates, $actorId);
 

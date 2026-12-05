@@ -51,6 +51,7 @@ enum SettingKey: string
     case FEATURE_DOCUMENT_BARCODES_ENABLED = 'feature_document_barcodes_enabled';
     case FEATURE_DEFERRED_PAYMENT_ENABLED = 'feature_deferred_payment_enabled';
     case FEATURE_RETURNS_ENABLED = 'feature_returns_enabled';
+    case FEATURE_DIRECT_ITEM_RETURNS_ENABLED = 'feature_direct_item_returns_enabled';
     case FEATURE_CLOSED_SHIFT_EDITS_ENABLED = 'feature_closed_shift_edits_enabled';
     case FEATURE_AI_ASSISTANT_ENABLED = 'feature_ai_assistant_enabled';
     case FEATURE_AI_QUERIES_ENABLED = 'feature_ai_queries_enabled';
@@ -121,6 +122,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => 'false',
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => 'false',
             self::FEATURE_RETURNS_ENABLED => 'false',
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => 'false',
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => 'false',
             self::FEATURE_AI_ASSISTANT_ENABLED => 'false',
             self::FEATURE_AI_QUERIES_ENABLED => 'false',
@@ -190,6 +192,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => self::storedBooleanRules(),
             self::FEATURE_RETURNS_ENABLED => self::storedBooleanRules(),
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => self::storedBooleanRules(),
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => self::storedBooleanRules(),
             self::FEATURE_AI_ASSISTANT_ENABLED => self::storedBooleanRules(),
             self::FEATURE_AI_QUERIES_ENABLED => self::storedBooleanRules(),
@@ -258,6 +261,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => 'إظهار الباركود وطباعة الملصقات في المستندات',
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => 'تفعيل الدفع الآجل',
             self::FEATURE_RETURNS_ENABLED => 'تفعيل مرتجعات المبيعات',
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => 'تفعيل المرتجع بدون فاتورة (بالباركود)',
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => 'إعادة فتح الورديات المغلقة وتعديل مصروفاتها وإيراداتها',
             self::FEATURE_AI_ASSISTANT_ENABLED => 'المساعد الذكي (ربط ChatGPT وClaude وGemini ببيانات المتجر)',
             self::FEATURE_AI_QUERIES_ENABLED => 'الاستعلامات المباشرة للمساعد الذكي (للمدير والدعم الفني)',
@@ -326,6 +330,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => 'عمود الباركود في فواتير الشراء ومرتجع المشتريات وأذون الصرف وأذون التحويل وسجلات التالف، وزر «طباعة ملصقات» في الأربعة الأولى. زر الطباعة يحتاج تفعيل طباعة ملصقات الباركود.',
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => 'إنهاء الطلب بدفع جزئي أو دون دفع وتسجيل المتبقي آجلاً، وتبويب «تحصيل الآجل» في الكاشير، وصفحة حسابات الشركات، وبطاقات الآجل وجداوله في التقارير.',
             self::FEATURE_RETURNS_ENABLED => 'مرتجع واستبدال من نقطة البيع ومن لوحة التحكم، وصفحة مرتجعات الطلبات، وتقرير المرتجعات، وبطاقات المرتجعات وأعمدتها في التقارير، وباركود رقم الطلب في الإيصال. لا يؤثر في مرتجع المشتريات.',
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => 'يسمح بإرجاع الأصناف بمسح الباركود في شاشة البيع المباشر دون الرجوع لفاتورة أصلية، مع إمكانية تعديل قيمة الرد للقطعة. يتطلب تفعيل «مرتجعات المبيعات» وصلاحية «مرتجع بدون فاتورة».',
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => 'يسمح من صفحة «مصروفات وإيرادات الورديات» بإضافة مصروفات وإيرادات وردية مغلقة أو تعديلها أو حذفها، مع سبب إلزامي وسجل للتعديل وإعادة حساب النقدية المتوقعة. يحتاج المستخدم أيضاً صلاحية «تعديل مصروفات وإيرادات الورديات المغلقة». عند الإيقاف تُعرض الورديات المغلقة للاطلاع فقط.',
             self::FEATURE_AI_ASSISTANT_ENABLED => 'يتيح للمستخدمين الذين يملكون صلاحية «استخدام المساعد الذكي» ربط تطبيقات الذكاء الاصطناعي (ChatGPT وClaude وGemini) ببيانات المتجر للاطلاع فقط وتحليل المبيعات والأصناف، عبر الرابط /mcp/pos. لا يرى المساعد إلا التقارير التي يملك المستخدم صلاحيتها، ولا يستطيع تعديل أي بيانات.',
             self::FEATURE_AI_QUERIES_ENABLED => 'يضيف إلى المساعد الذكي أداة تقرأ البيانات باستعلامات SELECT مباشرة على جداول عرض مخصصة (ai_*) للأسئلة التي لا تغطيها الأدوات الجاهزة. تظهر للمدير والدعم الفني فقط، ولا تصل إلى المستخدمين أو كلمات المرور أو الإعدادات أو أرقام الهواتف، ولكل استعلام حد زمني قدره 5 ثوانٍ وحد أقصى قدره 500 صف، ويُسجَّل في سجل المساعد الذكي.',
@@ -394,6 +399,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => 'تفعيل',
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => 'تفعيل',
             self::FEATURE_RETURNS_ENABLED => 'تفعيل',
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => 'تفعيل',
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => 'تفعيل',
             self::FEATURE_AI_ASSISTANT_ENABLED => 'تفعيل',
             self::FEATURE_AI_QUERIES_ENABLED => 'تفعيل',
@@ -452,6 +458,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_RETURNS_ENABLED => self::isStoredBoolean($value),
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_AI_ASSISTANT_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_AI_QUERIES_ENABLED => self::isStoredBoolean($value),
@@ -498,6 +505,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED,
             self::FEATURE_DEFERRED_PAYMENT_ENABLED,
             self::FEATURE_RETURNS_ENABLED,
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED,
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED,
             self::FEATURE_AI_ASSISTANT_ENABLED,
             self::FEATURE_AI_QUERIES_ENABLED,
@@ -523,6 +531,7 @@ enum SettingKey: string
             self::FEATURE_DOCUMENT_BARCODES_ENABLED => true,
             self::FEATURE_DEFERRED_PAYMENT_ENABLED => true,
             self::FEATURE_RETURNS_ENABLED => true,
+            self::FEATURE_DIRECT_ITEM_RETURNS_ENABLED => true,
             self::FEATURE_CLOSED_SHIFT_EDITS_ENABLED => true,
             self::FEATURE_AI_ASSISTANT_ENABLED => true,
             self::FEATURE_AI_QUERIES_ENABLED => true,

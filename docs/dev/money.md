@@ -91,8 +91,17 @@ Custom tax rules (`OptionalFeature::TAX_RULES`, `feature_tax_rules_enabled`) add
 - Fee and equipment lines can be refunded too by `OrderReturnService` (`order_fee_id` / `order_equipment_id` on `order_return_items`).
 - An exchange is a return plus a new instant sale in the same transaction; the refund is first applied as a credit tender. A card exchange sends the exact difference; split tenders above the total give the extra back from cash; totals compare at 2 decimals. The exchange order's receipt is printed.
 - Refunds count in the shift that **paid** them (shift reports) or on the refund date (date reports). Current and period shift reports feature a dedicated returns table.
-- Permissions: `order.return`, `order.return_without_restock`, `order.return_any_age`, `view_returns_report`.
+- Permissions: `order.return`, `order.direct_return`, `order.return_without_restock`, `order.return_any_age`, `view_returns_report`.
 - Report helpers: `App\Services\Reports\ReturnsAggregates` (return item lines store `order_return_items.tax_amount`, and `profitImpactSql()` excludes it from profit impact).
+
+### Direct barcode returns («مرتجع بدون فاتورة»)
+
+`App\Services\Orders\Instant\DirectReturnService` (endpoint `POST /pos/direct-returns`, `InstantReturnController::storeDirect`) processes unreferenced barcode returns from Direct Sale (`InstantSaleTab` → `ReturnsModal` barcode mode):
+
+- **Gating**: requires `OptionalFeature::DIRECT_ITEM_RETURNS` (`feature_direct_item_returns_enabled`, which strictly requires `OptionalFeature::RETURNS` as its parent in `FeatureService`) and the `order.direct_return` permission (off for the default `cashier` role).
+- **Schema (`order_returns`, `order_return_items`)**: `order_returns.order_id` is nullable (`null` = direct return), with `order_type` (defaults to `instant_sale`) and unique `client_uuid` for idempotency. `order_return_items` adds nullable `product_id`, `default_unit_price` (sell price snapshot when scanned), `unit_price` (final per-piece refund price, any positive value), and `unit_cost` (restock cost snapshot).
+- **Stock & tax**: always restocks active `Consumable` / `Manufactured` items (`RawMaterial` and inactive products are rejected) via `OrderStockConversionService::restockDirectReturnItems()` into `StockWarehouseResolver::forTerminal()`, records `tax_amount = 0`, does not print a receipt, does not dispatch `OrderReturned`, and logs price modifications (`default_unit_price` vs. `unit_price`).
+- **Reports & sync**: `ReturnsAggregates` uses `LEFT JOIN`s and `isItemLineSql()`, `productIdSql()`, `orderTypeSql()` (defaulting to `instant_sale`), and `COALESCE(ori.unit_cost, roi.cost, 0)` so shift cash, channel performance, product returns, and `OrderReturnBuilder` sync payloads include direct returns seamlessly. Admin screens (`OrderReturnResource`, `ReturnedItemsRelationManager`, `ReturnLinesTable`, `ShiftReturnsTable`) badge unreferenced returns as «مرتجع بدون فاتورة» and surface edited unit prices.
 
 ## Multiple terminals & drawer sessions
 

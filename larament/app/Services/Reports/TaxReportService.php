@@ -383,10 +383,13 @@ class TaxReportService
             ->get()
             ->keyBy(fn ($row): string => (string) $row->order_type);
 
+        $orderTypeSql = ReturnsAggregates::orderTypeSql();
+
         $refundedRows = $this->returnLinesQuery($startDate, $endDate, $shiftIds)
-            ->select('ro.type as order_type')
+            ->where('ori.tax_amount', '>', 0)
+            ->selectRaw("{$orderTypeSql} as order_type")
             ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunded')
-            ->groupBy('ro.type')
+            ->groupBy('order_type')
             ->pluck('tax_refunded', 'order_type')
             ->all();
 

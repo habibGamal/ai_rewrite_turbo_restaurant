@@ -52,7 +52,7 @@ class ProductDetailReportService
 
         $returns = app(ProductsSalesReportService::class)
             ->productReturnsQuery($startDate, $endDate, $shiftIds)
-            ->where('roi.product_id', $productId)
+            ->whereRaw(ReturnsAggregates::productIdSql().' = ?', [$productId])
             ->first();
 
         $quantity = (float) $row->quantity;

@@ -59,33 +59,52 @@ class ReturnsAggregates
 
     /**
      * Returned item lines (not fees or equipment) joined to the original order
-     * and its item, for grouping by product.
+     * (when present) and its item, for grouping by product.
      */
     public function linesQuery(QueryBuilder $returns): QueryBuilder
     {
         return DB::table('order_return_items as ori')
             ->joinSub((clone $returns)->select('order_returns.*'), 'orr', 'orr.id', '=', 'ori.order_return_id')
-            ->join('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
-            ->join('orders as ro', 'ro.id', '=', 'orr.order_id');
+            ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
+            ->leftJoin('orders as ro', 'ro.id', '=', 'orr.order_id')
+            ->whereRaw(self::isItemLineSql('ori'));
     }
 
     /**
      * Every returned line (items, fees and equipment) joined to the original
-     * order, for grouping by an order attribute (type, hour, date...). roi is
-     * null on fee and equipment lines.
+     * order (when present), for grouping by an order attribute (type, hour, date...).
+     * roi is null on fee, equipment, and direct barcode return lines.
      */
     public function allLinesQuery(QueryBuilder $returns): QueryBuilder
     {
         return DB::table('order_return_items as ori')
             ->joinSub((clone $returns)->select('order_returns.*'), 'orr', 'orr.id', '=', 'ori.order_return_id')
             ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
-            ->join('orders as ro', 'ro.id', '=', 'orr.order_id');
+            ->leftJoin('orders as ro', 'ro.id', '=', 'orr.order_id');
+    }
+
+    /** SQL: true when a return line represents a product (order item or direct barcode return). */
+    public static function isItemLineSql(string $items = 'ori'): string
+    {
+        return "({$items}.order_item_id IS NOT NULL OR {$items}.product_id IS NOT NULL)";
+    }
+
+    /** SQL: product ID for both order-linked and direct barcode return item lines. */
+    public static function productIdSql(string $items = 'ori', string $orderItems = 'roi'): string
+    {
+        return "COALESCE({$items}.product_id, {$orderItems}.product_id)";
+    }
+
+    /** SQL: order type for a return, falling back to Direct Sale for unreferenced returns. */
+    public static function orderTypeSql(string $orders = 'ro', string $returns = 'orr'): string
+    {
+        return "COALESCE({$orders}.type, {$returns}.order_type, 'instant_sale')";
     }
 
     /** SQL: the line's quantity when it is an item, else 0. */
     public static function itemQuantitySql(string $items = 'ori'): string
     {
-        return "CASE WHEN {$items}.order_item_id IS NOT NULL THEN {$items}.quantity ELSE 0 END";
+        return 'CASE WHEN '.self::isItemLineSql($items)." THEN {$items}.quantity ELSE 0 END";
     }
 
     /**
@@ -129,7 +148,7 @@ class ReturnsAggregates
     /** SQL for one line's profit impact: refund − tax − cost of what went back to stock. */
     public static function profitImpactSql(string $items = 'ori', string $orderItems = 'roi'): string
     {
-        return "{$items}.refund_amount - COALESCE({$items}.tax_amount, 0) - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$orderItems}.cost, 0) ELSE 0 END";
+        return "{$items}.refund_amount - COALESCE({$items}.tax_amount, 0) - CASE WHEN {$items}.restocked = 1 THEN {$items}.quantity * COALESCE({$items}.unit_cost, {$orderItems}.cost, 0) ELSE 0 END";
     }
 
     /**
@@ -145,8 +164,10 @@ class ReturnsAggregates
      */
     public function groupedBy(QueryBuilder $returns, string $expression): array
     {
+        $groupExpression = (string) preg_replace('/\bro\.type\b/', self::orderTypeSql(), $expression);
+
         $rows = $this->allLinesQuery($returns)
-            ->selectRaw("{$expression} as group_key")
+            ->selectRaw("{$groupExpression} as group_key")
             ->selectRaw('COUNT(DISTINCT orr.id) as returns_count')
             ->selectRaw('COALESCE(SUM(ori.refund_amount), 0) as amount')
             ->selectRaw('COALESCE(SUM('.self::profitImpactSql().'), 0) as profit_impact')
@@ -192,15 +213,17 @@ class ReturnsAggregates
 
         $refundMethods = app(PaymentMethodCatalog::class)->summarizeAmounts($amountsByMethod);
 
+        $isItemSql = self::isItemLineSql('ori');
+
         $lines = DB::table('order_return_items as ori')
             ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
             ->whereIn('ori.order_return_id', clone $ids)
             ->selectRaw('COALESCE(SUM('.self::profitImpactSql().'), 0) as profit_impact')
             ->selectRaw('COALESCE(SUM(COALESCE(ori.tax_amount, 0)), 0) as tax_refunds')
-            ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 1 THEN ori.quantity ELSE 0 END), 0) as restocked_qty')
-            ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 0 THEN ori.quantity ELSE 0 END), 0) as damaged_qty')
-            ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL AND ori.restocked = 0 THEN ori.refund_amount ELSE 0 END), 0) as damaged_amount')
-            ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_item_id IS NOT NULL THEN ori.refund_amount ELSE 0 END), 0) as items_refunds')
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$isItemSql} AND ori.restocked = 1 THEN ori.quantity ELSE 0 END), 0) as restocked_qty")
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$isItemSql} AND ori.restocked = 0 THEN ori.quantity ELSE 0 END), 0) as damaged_qty")
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$isItemSql} AND ori.restocked = 0 THEN ori.refund_amount ELSE 0 END), 0) as damaged_amount")
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$isItemSql} THEN ori.refund_amount ELSE 0 END), 0) as items_refunds")
             ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_fee_id IS NOT NULL THEN ori.refund_amount ELSE 0 END), 0) as fees_refunds')
             ->selectRaw('COALESCE(SUM(CASE WHEN ori.order_equipment_id IS NOT NULL THEN ori.refund_amount ELSE 0 END), 0) as equipment_refunds')
             ->first();

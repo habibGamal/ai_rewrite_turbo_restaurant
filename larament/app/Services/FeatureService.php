@@ -54,6 +54,11 @@ class FeatureService
     public function isEnabled(OptionalFeature|SettingKey|string $feature): bool
     {
         $resolved = $this->resolveFeature($feature);
+        $parent = $resolved->requiredParent();
+
+        if ($parent !== null && ! $this->isEnabled($parent)) {
+            return false;
+        }
 
         return $this->settingsService->getBoolean($resolved->settingKey());
     }
@@ -123,6 +128,11 @@ class FeatureService
         return $this->isEnabled(OptionalFeature::RETURNS);
     }
 
+    public function directItemReturnsEnabled(): bool
+    {
+        return $this->isEnabled(OptionalFeature::DIRECT_ITEM_RETURNS);
+    }
+
     /**
      * The manager may reopen a closed shift's money (add, edit or delete its
      * expenses and revenues) from the shift money page.
@@ -163,7 +173,7 @@ class FeatureService
     /**
      * Shared Inertia props for optional features using typed short keys.
      *
-     * @return array{revenues: bool, custom_fees: bool, outsourced_orders: bool, equipment: bool, variants: bool, multi_terminal: bool, terminal_separation: bool, deferred_payment: bool, returns: bool, product_barcodes: bool, tax_rules: bool}
+     * @return array{revenues: bool, custom_fees: bool, outsourced_orders: bool, equipment: bool, variants: bool, multi_terminal: bool, terminal_separation: bool, deferred_payment: bool, returns: bool, direct_item_returns: bool, product_barcodes: bool, tax_rules: bool}
      */
     public function toInertiaProps(): array
     {
@@ -177,6 +187,7 @@ class FeatureService
             'terminal_separation' => $this->terminalSeparationEnabled(),
             'deferred_payment' => $this->deferredPaymentEnabled(),
             'returns' => $this->returnsEnabled(),
+            'direct_item_returns' => $this->directItemReturnsEnabled(),
             'product_barcodes' => $this->productBarcodesEnabled(),
             'tax_rules' => $this->taxRulesEnabled(),
         ];
@@ -197,6 +208,11 @@ class FeatureService
     public function lockAndAssertEnabled(OptionalFeature|SettingKey|string $feature, ?string $message = null): void
     {
         $resolved = $this->resolveFeature($feature);
+        $parent = $resolved->requiredParent();
+        if ($parent !== null) {
+            $this->lockAndAssertEnabled($parent);
+        }
+
         $key = $resolved->value;
 
         $setting = Setting::query()->where('key', $key)->lockForUpdate()->first();
@@ -253,8 +269,34 @@ class FeatureService
                 $normalizedTargets[$feature->value] = SettingKey::parseStoredBoolean($feature->value, $value);
             }
 
+            // Disabling a parent feature (e.g. RETURNS) also disables any active
+            // child feature (e.g. DIRECT_ITEM_RETURNS) so it cannot stay orphaned.
+            foreach (OptionalFeature::cases() as $child) {
+                $parent = $child->requiredParent();
+                if ($parent === null) {
+                    continue;
+                }
+                if (($normalizedTargets[$parent->value] ?? null) === false && ! array_key_exists($child->value, $normalizedTargets)) {
+                    $storedChild = Setting::query()->where('key', $child->value)->lockForUpdate()->first();
+                    $rawChild = $storedChild?->value !== null && $storedChild->value !== ''
+                        ? $storedChild->value
+                        : $child->settingKey()->defaultValue();
+                    if (filter_var($rawChild, FILTER_VALIDATE_BOOLEAN)) {
+                        $normalizedTargets[$child->value] = false;
+                    }
+                }
+            }
+
+            $dependencyKeys = [];
+            foreach ($normalizedTargets as $featureKey => $newValue) {
+                $parent = OptionalFeature::from($featureKey)->requiredParent();
+                if ($newValue && $parent !== null && ! array_key_exists($parent->value, $normalizedTargets)) {
+                    $dependencyKeys[] = $parent->value;
+                }
+            }
+
             $existingRows = Setting::query()
-                ->whereIn('key', array_keys($normalizedTargets))
+                ->whereIn('key', array_values(array_unique([...array_keys($normalizedTargets), ...$dependencyKeys])))
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('key');
@@ -264,6 +306,27 @@ class FeatureService
 
             foreach ($normalizedTargets as $featureKey => $newValue) {
                 $feature = OptionalFeature::from($featureKey);
+                $parent = $feature->requiredParent();
+                if ($newValue && $parent !== null) {
+                    if (array_key_exists($parent->value, $normalizedTargets)) {
+                        $parentEnabled = $normalizedTargets[$parent->value];
+                    } else {
+                        $parentRow = $existingRows->get($parent->value);
+                        $rawParent = $parentRow?->value !== null && $parentRow->value !== ''
+                            ? $parentRow->value
+                            : $parent->settingKey()->defaultValue();
+                        $parentEnabled = filter_var($rawParent, FILTER_VALIDATE_BOOLEAN);
+                    }
+
+                    if (! $parentEnabled) {
+                        $message = 'يجب تفعيل «'.$parent->label().'» أولاً قبل تفعيل هذه الميزة.';
+                        $errors['data.'.$featureKey] = $message;
+                        $errors[$featureKey] = $message;
+
+                        continue;
+                    }
+                }
+
                 $existingRow = $existingRows->get($featureKey);
                 $rawOld = $existingRow?->value !== null && $existingRow->value !== ''
                     ? $existingRow->value

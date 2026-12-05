@@ -132,13 +132,16 @@ final class AiViews
                 'columns' => [],
             ],
             'ai_returns' => [
-                'description' => 'Sales returns (refunds). المرتجعات.',
-                'sql' => 'SELECT r.id, r.order_id, r.shift_id, DATE(COALESCE(s.business_date, r.created_at)) AS business_date, r.user_id AS staff_id, r.total_refund, r.reason, r.reverse_stock, r.created_at FROM order_returns r LEFT JOIN shifts s ON s.id = r.shift_id',
-                'columns' => ['business_date' => 'Business date of the shift that paid the refund.'],
+                'description' => 'Sales returns (refunds), both receipt-linked and unreferenced barcode returns. المرتجعات.',
+                'sql' => 'SELECT r.id, r.order_id, r.order_type, r.shift_id, DATE(COALESCE(s.business_date, r.created_at)) AS business_date, r.user_id AS staff_id, r.total_refund, r.reason, r.reverse_stock, r.created_at FROM order_returns r LEFT JOIN shifts s ON s.id = r.shift_id',
+                'columns' => [
+                    'order_id' => 'Null for direct barcode returns without an original order.',
+                    'business_date' => 'Business date of the shift that paid the refund.',
+                ],
             ],
             'ai_return_items' => [
                 'description' => 'Lines of sales returns.',
-                'sql' => 'SELECT id, order_return_id AS return_id, order_item_id, quantity, refund_amount, restocked FROM order_return_items',
+                'sql' => 'SELECT id, order_return_id AS return_id, order_item_id, product_id, quantity, refund_amount, default_unit_price, unit_price, restocked FROM order_return_items',
                 'columns' => ['restocked' => '1 = put back in stock, 0 = damaged.'],
             ],
             'ai_stock' => [

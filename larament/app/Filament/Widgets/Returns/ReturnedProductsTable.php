@@ -27,15 +27,17 @@ class ReturnedProductsTable extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $productIdSql = ReturnsAggregates::productIdSql();
+
         $perProduct = app(ReturnsAggregates::class)->linesQuery($this->returnsScope())
-            ->select('roi.product_id')
+            ->selectRaw("{$productIdSql} as product_id")
             ->selectRaw('COUNT(DISTINCT orr.id) as returns_count')
             ->selectRaw('SUM(ori.quantity) as returned_quantity')
             ->selectRaw('SUM(CASE WHEN ori.restocked = 1 THEN ori.quantity ELSE 0 END) as restocked_quantity')
             ->selectRaw('SUM(CASE WHEN ori.restocked = 1 THEN 0 ELSE ori.quantity END) as damaged_quantity')
             ->selectRaw('SUM(ori.refund_amount) as refund_amount')
             ->selectRaw('SUM(COALESCE(ori.tax_amount, 0)) as tax_amount')
-            ->groupBy('roi.product_id');
+            ->groupByRaw($productIdSql);
 
         return $table
             ->query(

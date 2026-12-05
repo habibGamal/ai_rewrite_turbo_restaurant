@@ -17,6 +17,8 @@ class ReturnRules
 {
     public const PERMISSION = 'order.return';
 
+    public const DIRECT_RETURN = 'order.direct_return';
+
     public const WITHOUT_RESTOCK = 'order.return_without_restock';
 
     public const ANY_AGE = 'order.return_any_age';
@@ -54,6 +56,11 @@ class ReturnRules
     public function canSkipRestock(?User $user): bool
     {
         return $user !== null && $user->can(self::WITHOUT_RESTOCK);
+    }
+
+    public function canDirectReturn(?User $user): bool
+    {
+        return $user !== null && $user->can(self::DIRECT_RETURN);
     }
 
     /**

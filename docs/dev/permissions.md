@@ -28,6 +28,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `order.apply_discount` | تطبيق خصم على الطلبات والأصناف |
 | `order.change_items` | تعديل وحذف الأصناف بعد حفظ الطلب |
 | `order.return` | مرتجع واستبدال من نقطة البيع |
+| `order.direct_return` | مرتجع بدون فاتورة (بالباركود) من البيع المباشر (feature: `OptionalFeature::DIRECT_ITEM_RETURNS`, not granted to `cashier` by default) |
 | `order.return_without_restock` | مرتجع تالف (بدون إرجاع للمخزن) |
 | `order.return_any_age` | مرتجع طلبات أقدم من الحد المسموح |
 | `order.add_fees` / `order.remove_fees` | إضافة / حذف رسوم إضافية |

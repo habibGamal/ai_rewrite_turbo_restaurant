@@ -7,6 +7,7 @@ use App\Enums\ProductType;
 use App\Models\InventoryItemMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Models\ProductComponent;
 use App\Services\StockService;
@@ -132,7 +133,7 @@ class OrderStockConversionService
         $optimized = [];
 
         foreach ($stockItems as $item) {
-            unset($item['order_item_id']);
+            unset($item['order_item_id'], $item['line_index']);
             $key = $item['product_id'].':'.($item['warehouse_id'] ?? 0);
 
             if (isset($optimized[$key])) {
@@ -143,6 +144,88 @@ class OrderStockConversionService
         }
 
         return array_values($optimized);
+    }
+
+    /**
+     * Restock unreferenced barcode return lines into the current terminal/product
+     * warehouse at current unit cost and return each line's effective unit cost.
+     *
+     * @param  array<int, array{product: Product, quantity: float}>  $lines
+     * @return array<int, float> unit cost keyed by $lines index
+     */
+    public function restockDirectReturnItems(array $lines, ?int $terminalId, OrderReturn $reference): array
+    {
+        $contributions = [];
+        $unitCosts = [];
+
+        foreach ($lines as $index => $line) {
+            $product = $line['product'];
+            $quantity = (float) $line['quantity'];
+            $unitCosts[$index] = round((float) $product->cost, 4);
+            $warehouseId = $this->warehouses()->forTerminal($product, $terminalId);
+
+            if ($product->type === ProductType::Manufactured) {
+                foreach ($this->getManufacturedProductComponents($product, $quantity, $warehouseId) as $component) {
+                    $contributions[] = $component + ['line_index' => $index];
+                }
+            } elseif ($product->type === ProductType::Consumable) {
+                $contributions[] = [
+                    'line_index' => $index,
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'warehouse_id' => $warehouseId,
+                ];
+            }
+        }
+
+        if ($contributions === []) {
+            return $unitCosts;
+        }
+
+        $movements = $this->stockService->addStock(
+            $this->optimizeStockItems($contributions),
+            MovementReason::ORDER_RETURN,
+            $reference,
+        );
+        $lineTotals = $this->allocateMovementCosts($contributions, $movements, 'line_index');
+
+        foreach ($lines as $index => $line) {
+            $quantity = (float) $line['quantity'];
+            if (array_key_exists($index, $lineTotals) && $quantity > 0) {
+                $unitCosts[$index] = round($lineTotals[$index] / $quantity, 4);
+            }
+        }
+
+        return $unitCosts;
+    }
+
+    /**
+     * Allocate each stock movement's total cost across contributing lines sharing (product_id, warehouse_id).
+     *
+     * @param  array<int, array<string, mixed>>  $contributions
+     * @param  Collection<int, InventoryItemMovement>  $movements
+     * @return array<int, float>
+     */
+    private function allocateMovementCosts(array $contributions, Collection $movements, string $lineKey): array
+    {
+        $byStockLine = collect($contributions)->groupBy(
+            fn (array $line): string => $line['product_id'].':'.$line['warehouse_id'],
+        );
+        $costs = [];
+
+        foreach ($movements as $movement) {
+            $lines = $byStockLine->get($movement->product_id.':'.$movement->warehouse_id, collect());
+            $quantity = (float) $lines->sum('quantity');
+            if ($quantity <= 0) {
+                continue;
+            }
+            foreach ($lines as $line) {
+                $id = (int) $line[$lineKey];
+                $costs[$id] = ($costs[$id] ?? 0.0) + (float) $movement->total_cost * (float) $line['quantity'] / $quantity;
+            }
+        }
+
+        return $costs;
     }
 
     /**
@@ -174,19 +257,7 @@ class OrderStockConversionService
         $movements = $this->stockService->removeStock(
             $this->optimizeStockItems($contributions->all()), MovementReason::ORDER, $order
         );
-        $byStockLine = $contributions->groupBy(fn (array $line): string => $line['product_id'].':'.$line['warehouse_id']);
-        $costs = [];
-        foreach ($movements as $movement) {
-            $lines = $byStockLine->get($movement->product_id.':'.$movement->warehouse_id, collect());
-            $quantity = (float) $lines->sum('quantity');
-            if ($quantity <= 0) {
-                continue;
-            }
-            foreach ($lines as $line) {
-                $id = $line['order_item_id'];
-                $costs[$id] = ($costs[$id] ?? 0) + (float) $movement->total_cost * $line['quantity'] / $quantity;
-            }
-        }
+        $costs = $this->allocateMovementCosts($contributions->all(), $movements, 'order_item_id');
 
         /** @var OrderItem $item */
         foreach ($order->items as $item) {

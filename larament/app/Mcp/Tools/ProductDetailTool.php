@@ -9,6 +9,7 @@ use App\Filament\Pages\Reports\ProductsSalesPerformanceReport;
 use App\Filament\Pages\Reports\StockReport;
 use App\Models\Product;
 use App\Services\FeatureService;
+use App\Services\Reports\ReturnsAggregates;
 use App\Services\Reports\SqlDates;
 use Carbon\Carbon;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -174,8 +175,8 @@ class ProductDetailTool extends BusinessTool
     {
         $row = DB::table('order_return_items as ori')
             ->join('order_returns as orr', 'orr.id', '=', 'ori.order_return_id')
-            ->join('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
-            ->where('roi.product_id', $productId)
+            ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
+            ->whereRaw(ReturnsAggregates::productIdSql().' = ?', [$productId])
             ->whereBetween('orr.created_at', [Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay()])
             ->selectRaw('COALESCE(SUM(ori.quantity), 0) as qty, COALESCE(SUM(ori.refund_amount), 0) as amount')
             ->first();

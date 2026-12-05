@@ -17,6 +17,7 @@ enum OptionalFeature: string
     case DOCUMENT_BARCODES = 'feature_document_barcodes_enabled';
     case DEFERRED_PAYMENT = 'feature_deferred_payment_enabled';
     case RETURNS = 'feature_returns_enabled';
+    case DIRECT_ITEM_RETURNS = 'feature_direct_item_returns_enabled';
     case TERMINAL_SEPARATION = 'feature_terminal_separation_enabled';
     case CLOSED_SHIFT_EDITS = 'feature_closed_shift_edits_enabled';
     case AI_ASSISTANT = 'feature_ai_assistant_enabled';
@@ -38,6 +39,7 @@ enum OptionalFeature: string
             self::DOCUMENT_BARCODES => SettingKey::FEATURE_DOCUMENT_BARCODES_ENABLED,
             self::DEFERRED_PAYMENT => SettingKey::FEATURE_DEFERRED_PAYMENT_ENABLED,
             self::RETURNS => SettingKey::FEATURE_RETURNS_ENABLED,
+            self::DIRECT_ITEM_RETURNS => SettingKey::FEATURE_DIRECT_ITEM_RETURNS_ENABLED,
             self::TERMINAL_SEPARATION => SettingKey::FEATURE_TERMINAL_SEPARATION_ENABLED,
             self::CLOSED_SHIFT_EDITS => SettingKey::FEATURE_CLOSED_SHIFT_EDITS_ENABLED,
             self::AI_ASSISTANT => SettingKey::FEATURE_AI_ASSISTANT_ENABLED,
@@ -85,6 +87,7 @@ enum OptionalFeature: string
             self::DOCUMENT_BARCODES => 'document_barcodes',
             self::DEFERRED_PAYMENT => 'deferred_payment',
             self::RETURNS => 'returns',
+            self::DIRECT_ITEM_RETURNS => 'direct_item_returns',
             self::TERMINAL_SEPARATION => 'terminal_separation',
             self::CLOSED_SHIFT_EDITS => 'closed_shift_edits',
             self::AI_ASSISTANT => 'ai_assistant',
@@ -174,6 +177,9 @@ enum OptionalFeature: string
                 'order.return_without_restock',
                 'order.return_any_age',
             ],
+            self::DIRECT_ITEM_RETURNS => [
+                'order.direct_return',
+            ],
             self::MULTI_TERMINAL => [
                 'terminal.open',
                 'terminal.close',
@@ -200,12 +206,24 @@ enum OptionalFeature: string
             self::DOCUMENT_BARCODES => 'ميزة الباركود في المستندات غير مفعلة حالياً.',
             self::DEFERRED_PAYMENT => 'ميزة الدفع الآجل غير مفعلة حالياً.',
             self::RETURNS => 'ميزة المرتجعات غير مفعلة حالياً.',
+            self::DIRECT_ITEM_RETURNS => 'ميزة المرتجع بدون فاتورة غير مفعلة حالياً.',
             self::TERMINAL_SEPARATION => 'ميزة فصل منافذ البيع غير مفعلة حالياً.',
             self::CLOSED_SHIFT_EDITS => 'ميزة تعديل الورديات المغلقة غير مفعلة حالياً.',
             self::AI_ASSISTANT => 'ميزة المساعد الذكي غير مفعلة حالياً.',
             self::AI_QUERIES => 'ميزة الاستعلامات المباشرة للمساعد الذكي غير مفعلة حالياً.',
             self::PRODUCT_BARCODES => 'ميزة إظهار باركود الأصناف غير مفعلة حالياً.',
             self::TAX_RULES => 'ميزة الضرائب المخصصة غير مفعلة حالياً.',
+        };
+    }
+
+    /**
+     * Parent feature that must also be active for this feature to work.
+     */
+    public function requiredParent(): ?self
+    {
+        return match ($this) {
+            self::DIRECT_ITEM_RETURNS => self::RETURNS,
+            default => null,
         };
     }
 
@@ -231,6 +249,7 @@ enum OptionalFeature: string
             'document_barcodes' => self::DOCUMENT_BARCODES,
             'deferred_payment' => self::DEFERRED_PAYMENT,
             'returns' => self::RETURNS,
+            'direct_item_returns' => self::DIRECT_ITEM_RETURNS,
             'terminal_separation' => self::TERMINAL_SEPARATION,
             'closed_shift_edits' => self::CLOSED_SHIFT_EDITS,
             'ai_assistant' => self::AI_ASSISTANT,

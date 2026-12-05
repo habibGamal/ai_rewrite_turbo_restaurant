@@ -132,7 +132,7 @@ class ReturnsAnalysisTool extends BusinessTool
     {
         if ($group === 'product') {
             return $this->returns->linesQuery($returns)
-                ->join('products', 'products.id', '=', 'roi.product_id')
+                ->join('products', 'products.id', '=', DB::raw(ReturnsAggregates::productIdSql()))
                 ->groupBy('products.id', 'products.name')
                 ->select('products.id', 'products.name')
                 ->selectRaw('COUNT(DISTINCT orr.id) as returns_count, SUM(ori.quantity) as qty, SUM(ori.refund_amount) as amount')

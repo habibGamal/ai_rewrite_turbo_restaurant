@@ -313,6 +313,7 @@ class OrderController extends Controller
                 'discount' => $user->can('order.apply_discount'),
                 'changeItems' => $user->can('order.change_items'),
                 'returns' => $user->can(ReturnRules::PERMISSION),
+                'directReturns' => $user->can(ReturnRules::DIRECT_RETURN),
                 'returnWithoutRestock' => $user->can(ReturnRules::WITHOUT_RESTOCK),
             ],
         ];

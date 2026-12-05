@@ -5,7 +5,6 @@ namespace App\Filament\Widgets\Returns;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Models\OrderReturn;
 use App\Models\OrderReturnItem;
-use App\Models\Product;
 use App\Models\Refund;
 use App\Models\User;
 use App\Orders\PaymentMethodCatalog;
@@ -51,10 +50,18 @@ class ReturnLinesTable extends BaseWidget
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
 
-                TextColumn::make('orderReturn.order_id')
+                TextColumn::make('order_reference')
                     ->label('الطلب')
-                    ->formatStateUsing(fn ($state, OrderReturnItem $record) => '#'.$state.' (فاتورة '.(self::header($record)?->order->order_number ?? '-').')')
-                    ->color('primary'),
+                    ->state(function (OrderReturnItem $record): string {
+                        $header = self::header($record);
+                        if ($header === null || $header->order_id === null) {
+                            return 'مرتجع بدون فاتورة';
+                        }
+
+                        return '#'.$header->order_id.' (فاتورة '.($header->order?->order_number ?? '-').')';
+                    })
+                    ->badge(fn (OrderReturnItem $record): bool => self::header($record)?->order_id === null)
+                    ->color(fn (OrderReturnItem $record): string => self::header($record)?->order_id === null ? 'warning' : 'primary'),
 
                 TextColumn::make('orderReturn.shift_id')
                     ->label('الشفت')
@@ -67,22 +74,12 @@ class ReturnLinesTable extends BaseWidget
                 TextColumn::make('line_name')
                     ->label('الصنف')
                     ->state(fn (OrderReturnItem $record): string => $record->lineName())
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $inner) => $inner
-                        ->whereHas('orderItem.product', fn (Builder $product) => $product->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('orderFee', fn (Builder $fee) => $fee->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('orderEquipment', fn (Builder $line) => $line->where('name', 'like', "%{$search}%"))))
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->searchLineName($search))
                     ->weight('medium'),
 
                 ProductBarcodeColumn::make('barcode')
-                    ->state(function (OrderReturnItem $record): ?string {
-                        if ($record->order_item_id === null) {
-                            return null;
-                        }
-                        $product = $record->orderItem?->product;
-
-                        return $product instanceof Product ? $product->barcode : null;
-                    })
-                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::search($query, $search, 'orderItem.product.barcode')),
+                    ->state(fn (OrderReturnItem $record): ?string => $record->resolvedProduct()?->barcode)
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::searchAny($query, $search, ['product.barcode', 'orderItem.product.barcode'])),
 
                 TextColumn::make('quantity')
                     ->label('الكمية')
@@ -91,7 +88,10 @@ class ReturnLinesTable extends BaseWidget
                 TextColumn::make('refund_amount')
                     ->label('قيمة الرد')
                     ->money('EGP')
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->description(fn (OrderReturnItem $record): ?string => $record->isPriceModified()
+                        ? 'تعديل السعر من '.number_format((float) $record->default_unit_price, 2).' إلى '.number_format((float) $record->unit_price, 2)
+                        : null),
 
                 TextColumn::make('tax_amount')
                     ->label('الضريبة المستردة')
@@ -101,8 +101,8 @@ class ReturnLinesTable extends BaseWidget
                 IconColumn::make('restocked')
                     ->label('رجع للمخزن')
                     ->boolean()
-                    ->state(fn (OrderReturnItem $record): ?bool => $record->order_item_id !== null ? (bool) $record->restocked : null)
-                    ->tooltip(fn (OrderReturnItem $record) => $record->order_item_id === null ? 'رسوم أو معدات: لا تمس المخزن' : ($record->restocked ? 'رجع للمخزن' : 'تالف')),
+                    ->state(fn (OrderReturnItem $record): ?bool => $record->kind() === OrderReturnItem::KIND_ITEM ? (bool) $record->restocked : null)
+                    ->tooltip(fn (OrderReturnItem $record) => $record->kind() !== OrderReturnItem::KIND_ITEM ? 'رسوم أو معدات: لا تمس المخزن' : ($record->restocked ? 'رجع للمخزن' : 'تالف')),
 
                 TextColumn::make('refund_method')
                     ->label('طريقة الرد')
@@ -119,7 +119,7 @@ class ReturnLinesTable extends BaseWidget
                 TextColumn::make('exchange')
                     ->label('استبدال')
                     ->badge()
-                    ->state(fn (OrderReturnItem $record) => self::header($record)?->exchange_order_id ? 'استبدال #'.self::header($record)->exchange_order_id : null)
+                    ->state(fn (OrderReturnItem $record) => self::header($record)?->exchange_order_id ? 'استبدال #'.self::header($record)?->exchange_order_id : null)
                     ->color('info'),
 
                 TextColumn::make('orderReturn.reason')
@@ -133,8 +133,8 @@ class ReturnLinesTable extends BaseWidget
                     ->trueLabel('رجع للمخزن')
                     ->falseLabel('تالف')
                     ->queries(
-                        true: fn (Builder $query) => $query->whereNotNull('order_item_id')->where('restocked', true),
-                        false: fn (Builder $query) => $query->whereNotNull('order_item_id')->where('restocked', false),
+                        true: fn (Builder $query) => $query->where(fn (Builder $inner) => $inner->whereNotNull('order_item_id')->orWhereNotNull('product_id'))->where('restocked', true),
+                        false: fn (Builder $query) => $query->where(fn (Builder $inner) => $inner->whereNotNull('order_item_id')->orWhereNotNull('product_id'))->where('restocked', false),
                         blank: fn (Builder $query) => $query,
                     ),
 
@@ -142,7 +142,7 @@ class ReturnLinesTable extends BaseWidget
                     ->label('النوع')
                     ->options(['item' => 'أصناف', 'fee' => 'رسوم إضافية', 'equipment' => 'معدات'])
                     ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
-                        'item' => $query->whereNotNull('order_item_id'),
+                        'item' => $query->where(fn (Builder $inner) => $inner->whereNotNull('order_item_id')->orWhereNotNull('product_id')),
                         'fee' => $query->whereNotNull('order_fee_id'),
                         'equipment' => $query->whereNotNull('order_equipment_id'),
                         default => $query,

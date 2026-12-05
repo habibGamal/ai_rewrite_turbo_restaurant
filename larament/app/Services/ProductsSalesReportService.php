@@ -126,14 +126,16 @@ class ProductsSalesReportService
             'order_returns.terminal_session_id',
         );
 
+        $productIdSql = ReturnsAggregates::productIdSql();
+
         return $aggregates->linesQuery($returns)
-            ->select('roi.product_id')
+            ->selectRaw("{$productIdSql} as product_id")
             ->selectRaw('SUM(ori.quantity) as returned_quantity')
             ->selectRaw('SUM(CASE WHEN ori.restocked = 1 THEN ori.quantity ELSE 0 END) as restocked_quantity')
             ->selectRaw('SUM(CASE WHEN ori.restocked = 1 THEN 0 ELSE ori.quantity END) as damaged_quantity')
             ->selectRaw('SUM(ori.refund_amount) as refund_amount')
             ->selectRaw('SUM('.ReturnsAggregates::profitImpactSql().') as profit_impact')
-            ->groupBy('roi.product_id');
+            ->groupByRaw($productIdSql);
     }
 
     public function getReportOrderTypes(?string $startDate = null, ?string $endDate = null, ?array $shiftIds = null): array

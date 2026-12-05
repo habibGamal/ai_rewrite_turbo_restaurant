@@ -36,15 +36,31 @@ class ReturnedItemsRelationManager extends RelationManager
                 TextColumn::make('line_name')
                     ->label('المنتج')
                     ->state(fn (OrderReturnItem $record): string => $record->lineName())
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $inner) => $inner
-                        ->whereHas('orderItem.product', fn (Builder $product) => $product->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('orderFee', fn (Builder $fee) => $fee->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('orderEquipment', fn (Builder $line) => $line->where('name', 'like', "%{$search}%")))),
-                ProductBarcodeColumn::make('orderItem.product.barcode'),
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->searchLineName($search)),
+                ProductBarcodeColumn::make('barcode')
+                    ->state(fn (OrderReturnItem $record): ?string => $record->resolvedProduct()?->barcode)
+                    ->searchable(query: fn (Builder $query, string $search): Builder => ProductBarcodeColumn::searchAny($query, $search, ['product.barcode', 'orderItem.product.barcode'])),
 
                 TextColumn::make('quantity')
                     ->label('الكمية المرتجعة')
                     ->numeric(),
+
+                TextColumn::make('default_unit_price')
+                    ->label('سعر البيع الافتراضي')
+                    ->state(fn (OrderReturnItem $record): ?float => $record->default_unit_price !== null ? (float) $record->default_unit_price : null)
+                    ->money('EGP')
+                    ->placeholder('-'),
+
+                TextColumn::make('unit_price')
+                    ->label('سعر الرد للقطعة')
+                    ->state(fn (OrderReturnItem $record): ?float => $record->unit_price !== null ? (float) $record->unit_price : null)
+                    ->money('EGP')
+                    ->placeholder('-')
+                    ->badge(fn (OrderReturnItem $record): bool => $record->isPriceModified())
+                    ->color(fn (OrderReturnItem $record): string => $record->isPriceModified() ? 'warning' : 'gray')
+                    ->description(fn (OrderReturnItem $record): ?string => $record->isPriceModified()
+                        ? 'تم التعديل من '.number_format((float) $record->default_unit_price, 2).' ج.م'
+                        : null),
 
                 TextColumn::make('refund_amount')
                     ->label('مبلغ الاسترجاع')

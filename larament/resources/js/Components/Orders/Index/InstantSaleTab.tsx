@@ -133,8 +133,16 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
         [pageProps.paymentMethods, typeCode]
     );
     const categories = instant.categories ?? [];
-    const can = instant.can ?? { discount: false, changeItems: false, returns: false };
-    const canReturn = Boolean(can.returns);
+    const can: NonNullable<InstantTabPayload["can"]> = instant.can ?? {
+        discount: false,
+        changeItems: false,
+        returns: false,
+        directReturns: false,
+        returnWithoutRestock: false,
+    };
+    const canReceiptReturn = Boolean(can.returns);
+    const canDirectReturn = Boolean(can.directReturns) && Boolean(pageProps.features?.direct_item_returns);
+    const canReturn = canReceiptReturn || canDirectReturn;
 
     // A big catalogue arrives as categories only: products found by searching or scanning
     // are kept here so held sales, returns and the cart can use them.
@@ -808,7 +816,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                         </Button>
                         {canReturn && (
                             <Button size="large" icon={<RollbackOutlined />} onClick={() => setReturnsOpen(true)}>
-                                {buttonLabel("مرتجع / استبدال", "returns")}
+                                {buttonLabel(canReceiptReturn ? "مرتجع / استبدال" : "مرتجع بدون فاتورة", "returns")}
                             </Button>
                         )}
                         {can.discount && (
@@ -985,6 +993,8 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                 typeCode={typeCode}
                 paymentMethods={pageProps.paymentMethods}
                 user={user}
+                canReceiptReturn={canReceiptReturn}
+                canDirectReturn={canDirectReturn}
                 canSkipRestock={Boolean(can.returnWithoutRestock)}
                 onDone={onReturnDone}
             />

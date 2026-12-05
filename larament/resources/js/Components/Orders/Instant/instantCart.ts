@@ -88,7 +88,8 @@ export type LookupResult =
 export const lookupProduct = async (
     code: string,
     products: Product[],
-    resolve?: (productId: number) => Promise<Product | null>
+    resolve?: (productId: number) => Promise<Product | null>,
+    allowNameFallback: boolean = true
 ): Promise<LookupResult> => {
     const trimmed = code.trim();
     if (!trimmed) return { ok: false, message: "" };
@@ -115,6 +116,9 @@ export const lookupProduct = async (
     const lower = trimmed.toLowerCase();
     const byBarcode = products.find((p) => p.barcode && p.barcode === trimmed);
     if (byBarcode) return { ok: true, product: byBarcode, quantity: 1 };
+    if (!allowNameFallback) {
+        return { ok: false, message: `لا يوجد منتج بالباركود ${trimmed}` };
+    }
     const exactName = products.find((p) => p.name.toLowerCase() === lower);
     if (exactName) return { ok: true, product: exactName, quantity: 1 };
     const partial = products.filter((p) => p.name.toLowerCase().includes(lower));

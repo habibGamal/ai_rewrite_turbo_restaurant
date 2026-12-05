@@ -46,8 +46,6 @@ class ShiftReturnsTable extends BaseWidget
 
     public function table(Table $table): Table
     {
-        $this->reportTerminal();
-
         return $table
             ->query(
                 $this->reportTerminal()->money(OrderReturn::query(), 'order_returns.terminal_session_id')
@@ -64,11 +62,16 @@ class ShiftReturnsTable extends BaseWidget
                     ->dateTime('d/m H:i')
                     ->sortable(),
 
-                TextColumn::make('order_id')
+                TextColumn::make('order_reference')
                     ->label('الطلب')
-                    ->formatStateUsing(fn ($state, OrderReturn $record) => '#'.$state.' (فاتورة '.($record->order->order_number ?? '-').')')
-                    ->url(fn (OrderReturn $record) => OrderResource::getUrl('view', ['record' => $record->order_id]))
-                    ->color('primary'),
+                    ->state(fn (OrderReturn $record): string => $record->order_id !== null
+                        ? '#'.$record->order_id.' (فاتورة '.($record->order?->order_number ?? '-').')'
+                        : 'مرتجع بدون فاتورة')
+                    ->badge(fn (OrderReturn $record): bool => $record->isDirect())
+                    ->url(fn (OrderReturn $record): ?string => $record->order_id !== null
+                        ? OrderResource::getUrl('view', ['record' => $record->order_id])
+                        : null)
+                    ->color(fn (OrderReturn $record): string => $record->isDirect() ? 'warning' : 'primary'),
 
                 TextColumn::make('lines')
                     ->label('الأصناف')
@@ -81,8 +84,11 @@ class ShiftReturnsTable extends BaseWidget
                             if ($line->order_fee_id === null) {
                                 $text .= ' × '.rtrim(rtrim(number_format((float) $line->quantity, 3, '.', ''), '0'), '.');
                             }
-                            if ($line->order_item_id !== null && ! $line->restocked) {
+                            if ($line->kind() === OrderReturnItem::KIND_ITEM && ! $line->restocked) {
                                 $text .= ' <span class="text-danger-600">(تالف)</span>';
+                            }
+                            if ($line->isPriceModified()) {
+                                $text .= ' <span class="text-warning-600">(تعديل سعر من '.number_format((float) $line->default_unit_price, 2).' إلى '.number_format((float) $line->unit_price, 2).')</span>';
                             }
 
                             return $text.' — '.number_format((float) $line->refund_amount, 2);
@@ -93,7 +99,7 @@ class ShiftReturnsTable extends BaseWidget
 
                 TextColumn::make('quantity')
                     ->label('الكمية')
-                    ->state(fn (OrderReturn $record) => rtrim(rtrim(number_format((float) $record->items->whereNotNull('order_item_id')->sum('quantity'), 3, '.', ''), '0'), '.') ?: '0'),
+                    ->state(fn (OrderReturn $record) => rtrim(rtrim(number_format((float) $record->items->filter(fn (OrderReturnItem $line): bool => $line->kind() === OrderReturnItem::KIND_ITEM)->sum('quantity'), 3, '.', ''), '0'), '.') ?: '0'),
 
                 TextColumn::make('total_refund')
                     ->label('قيمة الرد')

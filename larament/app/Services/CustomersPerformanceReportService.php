@@ -52,6 +52,7 @@ class CustomersPerformanceReportService
             DB::table('order_return_items as ori')
                 ->join('order_returns as orr', 'orr.id', '=', 'ori.order_return_id')
                 ->leftJoin('order_items as roi', 'roi.id', '=', 'ori.order_item_id')
+                ->whereNotNull('orr.order_id')
                 ->select('orr.order_id')
                 ->selectRaw('SUM(ori.refund_amount) as refund')
                 ->selectRaw('SUM(CASE WHEN ori.order_item_id IS NOT NULL THEN ori.quantity ELSE 0 END) as qty')

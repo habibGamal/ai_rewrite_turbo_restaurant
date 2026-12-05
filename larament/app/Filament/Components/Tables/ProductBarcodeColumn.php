@@ -66,6 +66,27 @@ final class ProductBarcodeColumn
     }
 
     /**
+     * Narrow an Eloquent table query to rows matching any of the given barcode relation paths.
+     *
+     * @param  Builder<*>  $query
+     * @param  list<string>  $names
+     * @return Builder<*>
+     */
+    public static function searchAny(Builder $query, string $search, array $names): Builder
+    {
+        return $query->where(function (Builder $inner) use ($search, $names): void {
+            foreach ($names as $index => $name) {
+                $clause = fn (Builder $branch) => self::search($branch, $search, $name);
+                if ($index === 0) {
+                    $clause($inner);
+                } else {
+                    $inner->orWhere($clause);
+                }
+            }
+        });
+    }
+
+    /**
      * @return list<ExportColumn>
      */
     public static function exportWhenEnabled(string $name = 'barcode'): array

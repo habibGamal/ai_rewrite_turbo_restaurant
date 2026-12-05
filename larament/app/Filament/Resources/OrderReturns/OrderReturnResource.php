@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\OrderReturns;
 
+use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Resources\OrderReturns\Pages\ListOrderReturns;
 use App\Filament\Resources\OrderReturns\Pages\ViewOrderReturn;
 use App\Filament\Resources\OrderReturns\RelationManagers\ReturnedItemsRelationManager;
@@ -57,12 +58,20 @@ class OrderReturnResource extends Resource
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('order.order_number')
+                TextColumn::make('order_reference')
                     ->label('رقم الطلب')
-                    ->searchable()
-                    ->sortable()
-                    ->url(fn ($record) => route('filament.admin.resources.orders.view', ['record' => $record->order_id]))
-                    ->color('primary'),
+                    ->state(fn (OrderReturn $record): string => $record->order?->order_number !== null
+                        ? '#'.$record->order->order_number
+                        : 'مرتجع بدون فاتورة')
+                    ->badge(fn (OrderReturn $record): bool => $record->isDirect())
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $inner) => $inner
+                        ->whereHas('order', fn (Builder $order) => $order->where('order_number', 'like', "%{$search}%"))
+                        ->orWhereHas('items', fn (Builder $items) => $items->searchLineName($search)
+                            ->orWhere(fn (Builder $barcode) => ProductBarcodeColumn::searchAny($barcode, $search, ['product.barcode', 'orderItem.product.barcode'])))))
+                    ->url(fn (OrderReturn $record): ?string => $record->order_id !== null
+                        ? route('filament.admin.resources.orders.view', ['record' => $record->order_id])
+                        : null)
+                    ->color(fn (OrderReturn $record): string => $record->isDirect() ? 'warning' : 'primary'),
 
                 TextColumn::make('order.customer.name')
                     ->label('العميل')
@@ -121,6 +130,17 @@ class OrderReturnResource extends Resource
                     ->searchable()
                     ->preload(),
 
+                TernaryFilter::make('direct_return')
+                    ->label('نوع المرتجع')
+                    ->placeholder('الكل')
+                    ->trueLabel('مرتجع بدون فاتورة')
+                    ->falseLabel('مرتجع بفاتورة')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNull('order_id'),
+                        false: fn (Builder $query): Builder => $query->whereNotNull('order_id'),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
+
                 TernaryFilter::make('reverse_stock')
                     ->label('إعادة للمخزون')
                     ->placeholder('الكل')
@@ -145,10 +165,16 @@ class OrderReturnResource extends Resource
                         TextEntry::make('id')
                             ->label('رقم المرتجع'),
 
-                        TextEntry::make('order.order_number')
+                        TextEntry::make('order_reference')
                             ->label('رقم الطلب')
-                            ->url(fn ($record) => route('filament.admin.resources.orders.view', ['record' => $record->order_id]))
-                            ->color('primary'),
+                            ->state(fn (OrderReturn $record): string => $record->order?->order_number !== null
+                                ? '#'.$record->order->order_number
+                                : 'مرتجع بدون فاتورة')
+                            ->badge(fn (OrderReturn $record): bool => $record->isDirect())
+                            ->url(fn (OrderReturn $record): ?string => $record->order_id !== null
+                                ? route('filament.admin.resources.orders.view', ['record' => $record->order_id])
+                                : null)
+                            ->color(fn (OrderReturn $record): string => $record->isDirect() ? 'warning' : 'primary'),
 
                         TextEntry::make('order.customer.name')
                             ->label('العميل')
