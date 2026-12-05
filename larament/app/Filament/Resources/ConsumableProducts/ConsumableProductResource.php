@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ConsumableProducts;
 
 use App\Enums\ProductType;
 use App\Filament\Actions\PrintLabelsAction;
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Filament\Components\Forms\KitchenDisplayFields;
 use App\Filament\Components\Forms\ProductBarcodeFields;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
@@ -17,8 +18,6 @@ use App\Models\Product;
 use App\Services\FeatureService;
 use App\Services\Products\ProductVariantService;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Hidden;
@@ -257,12 +256,12 @@ class ConsumableProductResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
-                DeleteAction::make(),
+                ProductDeleteGuard::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     PrintLabelsAction::bulk(),
-                    DeleteBulkAction::make(),
+                    ProductDeleteGuard::bulk(),
                 ]),
             ]);
     }
