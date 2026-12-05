@@ -2,8 +2,8 @@
 
 namespace App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\Pages;
 
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\RawMaterialProductResource;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -15,7 +15,7 @@ class EditRawMaterialProduct extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            ProductDeleteGuard::delete(),
         ];
     }
 }

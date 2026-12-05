@@ -2,10 +2,10 @@
 
 namespace App\Modules\Manufacturing\Filament\Resources\ManufacturedProducts\Pages;
 
-use App\Modules\Manufacturing\Filament\Resources\ManufacturedProducts\ManufacturedProductResource;
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Models\Product;
+use App\Modules\Manufacturing\Filament\Resources\ManufacturedProducts\ManufacturedProductResource;
 use App\Services\Products\RecipeCycleDetectionService;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -18,7 +18,7 @@ class EditManufacturedProduct extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            ProductDeleteGuard::delete(),
         ];
     }
 

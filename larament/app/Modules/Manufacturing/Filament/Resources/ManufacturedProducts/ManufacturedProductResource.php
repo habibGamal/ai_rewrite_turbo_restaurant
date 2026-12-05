@@ -5,6 +5,7 @@ namespace App\Modules\Manufacturing\Filament\Resources\ManufacturedProducts;
 use App\Enums\ProductType;
 use App\Filament\Actions\Forms\ProductComponentsImporterAction;
 use App\Filament\Actions\PrintLabelsAction;
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Filament\Components\Forms\KitchenDisplayFields;
 use App\Filament\Components\Forms\ProductBarcodeFields;
 use App\Filament\Components\Forms\ProductComponentSelector;
@@ -15,8 +16,6 @@ use App\Models\Product;
 use App\Services\Products\RecipeCycleDetectionService;
 use Closure;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Hidden;
@@ -350,12 +349,12 @@ class ManufacturedProductResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
-                DeleteAction::make(),
+                ProductDeleteGuard::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     PrintLabelsAction::bulk(),
-                    DeleteBulkAction::make(),
+                    ProductDeleteGuard::bulk(),
                 ]),
             ]);
     }

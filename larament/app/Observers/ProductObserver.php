@@ -2,12 +2,14 @@
 
 namespace App\Observers;
 
+use App\Core\Audit\AuditLogger;
 use App\Costing\CostHistoryRecorder;
 use App\Enums\ProductType;
 use App\Models\InventoryItem;
 use App\Models\Product;
 use App\Models\Warehouse;
 use App\Services\Products\ProductBarcodeService;
+use App\Support\ProductDeletionGuard;
 
 class ProductObserver
 {
@@ -84,6 +86,23 @@ class ProductObserver
     }
 
     /**
+     * Refuse to delete a product with history: order_items and the other
+     * history tables cascade on product delete, which wiped past sales.
+     */
+    public function deleting(Product $product): void
+    {
+        app(ProductDeletionGuard::class)->ensureDeletable($product);
+    }
+
+    /**
+     * Keep a record of every deleted product (name, ref, price, cost...).
+     */
+    public function deleted(Product $product): void
+    {
+        AuditLogger::deleted($product, context: 'product');
+    }
+
+    /**
      * Generate a unique product reference
      */
     private function generateProductRef(): string
@@ -101,7 +120,7 @@ class ProductObserver
                 $nextNumber = 1;
             }
 
-            $productRef = 'P'.str_pad($nextNumber, 6, '0', STR_PAD_LEFT);
+            $productRef = 'P'.str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
 
             // Check if this reference already exists
             $exists = Product::where('product_ref', $productRef)->exists();

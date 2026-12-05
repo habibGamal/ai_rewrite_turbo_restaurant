@@ -4,6 +4,7 @@ namespace App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts;
 
 use App\Enums\ProductType;
 use App\Filament\Actions\PrintLabelsAction;
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Filament\Components\Forms\ProductBarcodeFields;
 use App\Filament\Components\Tables\ProductBarcodeColumn;
 use App\Filament\Traits\BelongsToModule;
@@ -15,8 +16,6 @@ use App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\Pages\EditR
 use App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\Pages\ListRawMaterialProducts;
 use App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\Pages\ViewRawMaterialProduct;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Hidden;
@@ -196,12 +195,12 @@ class RawMaterialProductResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
-                DeleteAction::make(),
+                ProductDeleteGuard::delete(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     PrintLabelsAction::bulk(),
-                    DeleteBulkAction::make(),
+                    ProductDeleteGuard::bulk(),
                 ]),
             ]);
     }

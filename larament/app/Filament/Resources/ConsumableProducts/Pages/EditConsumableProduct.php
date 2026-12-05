@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\ConsumableProducts\Pages;
 
+use App\Filament\Actions\ProductDeleteGuard;
 use App\Filament\Resources\ConsumableProducts\ConsumableProductResource;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -15,7 +15,7 @@ class EditConsumableProduct extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            ProductDeleteGuard::delete(),
         ];
     }
 }
