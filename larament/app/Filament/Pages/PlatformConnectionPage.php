@@ -161,12 +161,7 @@ class PlatformConnectionPage extends Page implements HasForms, HasTable
                 ->color('warning')
                 ->action(function (): void {
                     try {
-                        $updated = SyncOutbox::whereNotNull('failed_at')
-                            ->update([
-                                'failed_at' => null,
-                                'attempts' => 0,
-                                'next_attempt_at' => null,
-                            ]);
+                        $updated = SyncOutbox::retryFailed();
 
                         Notification::make()
                             ->title('تمت إعادة جدولة السجلات الفاشلة')

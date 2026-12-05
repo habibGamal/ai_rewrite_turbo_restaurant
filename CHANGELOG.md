@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Fixed «إعادة محاولة الفاشل» on the platform sync page leaving rows that failed with their whole batch (network or HTTP errors) stuck forever: `SyncOutbox::retryFailed()` now also clears `batch_id`. See `docs/dev/platform-sync.md`.
 - The stocktaking create/edit form now shows a «الكمية الأصلية» (system quantity) column next to «الكمية الفعلية» for users with `stocktaking.view_stock_quantity` (and admin / god mode); it was only a hidden field before. See `docs/admin/inventory.md`.
 - Categories list: a main category's «عدد المنتجات» now includes its subcategories' products, and a subcategory without its own kitchen station shows the inherited one, e.g. «بار (موروثة من البار)», instead of «عام». The kitchen station field explains the inheritance. Routing itself is unchanged (it already used the main category's station). See `docs/admin/products.md`.
 - Added the `order_number_mode` setting («الإعدادات العامة» → «ترقيم الطلبات», `App\Enums\OrderNumberMode`): `sequential` (default, unchanged) or `random`, a three-digit number (four digits once those run out) that never repeats within the same shift, across terminals and web orders. Applies to newly opened POS orders only. See `docs/admin/settings.md`.

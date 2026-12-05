@@ -11,7 +11,7 @@ Admin page «ربط المنصة» (`PlatformConnectionPage`): enter «رابط 
 - `App\Sync\SyncOutboxObserver` and explicit `Outbox::record(DocumentType, uuid)` calls write outbox rows inside the business transaction.
 - `platform:sync` (every minute) builds batches with `BuilderRegistry`, gzips them and posts them to `{platform}/api/v1/ingest/batches` with `Authorization: Bearer <token>`, `Idempotency-Key: <batch uuid>`, `X-Schema-Version: 1` and `X-Pos-Version`.
 - `platform:heartbeat` reports health every five minutes; `platform:prune` deletes sent rows older than 30 days.
-- The page offers «مزامنة الآن», «إعادة محاولة الفاشل» and «إعادة إرسال فترة».
+- The page offers «مزامنة الآن», «إعادة محاولة الفاشل» and «إعادة إرسال فترة». «إعادة محاولة الفاشل» (`SyncOutbox::retryFailed()`) clears `failed_at`, `attempts`, `next_attempt_at` and `batch_id`: a row that failed with its whole batch keeps its `batch_id`, and the sender never picks up a row whose batch is no longer pending.
 
 ## Document types
 
