@@ -59,6 +59,24 @@ class SyncOutbox extends Model
     }
 
     /**
+     * Put every failed row back in the queue. The row also leaves its old
+     * batch: a row that failed with its whole batch keeps batch_id, and the
+     * sender only picks up rows without a batch or rows of a pending batch,
+     * so without this reset a retried row would never be sent again.
+     *
+     * @return int number of rows rescheduled
+     */
+    public static function retryFailed(): int
+    {
+        return static::query()->whereNotNull('failed_at')->update([
+            'failed_at' => null,
+            'attempts' => 0,
+            'next_attempt_at' => null,
+            'batch_id' => null,
+        ]);
+    }
+
+    /**
      * Get the batch associated with this outbox entry.
      *
      * @return BelongsTo<SyncBatch, $this>

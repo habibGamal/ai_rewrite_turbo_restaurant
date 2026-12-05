@@ -679,3 +679,45 @@ it('fails and preserves pending batch when document is both accepted and rejecte
         ->and(SyncOutbox::where('doc_uuid', $cat->uuid)->first()->sent_at)->toBeNull()
         ->and(SyncBatch::first()->status)->toBe('pending');
 });
+
+it('resends rows that failed with their whole batch after retryFailed', function () {
+    pairPlatform();
+    Carbon::setTestNow('2026-11-01 10:00:00');
+
+    $category = Category::factory()->create(['name' => 'Cat network failure']);
+    SyncOutbox::where('doc_uuid', $category->uuid)->update(['attempts' => 9]);
+
+    $platformUp = false;
+    Http::fake([
+        '*/api/v1/ingest/batches' => function (Request $request) use (&$platformUp, $category) {
+            if (! $platformUp) {
+                return Http::response('down', 503);
+            }
+
+            return Http::response([
+                'batch_uuid' => $request->header('Idempotency-Key')[0],
+                'accepted' => [$category->uuid],
+                'rejected' => [],
+            ], 202);
+        },
+    ]);
+
+    // 10th failure of the whole batch: the row keeps its batch_id.
+    app(BatchSender::class)->run();
+
+    $row = SyncOutbox::where('doc_uuid', $category->uuid)->first();
+    expect($row->failed_at)->not->toBeNull()
+        ->and($row->batch_id)->not->toBeNull();
+
+    // The next run closes the now empty pending batch.
+    app(BatchSender::class)->run();
+    expect(SyncBatch::find($row->batch_id)->status)->toBe('failed');
+
+    expect(SyncOutbox::retryFailed())->toBe(1);
+
+    $platformUp = true;
+    $result = app(BatchSender::class)->run();
+
+    expect($result->sent)->toBe(1)
+        ->and(SyncOutbox::where('doc_uuid', $category->uuid)->first()->sent_at)->not->toBeNull();
+});
