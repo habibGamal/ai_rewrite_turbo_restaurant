@@ -230,7 +230,7 @@ export interface InstantTabPayload {
     allow_pay_later: boolean;
     require_customer_for_credit: boolean;
   };
-  can: { discount: boolean; changeItems: boolean; returns?: boolean; returnWithoutRestock?: boolean };
+  can: { discount: boolean; changeItems: boolean; returns?: boolean; directReturns?: boolean; returnWithoutRestock?: boolean };
 }
 
 export interface CashierTab {
@@ -426,6 +426,7 @@ export interface FeatureFlags {
   multi_terminal?: boolean;
   deferred_payment?: boolean;
   returns?: boolean;
+  direct_item_returns?: boolean;
   product_barcodes?: boolean;
   tax_rules?: boolean;
 }
