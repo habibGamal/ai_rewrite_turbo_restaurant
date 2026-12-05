@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Customers\RelationManagers;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Orders\OrderTypeCatalog;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -37,6 +38,8 @@ class OrdersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('order_number')
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->columns([
                 TextColumn::make('order_number')
                     ->label('رقم الطلب')
@@ -76,6 +79,10 @@ class OrdersRelationManager extends RelationManager
                 TextColumn::make('user.name')
                     ->label('الكاشير')
                     ->placeholder('غير محدد'),
+
+                OrderTableSearch::tableNumberColumn(hiddenByDefault: true),
+
+                ...OrderTableSearch::notesColumns(),
 
                 TextColumn::make('created_at')
                     ->label('تاريخ الطلب')

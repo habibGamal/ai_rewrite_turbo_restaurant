@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\Order;
 use App\Models\Payment;
@@ -66,6 +67,8 @@ abstract class CreditCollectionsTable extends BaseWidget
 
         return $table
             ->query($query)
+            ->searchable(OrderTableSearch::searchableColumns(orderRelation: 'order', includeOrderNumber: true))
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->extraAttributes(['id' => 'credit_collections_table', 'style' => 'scroll-margin-top: 5rem'])
             ->description('مبالغ تم تحصيلها في هذا التقرير عن طلبات بيعت في شفتات أخرى (الدفع الآجل)')
             ->columns([
@@ -130,6 +133,10 @@ abstract class CreditCollectionsTable extends BaseWidget
                     ->dateTime('d/m/Y H:i')
                     ->color('gray')
                     ->toggleable(),
+
+                OrderTableSearch::tableNumberColumn('order.dine_table_number', hiddenByDefault: true),
+
+                ...OrderTableSearch::notesColumns('order.order_notes', 'order.kitchen_notes'),
 
                 TextColumn::make('created_at')
                     ->label('وقت التحصيل')

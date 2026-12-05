@@ -10,6 +10,7 @@ use App\Models\KitchenTicket;
 use App\Models\KitchenTicketItem;
 use App\Models\KitchenTicketRound;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\Reports\ReportOrderTypesService;
 use Carbon\Carbon;
@@ -150,6 +151,10 @@ class KitchenPerformanceReportService
      *     order_type: string,
      *     order_type_label: string,
      *     customer_name: string|null,
+     *     dine_table_number: string|null,
+     *     order_notes: string|null,
+     *     kitchen_notes: string|null,
+     *     item_notes: string|null,
      *     items_count: int,
      *     rounds_count: int,
      *     kitchen_seconds: float,
@@ -189,6 +194,12 @@ class KitchenPerformanceReportService
             $orderNumber = $order instanceof Order ? $order->order_number : (string) $ticket->order_id;
             $customer = $order instanceof Order ? $order->customer : null;
             $customerName = $customer instanceof Customer ? $customer->name : null;
+            $itemNotes = $order instanceof Order
+                ? $order->items
+                    ->map(fn (OrderItem $item): string => trim((string) $item->notes))
+                    ->filter()
+                    ->implode(' ')
+                : '';
 
             $rows[] = [
                 'ticket_id' => $ticket->id,
@@ -197,6 +208,10 @@ class KitchenPerformanceReportService
                 'order_type' => $type,
                 'order_type_label' => $this->orderTypeLabel($type),
                 'customer_name' => $customerName,
+                'dine_table_number' => $order instanceof Order ? $order->dine_table_number : null,
+                'order_notes' => $order instanceof Order ? $order->order_notes : null,
+                'kitchen_notes' => $order instanceof Order ? $order->kitchen_notes : null,
+                'item_notes' => $itemNotes !== '' ? $itemNotes : null,
                 'items_count' => $activeItems->count(),
                 'rounds_count' => $stats['closed_rounds'],
                 'kitchen_seconds' => $stats['seconds'],
@@ -206,7 +221,7 @@ class KitchenPerformanceReportService
             ];
         }
 
-        /** @var array<int, array{ticket_id: int, order_id: int|null, order_number: string|int|null, order_type: string, order_type_label: string, customer_name: string|null, items_count: int, rounds_count: int, kitchen_seconds: float, late_rounds: int, is_late: bool, first_sent_at: string}> $rows */
+        /** @var array<int, array{ticket_id: int, order_id: int|null, order_number: string|int|null, order_type: string, order_type_label: string, customer_name: string|null, dine_table_number: string|null, order_notes: string|null, kitchen_notes: string|null, item_notes: string|null, items_count: int, rounds_count: int, kitchen_seconds: float, late_rounds: int, is_late: bool, first_sent_at: string}> $rows */
         usort($rows, fn (array $a, array $b): int => $b['kitchen_seconds'] <=> $a['kitchen_seconds']);
 
         return $rows;
@@ -391,8 +406,9 @@ class KitchenPerformanceReportService
                     ->where('status', '!=', KitchenItemStatus::VOIDED->value)
             ))
             ->with([
-                'order:id,type,order_number,customer_id',
+                'order:id,type,order_number,customer_id,dine_table_number,order_notes,kitchen_notes',
                 'order.customer:id,name',
+                'order.items:id,order_id,notes',
                 'rounds.items:id,kitchen_ticket_id,kitchen_ticket_round_id,kitchen_station_id,status,target_minutes',
             ])
             ->get();

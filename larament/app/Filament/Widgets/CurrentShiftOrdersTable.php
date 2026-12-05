@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Filament\Exports\CurrentShiftOrdersExporter;
 use App\Filament\Widgets\Concerns\ScopedOrderPayments;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
@@ -78,6 +79,8 @@ class CurrentShiftOrdersTable extends BaseWidget
 
         return $table
             ->query($query)
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             // Anchor for the report cards: they scroll to this table.
             ->extraAttributes(['id' => 'orders_table', 'style' => 'scroll-margin-top: 5rem'])
             ->headerActions([
@@ -127,6 +130,8 @@ class CurrentShiftOrdersTable extends BaseWidget
                     ->searchable()
                     ->default('غير محدد')
                     ->color('gray'),
+
+                OrderTableSearch::tableNumberColumn(),
 
                 TextColumn::make('sub_total')
                     ->label('المجموع الفرعي')
@@ -191,6 +196,8 @@ class CurrentShiftOrdersTable extends BaseWidget
                     ->placeholder('—')
                     ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled())
                     ->toggleable(),
+
+                ...OrderTableSearch::notesColumns(),
 
                 TextColumn::make('created_at')
                     ->label('وقت الإنشاء')

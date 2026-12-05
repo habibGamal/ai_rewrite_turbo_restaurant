@@ -2,6 +2,7 @@
 
 namespace App\Modules\Restaurant\Filament\Widgets;
 
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\KitchenTicket;
 use App\Orders\OrderTypeCatalog;
@@ -41,6 +42,7 @@ class KitchenPerformanceSlowestOrdersWidget extends BaseWidget
     {
         return $table
             ->query(KitchenTicket::query()->whereRaw('1 = 0'))
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->columns([
                 TextColumn::make('order_number')
                     ->label('رقم الطلب')
@@ -64,6 +66,11 @@ class KitchenPerformanceSlowestOrdersWidget extends BaseWidget
                     ->searchable()
                     ->sortable()
                     ->placeholder('غير محدد'),
+
+                TextColumn::make('dine_table_number')
+                    ->label('رقم الطاولة')
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 TextColumn::make('items_count')
                     ->label('عدد الأصناف')
@@ -94,6 +101,8 @@ class KitchenPerformanceSlowestOrdersWidget extends BaseWidget
                     ->color(fn ($state): string => (int) $state > 0 ? 'danger' : 'success')
                     ->tooltip('عدد الجولات التي تجاوزت الوقت المستهدف لأطول صنف فيها'),
 
+                ...OrderTableSearch::notesColumns(),
+
                 TextColumn::make('first_sent_at')
                     ->label('وقت الإرسال')
                     ->sortable()
@@ -123,11 +132,33 @@ class KitchenPerformanceSlowestOrdersWidget extends BaseWidget
         // Global search
         $search = trim((string) ($this->getTableSearch() ?? ''));
         if ($search !== '') {
-            $searchLower = mb_strtolower($search);
-            $rows = array_values(array_filter($rows, function (array $row) use ($searchLower): bool {
-                return str_contains(mb_strtolower((string) $row['order_number']), $searchLower)
-                    || str_contains(mb_strtolower((string) ($row['customer_name'] ?? '')), $searchLower)
-                    || str_contains(mb_strtolower((string) $row['order_type_label']), $searchLower);
+            $terms = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $rows = array_values(array_filter($rows, function (array $row) use ($terms): bool {
+                $haystack = [
+                    mb_strtolower((string) ($row['order_number'] ?? '')),
+                    mb_strtolower((string) ($row['customer_name'] ?? '')),
+                    mb_strtolower((string) ($row['order_type_label'] ?? '')),
+                    mb_strtolower((string) ($row['dine_table_number'] ?? '')),
+                    mb_strtolower((string) ($row['order_notes'] ?? '')),
+                    mb_strtolower((string) ($row['kitchen_notes'] ?? '')),
+                    mb_strtolower((string) ($row['item_notes'] ?? '')),
+                ];
+
+                foreach ($terms as $term) {
+                    $termLower = mb_strtolower($term);
+                    $matched = false;
+                    foreach ($haystack as $value) {
+                        if ($value !== '' && str_contains($value, $termLower)) {
+                            $matched = true;
+                            break;
+                        }
+                    }
+                    if (! $matched) {
+                        return false;
+                    }
+                }
+
+                return true;
             }));
         }
 
@@ -178,6 +209,9 @@ class KitchenPerformanceSlowestOrdersWidget extends BaseWidget
                 'order_type' => $row['order_type'],
                 'order_type_label' => $row['order_type_label'],
                 'customer_name' => $row['customer_name'],
+                'dine_table_number' => $row['dine_table_number'],
+                'order_notes' => $row['order_notes'],
+                'kitchen_notes' => $row['kitchen_notes'],
                 'items_count' => $row['items_count'],
                 'rounds_count' => $row['rounds_count'],
                 'kitchen_seconds' => $row['kitchen_seconds'],

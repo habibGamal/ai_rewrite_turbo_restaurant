@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Filament\Exports\CashierOrdersTableExporter;
 use App\Models\Order;
 use App\Models\User;
@@ -87,6 +88,8 @@ class CashierOrdersTableWidget extends BaseWidget
 
         return $table
             ->query($query)
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->recordTitleAttribute('order_number')
             ->columns([
                 TextColumn::make('order_number')
@@ -142,6 +145,8 @@ class CashierOrdersTableWidget extends BaseWidget
                     ->placeholder('—')
                     ->searchable()
                     ->toggleable(),
+
+                ...OrderTableSearch::notesColumns(),
 
                 TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')

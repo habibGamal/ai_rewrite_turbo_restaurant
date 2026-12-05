@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ReturnStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\Orders\RelationManagers\ItemsRelationManager;
@@ -72,6 +73,8 @@ class OrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->columns([
                 TextColumn::make('id')
                     ->label('الرقم المرجعي')
@@ -100,6 +103,8 @@ class OrderResource extends Resource
                     ->color(fn (mixed $state): string => app(OrderTypeCatalog::class)->display((string) $state)->color)
                     ->icon(fn (mixed $state): string => app(OrderTypeCatalog::class)->display((string) $state)->icon)
                     ->sortable(),
+
+                OrderTableSearch::tableNumberColumn(),
 
                 TextColumn::make('status')
                     ->label('حالة الطلب')
@@ -143,6 +148,8 @@ class OrderResource extends Resource
                     ->copyMessage('تم نسخ رقم المعاملة')
                     ->copyMessageDuration(1500)
                     ->toggleable(),
+
+                ...OrderTableSearch::notesColumns(),
 
                 TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')

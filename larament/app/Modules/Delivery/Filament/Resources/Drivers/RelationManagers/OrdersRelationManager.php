@@ -3,6 +3,7 @@
 namespace App\Modules\Delivery\Filament\Resources\Drivers\RelationManagers;
 
 use App\Enums\OrderStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Models\Shift;
 use App\Orders\OrderTypeCatalog;
 use Carbon\Carbon;
@@ -71,6 +72,8 @@ class OrdersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('order_number')
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->columns([
                 TextColumn::make('order_number')
                     ->label('رقم الطلب')
@@ -101,6 +104,10 @@ class OrdersRelationManager extends RelationManager
                 TextColumn::make('shift.user.name')
                     ->label('المستخدم')
                     ->default('غير محدد'),
+
+                OrderTableSearch::tableNumberColumn(hiddenByDefault: true),
+
+                ...OrderTableSearch::notesColumns(),
 
                 TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')

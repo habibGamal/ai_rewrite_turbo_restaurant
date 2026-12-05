@@ -4,6 +4,7 @@ namespace App\Modules\WebOrders\Filament\Widgets;
 
 use App\Enums\OrderBehavior;
 use App\Enums\OrderStatus;
+use App\Filament\Components\Tables\OrderTableSearch;
 use App\Models\Order;
 use App\Modules\WebOrders\Filament\Exports\WebOrdersExporter;
 use App\Orders\OrderTypeCatalog;
@@ -66,6 +67,8 @@ class WebOrdersTable extends BaseWidget
 
         return $table
             ->query($query)
+            ->searchable(OrderTableSearch::searchableColumns())
+            ->searchPlaceholder(OrderTableSearch::searchPlaceholder())
             ->headerActions([
                 ExportAction::make()
                     ->label('تصدير الأوردرات')
@@ -209,6 +212,10 @@ class WebOrdersTable extends BaseWidget
                     ->color('gray')
                     ->toggleable(),
 
+                OrderTableSearch::tableNumberColumn(hiddenByDefault: true),
+
+                ...OrderTableSearch::notesColumns(),
+
                 TextColumn::make('created_at')
                     ->label('وقت الإنشاء')
                     ->dateTime('d/m/Y H:i')
@@ -325,7 +332,7 @@ class WebOrdersTable extends BaseWidget
             'id', 'order_number', 'status', 'customer.name', 'customer.phone',
             'web_payment_method', 'transaction_id', 'driver.name', 'sub_total',
             'tax', 'service', 'discount', 'total', 'profit', 'payments',
-            'user.name', 'created_at',
+            'user.name', 'dine_table_number', 'order_notes', 'kitchen_notes', 'created_at',
         ];
 
         $columns = [];

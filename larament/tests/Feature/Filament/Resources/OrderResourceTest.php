@@ -13,7 +13,9 @@ use App\Models\KitchenTicket;
 use App\Models\KitchenTicketItem;
 use App\Models\KitchenTicketRound;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -102,6 +104,43 @@ it('can search by id', function () {
     livewire(ListOrders::class)
         ->searchTable($value)
         ->assertCanSeeTableRecords($records->where('id', $value));
+});
+
+it('can search by customer name, table number, and notes', function () {
+    $matchingCustomer = Customer::factory()->create(['name' => 'أحمد محمد المميز']);
+    $otherCustomer = Customer::factory()->create(['name' => 'عميل آخر']);
+    $product = Product::factory()->create();
+
+    $matchingOrder = Order::factory()->create([
+        'customer_id' => $matchingCustomer->id,
+        'dine_table_number' => 'T-99',
+        'order_notes' => 'ملاحظة طلب خاصة جدا',
+        'kitchen_notes' => 'بدون بصل نهائيا',
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $matchingOrder->id,
+        'product_id' => $product->id,
+        'notes' => 'صنف بدون ملح',
+    ]);
+
+    $otherOrder = Order::factory()->create([
+        'customer_id' => $otherCustomer->id,
+        'dine_table_number' => null,
+        'order_notes' => null,
+        'kitchen_notes' => null,
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $otherOrder->id,
+        'product_id' => $product->id,
+        'notes' => null,
+    ]);
+
+    foreach (['أحمد محمد المميز', 'T-99', 'ملاحظة طلب خاصة جدا', 'بدون بصل نهائيا', 'صنف بدون ملح'] as $term) {
+        livewire(ListOrders::class)
+            ->searchTable($term)
+            ->assertCanSeeTableRecords([$matchingOrder])
+            ->assertCanNotSeeTableRecords([$otherOrder]);
+    }
 });
 
 // Table Filter Tests
