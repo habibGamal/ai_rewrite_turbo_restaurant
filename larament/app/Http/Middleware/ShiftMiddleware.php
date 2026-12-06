@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Captain\CaptainStationService;
 use App\Models\Shift;
 use App\Services\FeatureService;
 use App\Terminals\TerminalSessionResolver;
@@ -14,6 +15,7 @@ class ShiftMiddleware
     public function __construct(
         private readonly FeatureService $features,
         private readonly TerminalSessionResolver $resolver,
+        private readonly CaptainStationService $captainStations,
     ) {}
 
     /**
@@ -54,7 +56,8 @@ class ShiftMiddleware
             return redirect()->route('terminals.open');
         }
 
-        if ($session->user_id !== $request->user()?->getKey()) {
+        // A badge login on a captain station never takes the drawer over.
+        if ($session->user_id !== $request->user()?->getKey() && ! $this->captainStations->skipsHandover($request)) {
             return redirect()->route('terminals.handover');
         }
 

@@ -23,6 +23,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `terminal.close` | إغلاق منفذ البيع الخاص به |
 | `terminal.close_others` | إغلاق منفذ بيع كاشير آخر نيابةً عنه |
 | `terminal.bind_device` | ربط الأجهزة بمنافذ البيع |
+| `captain.manage_devices` | إدارة أجهزة الكابتن (feature-gated by captain mode) |
 | `view_terminals` / `create_terminals` / `update_terminals` | عرض / إضافة / تعديل منافذ البيع |
 | `order.cancel` | إلغاء الطلبات |
 | `order.apply_discount` | تطبيق خصم على الطلبات والأصناف |
@@ -43,7 +44,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 
 Server-side rules enforced in `OrderController::saveOrder`, instant sale, exchanges and web orders: without `order.change_items` a saved line can't be lowered or removed; without `order.apply_discount` no line discount can be added or raised, and a web-order discount is refused. The order-level discount is capped at the items subtotal (100% for percent) in `OrderCalculationService`, so it never eats fees or equipment.
 
-Badge login (`BadgeLoginController`): wrong PINs are counted per user (5 tries, then a 15-minute lock), a successful scan of another badge does not reset the counter, and badge sessions can't open `/profile`.
+Badge login (`BadgeLoginController`): the badge code is the PIN (no second PIN, `users.badge_pin` is unused) and wrong codes are never limited, delayed or locked (ADR 0006, do not add a rate limiter without a new decision). Badge sessions can't open `/profile` or the admin panel.
 
 ## Tab permissions
 

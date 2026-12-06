@@ -10,11 +10,14 @@ export { PartType };
  * while the server prints. A toast says it was sent; a failure is shown when
  * the answer comes.
  */
-export function printReceipt(orderId: number): void {
+export function printReceipt(orderId: number): Promise<void> {
     message.info('تم إرسال طلب الطباعة');
-    axios.post(`/orders/print/${orderId}`).catch((error: any) => {
-        message.error(error?.response?.data?.message || 'حدث خطأ أثناء طباعة الطلب');
-    });
+    return axios.post(`/orders/print/${orderId}`).then(
+        () => undefined,
+        (error: any) => {
+            message.error(error?.response?.data?.message || 'حدث خطأ أثناء طباعة الطلب');
+        },
+    );
 }
 
 export function printOrder(order: Order): void {

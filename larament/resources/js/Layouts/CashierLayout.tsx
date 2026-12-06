@@ -4,6 +4,11 @@ import { User } from "@/types";
 import { useModule } from "@/hooks/useModule";
 import { usePrintAgent } from "@/hooks/usePrintAgent";
 import {
+    endCaptainSession,
+    useCaptainMode,
+    useIdleTimeout,
+} from "@/hooks/useCaptainMode";
+import {
     DollarCircleOutlined,
     LogoutOutlined,
     UserOutlined,
@@ -21,6 +26,7 @@ import {
     Alert,
 } from "antd";
 import { ReactNode, useLayoutEffect, useEffect } from "react";
+import { cashierTheme } from "@/theme/cashierTheme";
 
 const { Header, Content } = Layout;
 const { Title } = Typography;
@@ -32,9 +38,19 @@ interface CashierLayoutProps {
 
 export default function CashierLayout({ children, title }: CashierLayoutProps) {
     const { auth } = usePage().props;
-    const user = auth.user as User;
+    const user = auth.user as User | null;
+    const captain = useCaptainMode();
+    // «وضع الكابتن»: someone is logged in on a captain station.
+    const onStation = Boolean(captain?.station && user);
+
+    // Nobody touched the screen for the idle time: back to the locked screen.
+    useIdleTimeout(onStation, captain?.idleMinutes ?? 2, endCaptainSession);
 
     const logout = () => {
+        if (onStation) {
+            endCaptainSession();
+            return;
+        }
         router.post("/logout", undefined, {
             onFinish: () => {
                 window.location.href = "/admin/login";
@@ -75,7 +91,8 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
             Notification.requestPermission();
         }
 
-        if (!webOrdersEnabled) {
+        // The locked captain screen has no user, so no private channels.
+        if (!webOrdersEnabled || !user) {
             return;
         }
 
@@ -182,7 +199,7 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
                 window.Echo.leave("web-orders");
             }
         };
-    }, [webOrdersEnabled]);
+    }, [webOrdersEnabled, Boolean(user)]);
 
     useEffect(() => {
         // refetch the page when the user clicks the back button
@@ -204,6 +221,21 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
 
     return (
         <Layout className="min-h-screen" dir="rtl">
+            {onStation && (
+                <div
+                    className="flex items-center justify-between bg-gray-800 px-4 py-1 text-white"
+                    data-testid="captain-session-bar"
+                >
+                    <span>
+                        {user?.name}
+                        {captain?.sessionKind === "captain" ? " · دخول كابتن" : " · دخول كامل"}
+                    </span>
+                    <Button size="small" icon={<LogoutOutlined />} onClick={endCaptainSession}>
+                        خروج
+                    </Button>
+                </div>
+            )}
+            {user && (
             <FloatButton.Group shape="circle" style={{ left: 24 }}>
                 <IsAdmin>
                     <FloatButton
@@ -225,6 +257,7 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
                     onClick={logout}
                 />
             </FloatButton.Group>
+            )}
 
             {printAgent.running === false && (
                 <Alert
@@ -245,15 +278,7 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
             <Content className="bg-gray-50">
                 <ConfigProvider
                     direction="rtl"
-                    theme={{
-                        token: {
-                            colorPrimary: "#7E57C2",
-                            colorError: "#cf6679",
-                            fontSize: 18,
-                            // fontFamily: "tajawal",
-                            // lineHeight: 1,
-                        },
-                    }}
+                    theme={cashierTheme}
                 >
                     {children}
                 </ConfigProvider>

@@ -123,9 +123,16 @@ it('tells the web orders module after a new website link is saved', function () 
 
 it('saves the badge code length within its range', function () {
     livewire(Settings::class)
-        ->fillForm([SettingKey::BADGE_CODE_LENGTH->value => '7'])
+        ->fillForm([SettingKey::BADGE_CODE_LENGTH->value => '3'])
         ->call('save')
         ->assertHasFormErrors([SettingKey::BADGE_CODE_LENGTH->value]);
+
+    livewire(Settings::class)
+        ->fillForm([SettingKey::BADGE_CODE_LENGTH->value => '4'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::where('key', SettingKey::BADGE_CODE_LENGTH->value)->first()->value)->toBe('4');
 
     livewire(Settings::class)
         ->assertFormFieldExists(SettingKey::BADGE_CODE_LENGTH->value)

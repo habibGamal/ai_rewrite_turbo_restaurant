@@ -10,6 +10,7 @@ import { orderStatus } from "@/helpers/orderState";
 import useModal from "@/hooks/useModal";
 import ChooseTableForm from "@/Components/Orders/ChooseTableForm";
 import GuestsCountModal from "@/Components/Orders/GuestsCountModal";
+import { endCaptainSession, useCaptainMode } from "@/hooks/useCaptainMode";
 import {
     formatTableLabel,
     resolveTableLabel,
@@ -20,6 +21,7 @@ import { InstantSaleTab } from "./InstantSaleTab";
 import type { CashierTab, Order, OrderDisplay } from "@/types";
 import IfModule from "@/Components/IfModule";
 import { useTerms } from "@/lib/wording";
+import { useCaptainGate } from "@/Components/Captain/CaptainGate";
 
 const webOrderStatus = (status: string) => {
     const statusConfig: Record<string, { color: string; text: string }> = {
@@ -41,7 +43,23 @@ interface OrderTypeTabProps {
 }
 
 export const OrderTypeTab: React.FC<OrderTypeTabProps> = ({ tab, orders, shiftId, active }) => {
+    const gate = useCaptainGate();
+
     if (tab.presentation?.body === "instant") {
+        // Locked captain screen: the sale screen opens after the badge.
+        if (gate.locked) {
+            return (
+                <div className="mt-8 flex flex-col items-center gap-4">
+                    <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description="سجّل دخولك لبدء بيع مباشر"
+                    />
+                    <Button type="primary" size="large" onClick={() => gate.unlock()}>
+                        بدء بيع مباشر
+                    </Button>
+                </div>
+            );
+        }
         if (!tab.instant) {
             return (
                 <Empty
@@ -58,8 +76,21 @@ export const OrderTypeTab: React.FC<OrderTypeTabProps> = ({ tab, orders, shiftId
 };
 
 const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
-    const tableModal = useModal();
+    const baseTableModal = useModal();
     const terms = useTerms();
+    const { guard } = useCaptainGate();
+    // A captain who backs out of a follow-up step (table, guests) is logged out at once.
+    const captainSession = useCaptainMode()?.sessionKind ?? null;
+    const leaveIfCaptain = () => {
+        if (captainSession === "captain") endCaptainSession();
+    };
+    const tableModal = {
+        ...baseTableModal,
+        onCancel: () => {
+            baseTableModal.onCancel();
+            leaveIfCaptain();
+        },
+    };
 
     const presentation = tab.presentation!;
     const creation = presentation.creation;
@@ -89,7 +120,10 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
             open={pendingOpen !== null}
             mode={guestsMode}
             okText="فتح الطلب"
-            onCancel={() => setPendingOpen(null)}
+            onCancel={() => {
+                setPendingOpen(null);
+                leaveIfCaptain();
+            }}
             onSubmit={submitGuests}
         />
     );
@@ -129,7 +163,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
     };
 
     const createOrder = () => {
-        openOrder({ type: tab.code! });
+        guard(() => openOrder({ type: tab.code! }));
     };
 
     const cardDetails = (display: OrderDisplay | undefined, order: Order) => {
@@ -221,7 +255,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
 
                     <Button
                         icon={<PlusOutlined />}
-                        onClick={() => tableModal.showModal()}
+                        onClick={() => guard(() => tableModal.showModal())}
                         className="h-10 px-4 font-medium"
                     >
                         {terms.tableOutsideLayout}
@@ -278,12 +312,14 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                                 key={table.number}
                                 disabled={isInactive}
                                 onClick={() =>
-                                    occupied
-                                        ? router.visit(`/orders/manage/${occupied.id}`)
-                                        : openOrder({
-                                              type: tab.code!,
-                                              table_number: String(table.number),
-                                          })
+                                    guard(() =>
+                                        occupied
+                                            ? router.visit(`/orders/manage/${occupied.id}`)
+                                            : openOrder({
+                                                  type: tab.code!,
+                                                  table_number: String(table.number),
+                                              })
+                                    )
                                 }
                                 style={{
                                     height: "100%",
@@ -385,7 +421,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                                 <Button
                                     key={tableNumber}
                                     onClick={() =>
-                                        router.visit(`/orders/manage/${occupied.id}`)
+                                        guard(() => router.visit(`/orders/manage/${occupied.id}`))
                                     }
                                     style={{
                                         minWidth: 140,
@@ -462,7 +498,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                 {creation === "choose_table" && (
                     <Col span={6}>
                         <Button
-                            onClick={() => tableModal.showModal()}
+                            onClick={() => guard(() => tableModal.showModal())}
                             className="h-36 w-full"
                             icon={<PlusOutlined style={{ fontSize: "48px" }} />}
                             type="primary"

@@ -1,5 +1,7 @@
 <?php
 
+use App\Captain\CaptainStationService;
+use App\Http\Middleware\CaptainStationDesk;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureOrderTabAccess;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -25,7 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->redirectGuestsTo('/admin/login');
+        // A captain station sends a logged-out visitor of a POS page back to
+        // its locked cashier screen instead of the login page.
+        $middleware->redirectGuestsTo(fn (Request $request): string => ! $request->is('admin', 'admin/*')
+            && app(CaptainStationService::class)->isStation($request)
+                ? '/orders'
+                : '/admin/login');
 
         $middleware->web(append: [
             ResolveTerminalDevice::class,
@@ -33,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ])->alias([
             'order.tab' => EnsureOrderTabAccess::class,
+            'captain.desk' => CaptainStationDesk::class,
             'shift' => ShiftMiddleware::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,

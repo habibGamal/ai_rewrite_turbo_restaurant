@@ -5,7 +5,9 @@ namespace App\Auth;
 use App\Enums\SettingKey;
 use App\Models\User;
 use App\Services\SettingsService;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Badge (barcode card) quick login to the POS.
@@ -15,7 +17,8 @@ use Illuminate\Support\Facades\Hash;
  * newly issued badges only: badges printed earlier keep working, because a
  * scan is matched by hash whatever its length. Only the SHA-256 hash is
  * stored, so a lost card is replaced by printing a new one.
- * Users who can open the admin panel (managers) also type a 4-digit PIN.
+ * The badge code is also the PIN: it can be typed by hand (4 digits or more),
+ * and there is no second PIN and no limit on wrong codes (ADR 0006).
  * A badge session never opens the admin panel.
  */
 class BadgeService
@@ -76,16 +79,30 @@ class BadgeService
         return User::query()->where('badge_hash', self::hash($code))->first();
     }
 
-    public function requiresPin(User $user): bool
+    /**
+     * The user a scanned or typed code opens the POS for. Deliberately no
+     * attempt limit, delay or second PIN: see ADR 0006. Do not add a rate
+     * limiter without a new decision.
+     *
+     * @throws ValidationException
+     */
+    public function authenticate(string $code): User
     {
-        return $user->can('access_admin_panel');
+        $user = $this->find($code);
+
+        if ($user === null || ! $user->can('user.badge_login') || ! $user->can('pos.access')) {
+            throw ValidationException::withMessages(['badge' => 'هذا البادج غير مفعل.']);
+        }
+
+        return $user;
     }
 
-    public function checkPin(User $user, ?string $pin): bool
+    /** Log the user in as a badge session (POS only). */
+    public function login(Request $request, User $user): void
     {
-        $stored = $user->getAttribute('badge_pin');
-
-        return is_string($stored) && $stored !== '' && is_string($pin) && Hash::check($pin, $stored);
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->put(self::SESSION_KEY, true);
     }
 
     public static function hash(string $code): string

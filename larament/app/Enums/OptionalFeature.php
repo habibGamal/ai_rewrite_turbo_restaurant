@@ -24,6 +24,7 @@ enum OptionalFeature: string
     case AI_QUERIES = 'feature_ai_queries_enabled';
     case PRODUCT_BARCODES = 'feature_product_barcodes_enabled';
     case TAX_RULES = 'feature_tax_rules_enabled';
+    case CAPTAIN_MODE = 'feature_captain_mode_enabled';
 
     public function settingKey(): SettingKey
     {
@@ -46,6 +47,7 @@ enum OptionalFeature: string
             self::AI_QUERIES => SettingKey::FEATURE_AI_QUERIES_ENABLED,
             self::PRODUCT_BARCODES => SettingKey::FEATURE_PRODUCT_BARCODES_ENABLED,
             self::TAX_RULES => SettingKey::FEATURE_TAX_RULES_ENABLED,
+            self::CAPTAIN_MODE => SettingKey::FEATURE_CAPTAIN_MODE_ENABLED,
         };
     }
 
@@ -94,6 +96,7 @@ enum OptionalFeature: string
             self::AI_QUERIES => 'ai_queries',
             self::PRODUCT_BARCODES => 'product_barcodes',
             self::TAX_RULES => 'tax_rules',
+            self::CAPTAIN_MODE => 'captain_mode',
         };
     }
 
@@ -159,6 +162,9 @@ enum OptionalFeature: string
                 'use_ai_assistant',
             ],
             self::AI_QUERIES => [],
+            self::CAPTAIN_MODE => [
+                'captain.manage_devices',
+            ],
             self::PRODUCT_BARCODES => [],
             self::TAX_RULES => [
                 'manage_tax_rules',
@@ -213,6 +219,7 @@ enum OptionalFeature: string
             self::AI_QUERIES => 'ميزة الاستعلامات المباشرة للمساعد الذكي غير مفعلة حالياً.',
             self::PRODUCT_BARCODES => 'ميزة إظهار باركود الأصناف غير مفعلة حالياً.',
             self::TAX_RULES => 'ميزة الضرائب المخصصة غير مفعلة حالياً.',
+            self::CAPTAIN_MODE => 'ميزة وضع الكابتن غير مفعلة حالياً.',
         };
     }
 
@@ -255,6 +262,7 @@ enum OptionalFeature: string
             'ai_assistant' => self::AI_ASSISTANT,
             'product_barcodes' => self::PRODUCT_BARCODES,
             'tax_rules' => self::TAX_RULES,
+            'captain_mode' => self::CAPTAIN_MODE,
             default => null,
         };
     }

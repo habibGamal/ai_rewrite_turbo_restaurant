@@ -117,19 +117,6 @@ class UserResource extends Resource
                             ->nullable()
                             ->visible(fn (): bool => app(FeatureService::class)->multiTerminalEnabled()),
                     ]),
-                Section::make('الدخول بالبادج')
-                    ->description('البادج كارت عليه باركود، الكاشير بيعمله سكان فيدخل نقطة البيع على طول. اطبعه من «طباعة بادج» في جدول المستخدمين.')
-                    ->schema([
-                        TextInput::make('badge_pin')
-                            ->label('الرقم السري للبادج (PIN)')
-                            ->helperText('٤ أرقام. مطلوب للمديرين (اللي ليهم دخول لوحة التحكم) مع البادج. سيبه فاضي عشان يفضل زي ما هو.')
-                            ->password()
-                            ->revealable()
-                            ->regex('/^\d{4}$/')
-                            ->validationMessages(['regex' => 'الرقم السري لازم يكون ٤ أرقام.'])
-                            ->autocomplete('off')
-                            ->dehydrated(fn ($state): bool => filled($state)),
-                    ]),
             ]);
     }
 

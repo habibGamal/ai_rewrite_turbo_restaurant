@@ -250,6 +250,22 @@ export interface CashierTab {
   guests_mode?: GuestsMode;
 }
 
+/**
+ * «وضع الكابتن», shared by the server only while the vendor flag is on.
+ * station: this device is a captain station. locked: and nobody is logged in.
+ * sessionKind: 'captain' (login through an action, ends on return to the
+ * cashier screen) or 'full' («دخول» button), while someone is logged in.
+ */
+export interface CaptainModeProps {
+  station: boolean;
+  locked: boolean;
+  sessionKind: 'captain' | 'full' | null;
+  idleMinutes: number;
+  canMarkDevice: boolean;
+}
+
+export type CaptainLockState = 'ready' | 'no_shift' | 'no_terminal' | 'terminal_closed';
+
 export type GuestsMode = 'off' | 'optional' | 'required';
 
 export interface ChangeTypeOption {
@@ -458,6 +474,7 @@ export type PageProps<T = {}> = T & {
     success?: string;
     error?: string;
   };
+  captainMode?: CaptainModeProps | null;
   receiptFooter?: string;
   showPaymentMethodsOnReceipt?: boolean;
   scaleBarcodePrefix?: string;

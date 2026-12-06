@@ -1,10 +1,11 @@
 import React, { ReactNode } from "react";
-import { Link } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import { Col, Typography, Badge, Tag, Tooltip } from "antd";
 import { CheckCircleOutlined, ClockCircleOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { OrderTimer } from "./OrderTimer";
 import { formatCurrency } from "@/utils/orderCalculations";
 import type { Order } from "@/types";
+import { useCaptainGate } from "@/Components/Captain/CaptainGate";
 
 interface OrderCardProps {
     order: Order;
@@ -35,10 +36,10 @@ export const OrderCard: React.FC<OrderCardProps> = ({
     className = "",
 }) => {
     const ribbonProps = statusConfig || { text: order.status, color: "default" };
-
-    return (
-        <Col span={6}>
-            <Link href={`${linkPrefix}${order.id}`}>
+    const gate = useCaptainGate();
+    const href = `${linkPrefix}${order.id}`;
+    const content = (
+        <>
                 <Badge.Ribbon color={ribbonProps.color} text={ribbonProps.text}>
                     <div
                         className={`rounded border border-gray-200 p-4 ${className}`}
@@ -85,7 +86,25 @@ export const OrderCard: React.FC<OrderCardProps> = ({
                         </div>
                     </div>
                 </Badge.Ribbon>
-            </Link>
+        </>
+    );
+
+    return (
+        <Col span={6}>
+            {gate.locked ? (
+                // Locked captain screen: opening an order asks for the badge first.
+                <a
+                    href={href}
+                    onClick={(event) => {
+                        event.preventDefault();
+                        gate.guard(() => router.visit(href));
+                    }}
+                >
+                    {content}
+                </a>
+            ) : (
+                <Link href={href}>{content}</Link>
+            )}
         </Col>
     );
 };

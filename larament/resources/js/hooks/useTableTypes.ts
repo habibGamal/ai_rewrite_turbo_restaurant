@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { usePage } from '@inertiajs/react';
 import { useModule } from '@/hooks/useModule';
 import { useTerms } from '@/lib/wording';
 
@@ -12,20 +13,22 @@ export interface TableType {
 
 /**
  * Table types come from the Restaurant module; without it there is nothing
- * to fetch (the /table-types route is not served).
+ * to fetch (the /table-types route is not served). The locked screen of a
+ * captain station has no user, so the fetch waits until someone logs in.
  */
 export default function useTableTypes() {
     const restaurantEnabled = useModule('restaurant');
     const terms = useTerms();
+    const userId = (usePage().props as { auth?: { user?: { id?: number } | null } }).auth?.user?.id ?? null;
     const [tableTypes, setTableTypes] = useState<TableType[]>([]);
     const [loading, setLoading] = useState(restaurantEnabled);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (restaurantEnabled) {
+        if (restaurantEnabled && userId !== null) {
             fetchTableTypes();
         }
-    }, [restaurantEnabled]);
+    }, [restaurantEnabled, userId]);
 
     const fetchTableTypes = async () => {
         try {

@@ -99,7 +99,8 @@ Shop-editable, in «الإعدادات العامة» → «بادج الدخو�
 
 | Key | Default | Purpose |
 |---|---|---|
-| `badge_code_length` | `16` | Digits in a newly issued badge (`SettingKey::BADGE_CODE_MIN_LENGTH`–`BADGE_CODE_MAX_LENGTH`, 8–32). `BadgeService::issue()` reads it and clamps out-of-range stored values. Existing badges keep working: login hashes whatever was scanned, so codes of any earlier length still match. |
+| `badge_code_length` | `16` | Digits in a newly issued badge (`SettingKey::BADGE_CODE_MIN_LENGTH`–`BADGE_CODE_MAX_LENGTH`, 4–32). `BadgeService::issue()` reads it and clamps out-of-range stored values. Existing badges keep working: login hashes whatever was scanned, so codes of any earlier length still match. |
+| `captain_idle_minutes` | `2` | Captain mode only (`SettingKey::CAPTAIN_IDLE_MIN_MINUTES`–`CAPTAIN_IDLE_MAX_MINUTES`, 1–60; the field shows in «بادج الدخول» while the flag is on). Minutes without a touch before the cashier screens log out a badge or e-mail login on a captain station. Shared to the page as `captainMode.idleMinutes`; the timer is client-side. |
 
 ## Environment (`.env`)
 

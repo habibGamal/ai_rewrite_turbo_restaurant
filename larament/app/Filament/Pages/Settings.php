@@ -279,6 +279,17 @@ class Settings extends Page implements HasForms
                                             ->maxValue(SettingKey::BADGE_CODE_MAX_LENGTH)
                                             ->rules(SettingKey::BADGE_CODE_LENGTH->validationRules())
                                             ->required(),
+                                        TextInput::make(SettingKey::CAPTAIN_IDLE_MINUTES->value)
+                                            ->label(SettingKey::CAPTAIN_IDLE_MINUTES->label())
+                                            ->helperText(SettingKey::CAPTAIN_IDLE_MINUTES->helperText())
+                                            ->placeholder(SettingKey::CAPTAIN_IDLE_MINUTES->placeholder())
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(SettingKey::CAPTAIN_IDLE_MIN_MINUTES)
+                                            ->maxValue(SettingKey::CAPTAIN_IDLE_MAX_MINUTES)
+                                            ->rules(SettingKey::CAPTAIN_IDLE_MINUTES->validationRules())
+                                            ->visible(fn (): bool => app(FeatureService::class)->captainModeEnabled())
+                                            ->required(),
                                     ]),
                             ]),
 
