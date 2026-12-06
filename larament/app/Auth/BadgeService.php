@@ -5,6 +5,9 @@ namespace App\Auth;
 use App\Enums\SettingKey;
 use App\Models\User;
 use App\Services\SettingsService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Badge (barcode card) quick login to the POS.
@@ -74,6 +77,32 @@ class BadgeService
         }
 
         return User::query()->where('badge_hash', self::hash($code))->first();
+    }
+
+    /**
+     * The user a scanned or typed code opens the POS for. Deliberately no
+     * attempt limit, delay or second PIN: see ADR 0006. Do not add a rate
+     * limiter without a new decision.
+     *
+     * @throws ValidationException
+     */
+    public function authenticate(string $code): User
+    {
+        $user = $this->find($code);
+
+        if ($user === null || ! $user->can('user.badge_login') || ! $user->can('pos.access')) {
+            throw ValidationException::withMessages(['badge' => 'هذا البادج غير مفعل.']);
+        }
+
+        return $user;
+    }
+
+    /** Log the user in as a badge session (POS only). */
+    public function login(Request $request, User $user): void
+    {
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->put(self::SESSION_KEY, true);
     }
 
     public static function hash(string $code): string

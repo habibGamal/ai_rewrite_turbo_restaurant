@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\ShiftLoggingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,21 +68,11 @@ class BadgeLoginController extends Controller
             'badge' => ['required', 'string', 'max:64'],
         ]);
 
-        // Deliberately no attempt limit, delay or second PIN: see ADR 0006.
-        // Do not add a rate limiter without a new decision.
-        $user = $this->badges->find($data['badge']);
-
-        if ($user === null || ! $user->can('user.badge_login') || ! $user->can('pos.access')) {
-            throw ValidationException::withMessages(['badge' => 'هذا البادج غير مفعل.']);
-        }
-
-        return $user;
+        return $this->badges->authenticate($data['badge']);
     }
 
     private function login(Request $request, User $user): void
     {
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
-        $request->session()->put(BadgeService::SESSION_KEY, true);
+        $this->badges->login($request, $user);
     }
 }

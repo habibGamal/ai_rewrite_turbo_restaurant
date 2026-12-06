@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BadgePrintController;
+use App\Http\Controllers\CaptainController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InvoicePrintController;
@@ -31,7 +32,25 @@ Route::get('/dashboard', function () {
     return redirect()->to('/admin');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+// «وضع الكابتن»: login and logout of a captain station (404 unless the vendor
+// flag is on and the device is marked; they answer guests, so no `auth` here).
+Route::prefix('captain')->name('captain.')->group(function () {
+    Route::post('/login', [CaptainController::class, 'login'])->name('login');
+    Route::post('/logout', [CaptainController::class, 'logout'])->name('logout');
+});
+
+// The cashier screen. Defined outside the `auth` group: `captain.desk` does
+// what `auth` does, except that a captain station (vendor flag on) with nobody
+// logged in gets the locked screen instead of the login page.
+Route::get('/orders', [OrderController::class, 'index'])
+    ->middleware(['captain.desk', 'shift', 'permission:pos.access', 'order.tab'])
+    ->name('orders.index');
+
 Route::middleware('auth')->group(function () {
+    // Marking a device as a captain station needs the permission and an e-mail login.
+    Route::post('/captain/device', [CaptainController::class, 'markDevice'])->name('captain.device.mark')->middleware('permission:captain.manage_devices');
+    Route::delete('/captain/device', [CaptainController::class, 'unmarkDevice'])->name('captain.device.unmark')->middleware('permission:captain.manage_devices');
+
     // A badge login is POS-only: it can't change the account's e-mail or delete it.
     Route::middleware(RejectBadgeSessions::class)->group(function () {
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -71,7 +90,6 @@ Route::middleware('auth')->group(function () {
 
     // Order Management Routes
     Route::prefix('orders')->name('orders.')->middleware(['shift', 'permission:pos.access', 'order.tab'])->group(function () {
-        Route::get('/', [OrderController::class, 'index'])->name('index');
         Route::get('/manage/{order}', [OrderController::class, 'manage'])->name('manage');
         Route::post('/create', [OrderController::class, 'createOrder'])->name('store');
         Route::post('/save-order/{order}', [OrderController::class, 'saveOrder'])->name('save');

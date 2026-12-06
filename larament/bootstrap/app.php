@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CaptainStationDesk;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureOrderTabAccess;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ])->alias([
             'order.tab' => EnsureOrderTabAccess::class,
+            'captain.desk' => CaptainStationDesk::class,
             'shift' => ShiftMiddleware::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,

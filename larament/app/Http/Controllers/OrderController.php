@@ -79,6 +79,11 @@ class OrderController extends Controller
      */
     public function index()
     {
+        // Nobody logged in: only a captain station gets here (see CaptainStationDesk).
+        if (! auth()->user() instanceof User) {
+            return $this->lockedIndex();
+        }
+
         $currentShift = $this->shiftService->getCurrentShift();
 
         if (! $currentShift) {
@@ -105,20 +110,63 @@ class OrderController extends Controller
             'expenseTypes' => fn () => $user->canSeeTab('system:expenses') ? ExpenceType::all() : [],
             'kdsCashierStatusEnabled' => fn (): bool => setting(SettingKey::KDS_CASHIER_STATUS_ENABLED) === 'true',
             'lockedTerminalId' => fn (): ?int => UserTerminalLock::forUser($user),
+            'captainLock' => null,
+        ]);
+    }
+
+    /**
+     * «وضع الكابتن»: the cashier screen of a captain station with nobody
+     * logged in. Only the order-type tabs, read-only: no history, money or
+     * shift tabs, no customer contact details, no live channel (the page
+     * polls). It never starts a shift and never touches a user.
+     */
+    private function lockedIndex()
+    {
+        $shift = $this->shiftService->getCurrentShift();
+        $resolver = app(TerminalSessionResolver::class);
+        $multiTerminal = app(FeatureService::class)->multiTerminalEnabled();
+
+        $state = match (true) {
+            $shift === null => 'no_shift',
+            $multiTerminal && $resolver->terminal() === null => 'no_terminal',
+            $multiTerminal && $resolver->current() === null => 'terminal_closed',
+            default => 'ready',
+        };
+
+        $ready = $state === 'ready';
+        $tabs = null;
+        $tabsPayload = function () use (&$tabs, $ready, $shift): array {
+            return $tabs ??= $ready ? $this->tabsPayload($shift, null) : [];
+        };
+
+        return Inertia::render('Orders/Index', [
+            'orders' => fn (): array => $ready ? $this->deskOrders($shift, null) : [],
+            'tabs' => $tabsPayload,
+            'defaultTab' => fn (): ?string => $this->defaultTab($tabsPayload()),
+            'tabsOrientation' => fn () => app(SettingsService::class)->getCashierTabsOrientation(),
+            'receivables' => [],
+            'paymentMethods' => [],
+            'currentShift' => $ready ? $shift : null,
+            'expenses' => [],
+            'expenseTypes' => [],
+            'kdsCashierStatusEnabled' => false,
+            'lockedTerminalId' => null,
+            'captainLock' => ['state' => $state],
         ]);
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    private function deskOrders(Shift $currentShift, User $user): array
+    private function deskOrders(Shift $currentShift, ?User $user): array
     {
         $separation = app(TerminalSeparation::class);
+        $guestTypeCodes = $user === null ? $this->guestTypeCodes($currentShift) : [];
 
         $orders = [];
         foreach ($this->orderService->getShiftOrders($currentShift->id) as $order) {
             if (! $order instanceof Order
-                || ! $this->orderVisibleOnDesk($order, $user)
+                || ! $this->orderVisibleOnDesk($order, $user, $guestTypeCodes)
                 || ! $separation->canAct($order)
                 || ! UserTerminalLock::allowsOrder($user, $order)) {
                 continue;
@@ -127,6 +175,13 @@ class OrderController extends Controller
             $payload = $this->orderPayload($order);
             // Loaded for receiptPayment only; the order cards never read the rows.
             unset($payload['payments'], $payload['external_orders']);
+
+            if ($user === null) {
+                // Locked captain screen: no contact details on a shared tablet.
+                unset($payload['customer'], $payload['driver']);
+                $payload['display'] = [...(array) ($payload['display'] ?? []), 'showCustomer' => false, 'showDriver' => false];
+            }
+
             $orders[] = $payload;
         }
 
@@ -187,6 +242,24 @@ class OrderController extends Controller
             ->get();
     }
 
+    /**
+     * Codes of the type tabs the locked captain screen shows.
+     *
+     * @return list<string>
+     */
+    private function guestTypeCodes(Shift $shift): array
+    {
+        $codes = [];
+
+        foreach ($this->cashierTabs->resolve($shift) as $tab) {
+            if ($tab['kind'] === 'type' && $tab['code'] !== null && ($tab['visible'] || $tab['forcedVisible'])) {
+                $codes[] = $tab['code'];
+            }
+        }
+
+        return $codes;
+    }
+
     private function deskUser(): User
     {
         $user = auth()->user();
@@ -199,24 +272,32 @@ class OrderController extends Controller
     /**
      * An order is sent to the desk when the user can see its type tab and the order is open
      * or in one of that tab's statuses, or when it is completed / cancelled and the user can
-     * see the matching system tab.
+     * see the matching system tab. With no user (locked captain screen) the type tabs it shows decide.
+     *
+     * @param  list<string>  $guestTypeCodes
      */
-    private function orderVisibleOnDesk(Order $order, User $user): bool
+    private function orderVisibleOnDesk(Order $order, ?User $user, array $guestTypeCodes = []): bool
     {
         $status = $order->status->value;
-
-        if ($status === OrderStatus::COMPLETED->value && $user->canSeeTab('system:completed')) {
-            return true;
-        }
-
-        if ($status === OrderStatus::CANCELLED->value && $user->canSeeTab('system:cancelled')) {
-            return true;
-        }
-
         $code = (string) $order->type;
 
-        if (! $user->canSeeTab('type:'.$code)) {
-            return false;
+        if ($user === null) {
+            // Locked captain screen: only orders of the type tabs it shows.
+            if (! in_array($code, $guestTypeCodes, true)) {
+                return false;
+            }
+        } else {
+            if ($status === OrderStatus::COMPLETED->value && $user->canSeeTab('system:completed')) {
+                return true;
+            }
+
+            if ($status === OrderStatus::CANCELLED->value && $user->canSeeTab('system:cancelled')) {
+                return true;
+            }
+
+            if (! $user->canSeeTab('type:'.$code)) {
+                return false;
+            }
         }
 
         if (in_array($order->status, [OrderStatus::PROCESSING, OrderStatus::PENDING, OrderStatus::OUT_FOR_DELIVERY], true)) {
@@ -231,11 +312,18 @@ class OrderController extends Controller
     /**
      * @return list<array<string, mixed>>
      */
-    private function tabsPayload(Shift $shift): array
+    private function tabsPayload(Shift $shift, ?User $user = null): array
     {
         $tabs = [];
+        $user ??= auth()->user() instanceof User ? $this->deskUser() : null;
+        $guest = $user === null;
 
-        foreach ($this->cashierTabs->resolveFor($shift, $this->deskUser()) as $tab) {
+        // Locked captain screen: the type tabs only, never the history, money or shift tabs.
+        $resolved = $guest
+            ? array_values(array_filter($this->cashierTabs->resolve($shift), fn (array $tab): bool => $tab['kind'] === 'type'))
+            : $this->cashierTabs->resolveFor($shift, $user);
+
+        foreach ($resolved as $tab) {
             if (! $tab['visible'] && ! $tab['forcedVisible']) {
                 continue;
             }
@@ -249,7 +337,7 @@ class OrderController extends Controller
                 }
                 $tab['display'] = $this->catalog->display($tab['code'])->toArray();
                 $tab['guests_mode'] = $type->guestsMode()->value;
-                if ($tab['presentation']['body'] === 'instant') {
+                if ($tab['presentation']['body'] === 'instant' && ! $guest) {
                     $tab['instant'] = $this->instantPayload($shift, $tab['code']);
                 }
             }
