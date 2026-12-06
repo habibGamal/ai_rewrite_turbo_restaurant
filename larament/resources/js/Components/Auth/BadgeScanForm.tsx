@@ -10,43 +10,31 @@ interface BadgeScanFormProps {
 }
 
 /**
- * Scan field for a badge. A barcode scanner types the code and presses
- * Enter. Managers are then asked for their 4-digit PIN.
+ * Field for a badge code. The code is also the PIN: a barcode scanner types
+ * it and presses Enter, or a person types 4 digits or more by hand and
+ * presses Enter. It is masked because it is typed in front of others.
  */
 export default function BadgeScanForm({ action, submitLabel, onDone }: BadgeScanFormProps) {
     const errors = usePage().props.errors as Record<string, string | undefined>;
     const [badge, setBadge] = useState('');
-    const [pin, setPin] = useState('');
-    const [needsPin, setNeedsPin] = useState(false);
     const [processing, setProcessing] = useState(false);
     const badgeRef = useRef<InputRef>(null);
-    const pinRef = useRef<InputRef>(null);
 
     useEffect(() => {
         badgeRef.current?.focus();
     }, []);
-
-    useEffect(() => {
-        if (needsPin) pinRef.current?.focus();
-    }, [needsPin]);
 
     const submit = () => {
         if (badge.trim() === '') return;
         setProcessing(true);
         router.post(
             action,
-            { badge: badge.trim(), pin: needsPin ? pin : null },
+            { badge: badge.trim() },
             {
                 preserveState: true,
-                onError: (errs) => {
-                    if (errs.pin) {
-                        setNeedsPin(true);
-                        setPin('');
-                    } else {
-                        setBadge('');
-                        setNeedsPin(false);
-                        badgeRef.current?.focus();
-                    }
+                onError: () => {
+                    setBadge('');
+                    badgeRef.current?.focus();
                 },
                 onSuccess: () => onDone?.(),
                 onFinish: () => setProcessing(false),
@@ -65,42 +53,17 @@ export default function BadgeScanForm({ action, submitLabel, onDone }: BadgeScan
             <Input.Password
                 ref={badgeRef}
                 size="large"
-                placeholder="امسح البادج بقارئ الباركود"
+                placeholder="امسح البادج أو اكتب الرقم السري"
                 value={badge}
                 visibilityToggle={false}
+                inputMode="numeric"
                 autoComplete="off"
-                disabled={needsPin}
                 onChange={(e) => setBadge(e.target.value)}
             />
-            {needsPin && (
-                <Input.Password
-                    ref={pinRef}
-                    size="large"
-                    placeholder="الرقم السري (٤ أرقام)"
-                    maxLength={4}
-                    inputMode="numeric"
-                    value={pin}
-                    autoComplete="off"
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                />
-            )}
-            {(errors.badge || errors.pin) && <Alert type="error" showIcon message={errors.badge ?? errors.pin} />}
+            {errors.badge && <Alert type="error" showIcon message={errors.badge} />}
             <Button type="primary" htmlType="submit" size="large" loading={processing}>
                 {submitLabel}
             </Button>
-            {needsPin && (
-                <Button
-                    type="link"
-                    onClick={() => {
-                        setNeedsPin(false);
-                        setBadge('');
-                        setPin('');
-                        setTimeout(() => badgeRef.current?.focus());
-                    }}
-                >
-                    بادج تاني
-                </Button>
-            )}
         </form>
     );
 }

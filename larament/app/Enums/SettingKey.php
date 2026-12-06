@@ -73,7 +73,7 @@ enum SettingKey: string
     case WEBSITE_INTEGRATION_TOKEN = 'website_integration_token';
 
     /** Allowed range for {@see self::BADGE_CODE_LENGTH}. */
-    public const BADGE_CODE_MIN_LENGTH = 8;
+    public const BADGE_CODE_MIN_LENGTH = 4;
 
     public const BADGE_CODE_MAX_LENGTH = 32;
 
@@ -339,7 +339,7 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
-            self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود الأقصر أسهل في التخمين.',
+            self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود هو أيضاً الرقم السري للدخول، ويمكن كتابته يدوياً؛ والكود الأقصر (٤ أرقام) أسهل في التخمين، فزد الطول إذا احتجت حماية أكبر.',
             self::ORDER_NUMBER_MODE => 'متسلسل: تبدأ أرقام الطلبات من 1 في كل وردية وتزيد بالترتيب. عشوائي: يأخذ كل طلب رقماً عشوائياً من ثلاثة أرقام لا يتكرر داخل الوردية نفسها، ويزيد عدد الأرقام تلقائياً إذا نفدت. لا يتغير رقم الطلبات المفتوحة سابقاً، ولا تتأثر طلبات الموقع لأنها تحمل رقم الموقع.',
             self::MAX_TERMINALS => 'عدد منافذ البيع المفعلة التي يستطيع المدير إضافتها في شاشة «منافذ البيع».',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'يعمل كل منفذ بيع كفرع مستقل لنفس العلامة التجارية: يُصرف مخزون طلباته من مخزن المنفذ، ولا يستطيع منفذ آخر محاسبة طلباته أو تعديلها أو إلغاءها أو إرجاعها.',

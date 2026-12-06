@@ -99,7 +99,7 @@ Shop-editable, in «الإعدادات العامة» → «بادج الدخو�
 
 | Key | Default | Purpose |
 |---|---|---|
-| `badge_code_length` | `16` | Digits in a newly issued badge (`SettingKey::BADGE_CODE_MIN_LENGTH`–`BADGE_CODE_MAX_LENGTH`, 8–32). `BadgeService::issue()` reads it and clamps out-of-range stored values. Existing badges keep working: login hashes whatever was scanned, so codes of any earlier length still match. |
+| `badge_code_length` | `16` | Digits in a newly issued badge (`SettingKey::BADGE_CODE_MIN_LENGTH`–`BADGE_CODE_MAX_LENGTH`, 4–32). `BadgeService::issue()` reads it and clamps out-of-range stored values. Existing badges keep working: login hashes whatever was scanned, so codes of any earlier length still match. |
 
 ## Environment (`.env`)
 
