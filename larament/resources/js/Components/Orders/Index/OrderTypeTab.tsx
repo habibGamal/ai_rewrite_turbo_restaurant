@@ -20,6 +20,7 @@ import { InstantSaleTab } from "./InstantSaleTab";
 import type { CashierTab, Order, OrderDisplay } from "@/types";
 import IfModule from "@/Components/IfModule";
 import { useTerms } from "@/lib/wording";
+import { useCaptainGate } from "@/Components/Captain/CaptainGate";
 
 const webOrderStatus = (status: string) => {
     const statusConfig: Record<string, { color: string; text: string }> = {
@@ -41,7 +42,23 @@ interface OrderTypeTabProps {
 }
 
 export const OrderTypeTab: React.FC<OrderTypeTabProps> = ({ tab, orders, shiftId, active }) => {
+    const gate = useCaptainGate();
+
     if (tab.presentation?.body === "instant") {
+        // Locked captain screen: the sale screen opens after the badge.
+        if (gate.locked) {
+            return (
+                <div className="mt-8 flex flex-col items-center gap-4">
+                    <Empty
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                        description="سجّل دخولك لبدء بيع مباشر"
+                    />
+                    <Button type="primary" size="large" onClick={() => gate.unlock()}>
+                        بدء بيع مباشر
+                    </Button>
+                </div>
+            );
+        }
         if (!tab.instant) {
             return (
                 <Empty
@@ -60,6 +77,7 @@ export const OrderTypeTab: React.FC<OrderTypeTabProps> = ({ tab, orders, shiftId
 const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
     const tableModal = useModal();
     const terms = useTerms();
+    const { guard } = useCaptainGate();
 
     const presentation = tab.presentation!;
     const creation = presentation.creation;
@@ -129,7 +147,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
     };
 
     const createOrder = () => {
-        openOrder({ type: tab.code! });
+        guard(() => openOrder({ type: tab.code! }));
     };
 
     const cardDetails = (display: OrderDisplay | undefined, order: Order) => {
@@ -221,7 +239,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
 
                     <Button
                         icon={<PlusOutlined />}
-                        onClick={() => tableModal.showModal()}
+                        onClick={() => guard(() => tableModal.showModal())}
                         className="h-10 px-4 font-medium"
                     >
                         {terms.tableOutsideLayout}
@@ -278,12 +296,14 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                                 key={table.number}
                                 disabled={isInactive}
                                 onClick={() =>
-                                    occupied
-                                        ? router.visit(`/orders/manage/${occupied.id}`)
-                                        : openOrder({
-                                              type: tab.code!,
-                                              table_number: String(table.number),
-                                          })
+                                    guard(() =>
+                                        occupied
+                                            ? router.visit(`/orders/manage/${occupied.id}`)
+                                            : openOrder({
+                                                  type: tab.code!,
+                                                  table_number: String(table.number),
+                                              })
+                                    )
                                 }
                                 style={{
                                     height: "100%",
@@ -385,7 +405,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                                 <Button
                                     key={tableNumber}
                                     onClick={() =>
-                                        router.visit(`/orders/manage/${occupied.id}`)
+                                        guard(() => router.visit(`/orders/manage/${occupied.id}`))
                                     }
                                     style={{
                                         minWidth: 140,
@@ -462,7 +482,7 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
                 {creation === "choose_table" && (
                     <Col span={6}>
                         <Button
-                            onClick={() => tableModal.showModal()}
+                            onClick={() => guard(() => tableModal.showModal())}
                             className="h-36 w-full"
                             icon={<PlusOutlined style={{ fontSize: "48px" }} />}
                             type="primary"

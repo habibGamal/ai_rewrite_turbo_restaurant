@@ -78,6 +78,7 @@ import {
 import { fetchProductsByIds, mergeProducts } from "@/Components/Orders/Instant/remoteCatalog";
 import { CustomerDisplayPayment, publishCustomerDisplay } from "@/lib/customerDisplay";
 import { printReceipt } from "@/helpers/printTemplate";
+import { endCaptainSession, useCaptainMode } from "@/hooks/useCaptainMode";
 
 interface InstantSaleTabProps {
     tab: CashierTab;
@@ -126,6 +127,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
     };
     const taxRulesEnabled = Boolean(pageProps.features?.tax_rules);
     const user = pageProps.auth.user;
+    const captainSession = useCaptainMode()?.sessionKind ?? null;
     const { modal } = App.useApp();
     const instant = tab.instant!;
     const typeCode = tab.code ?? "";
@@ -483,6 +485,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
             print: false,
             held_sale_id: heldSaleId,
         };
+        let printing: Promise<void> | null = null;
         // Network failures retry with the same client_uuid, so the server never books twice.
         for (let attempt = 0; attempt < 3; attempt++) {
             try {
@@ -510,9 +513,13 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                     message.info(`الفاتورة #${order.order_number} مسجلة بالفعل`);
                 } else {
                     message.success(`تم البيع - فاتورة #${order.order_number}`);
-                    if (print) printReceipt(order.id);
+                    printing = print ? printReceipt(order.id) : null;
                 }
                 focusScan();
+                // A captain's login is for this one sale: leave once the receipt is sent.
+                if (captainSession === "captain") {
+                    void Promise.resolve(printing).then(() => endCaptainSession());
+                }
                 return true;
             } catch (error: any) {
                 if (error?.response) {

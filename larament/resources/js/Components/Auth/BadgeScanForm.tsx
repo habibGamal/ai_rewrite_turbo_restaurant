@@ -3,8 +3,14 @@ import { router, usePage } from '@inertiajs/react';
 import { Alert, Button, Input, InputRef } from 'antd';
 
 interface BadgeScanFormProps {
-    /** Route the scanned badge is posted to. */
-    action: string;
+    /** Route the scanned badge is posted to (an Inertia visit). */
+    action?: string;
+    /**
+     * Instead of `action`: receives the badge and answers an error message,
+     * or null when it worked. Used where the page must carry on by itself
+     * after the login (captain mode).
+     */
+    onSubmit?: (badge: string) => Promise<string | null>;
     submitLabel: string;
     onDone?: () => void;
 }
@@ -14,39 +20,58 @@ interface BadgeScanFormProps {
  * it and presses Enter, or a person types 4 digits or more by hand and
  * presses Enter. It is masked because it is typed in front of others.
  */
-export default function BadgeScanForm({ action, submitLabel, onDone }: BadgeScanFormProps) {
+export default function BadgeScanForm({ action, onSubmit, submitLabel, onDone }: BadgeScanFormProps) {
     const errors = usePage().props.errors as Record<string, string | undefined>;
     const [badge, setBadge] = useState('');
     const [processing, setProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const badgeRef = useRef<InputRef>(null);
 
     useEffect(() => {
         badgeRef.current?.focus();
     }, []);
 
-    const submit = () => {
+    const reset = () => {
+        setBadge('');
+        badgeRef.current?.focus();
+    };
+
+    const submit = async () => {
         if (badge.trim() === '') return;
         setProcessing(true);
+
+        if (onSubmit) {
+            const failure = await onSubmit(badge.trim());
+            setProcessing(false);
+            if (failure) {
+                setError(failure);
+                reset();
+            } else {
+                setError(null);
+                onDone?.();
+            }
+            return;
+        }
+
         router.post(
-            action,
+            action ?? '',
             { badge: badge.trim() },
             {
                 preserveState: true,
-                onError: () => {
-                    setBadge('');
-                    badgeRef.current?.focus();
-                },
+                onError: reset,
                 onSuccess: () => onDone?.(),
                 onFinish: () => setProcessing(false),
             },
         );
     };
 
+    const shownError = error ?? errors.badge;
+
     return (
         <form
             onSubmit={(e) => {
                 e.preventDefault();
-                submit();
+                void submit();
             }}
             className="flex flex-col gap-3"
         >
@@ -60,7 +85,7 @@ export default function BadgeScanForm({ action, submitLabel, onDone }: BadgeScan
                 autoComplete="off"
                 onChange={(e) => setBadge(e.target.value)}
             />
-            {errors.badge && <Alert type="error" showIcon message={errors.badge} />}
+            {shownError && <Alert type="error" showIcon message={shownError} />}
             <Button type="primary" htmlType="submit" size="large" loading={processing}>
                 {submitLabel}
             </Button>
