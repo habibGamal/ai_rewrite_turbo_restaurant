@@ -159,6 +159,41 @@ describe('with the vendor flag on', function () {
         $this->assertGuest();
     });
 
+    it('sends a logged-out visitor of another POS page on a station back to the locked screen', function () {
+        $order = captainOrder($this->shift, $this->admin);
+
+        ($this->station)()->get(route('orders.manage', $order))->assertRedirect('/orders');
+    });
+
+    it('still sends a logged-out visitor of a POS page on an ordinary device to the login page', function () {
+        $order = captainOrder($this->shift, $this->admin);
+
+        $this->get(route('orders.manage', $order))->assertRedirect('/admin/login');
+    });
+
+    it('shows a captain on the cashier screen only the type tabs, mid-step', function () {
+        $this->cashier->givePermissionTo(Permission::findOrCreate(TabPermissions::forKey('system:completed'), 'web'));
+        actingAs($this->cashier);
+
+        ($this->station)()->withSession([
+            BadgeService::SESSION_KEY => true,
+            CaptainStationService::SESSION_CAPTAIN_LOGIN => true,
+        ])->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? '',
+            'X-Inertia-Partial-Component' => 'Orders/Index',
+            'X-Inertia-Partial-Data' => 'tabs',
+        ])->get(route('orders.index'))
+            ->assertOk()
+            ->assertJson(fn ($json) => $json->where('props.tabs', fn ($tabs) => collect($tabs)->every(fn ($tab) => $tab['kind'] === 'type'))->etc());
+        $this->flushHeaders();
+
+        // A full login keeps the history tabs.
+        ($this->station)()->withSession([BadgeService::SESSION_KEY => true, CaptainStationService::SESSION_CAPTAIN_LOGIN => false])
+            ->get(route('orders.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('tabs', fn ($tabs) => collect($tabs)->contains(fn ($tab) => $tab['key'] === 'system:completed')));
+    });
+
     it('refuses guest posts to the order routes even on a station', function () {
         ($this->station)()->post(route('orders.store'), ['type' => 'takeaway'])->assertRedirect();
 

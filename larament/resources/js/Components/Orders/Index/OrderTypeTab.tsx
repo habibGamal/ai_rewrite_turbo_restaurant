@@ -10,6 +10,7 @@ import { orderStatus } from "@/helpers/orderState";
 import useModal from "@/hooks/useModal";
 import ChooseTableForm from "@/Components/Orders/ChooseTableForm";
 import GuestsCountModal from "@/Components/Orders/GuestsCountModal";
+import { endCaptainSession, useCaptainMode } from "@/hooks/useCaptainMode";
 import {
     formatTableLabel,
     resolveTableLabel,
@@ -75,9 +76,21 @@ export const OrderTypeTab: React.FC<OrderTypeTabProps> = ({ tab, orders, shiftId
 };
 
 const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
-    const tableModal = useModal();
+    const baseTableModal = useModal();
     const terms = useTerms();
     const { guard } = useCaptainGate();
+    // A captain who backs out of a follow-up step (table, guests) is logged out at once.
+    const captainSession = useCaptainMode()?.sessionKind ?? null;
+    const leaveIfCaptain = () => {
+        if (captainSession === "captain") endCaptainSession();
+    };
+    const tableModal = {
+        ...baseTableModal,
+        onCancel: () => {
+            baseTableModal.onCancel();
+            leaveIfCaptain();
+        },
+    };
 
     const presentation = tab.presentation!;
     const creation = presentation.creation;
@@ -107,7 +120,10 @@ const OrderTypeTabBody: React.FC<OrderTypeTabProps> = ({ tab, orders }) => {
             open={pendingOpen !== null}
             mode={guestsMode}
             okText="فتح الطلب"
-            onCancel={() => setPendingOpen(null)}
+            onCancel={() => {
+                setPendingOpen(null);
+                leaveIfCaptain();
+            }}
             onSubmit={submitGuests}
         />
     );

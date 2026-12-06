@@ -61,6 +61,9 @@ const OrdersIndexContent: React.FC<IndexProps> = ({
     const captain = useCaptainMode();
     const gate = useCaptainGate();
     const locked = gate.locked;
+    // A captain's login is for one order: while it is on this screen (a
+    // follow-up modal such as «عدد الأفراد»), no shift or drawer buttons.
+    const captainOnScreen = captain?.sessionKind === 'captain';
     const lockState = captainLock?.state ?? 'ready';
     const pageProps = usePage().props as {
         tabsOrientation?: 'horizontal' | 'vertical';
@@ -269,6 +272,8 @@ const OrdersIndexContent: React.FC<IndexProps> = ({
                                 دخول
                             </Button>
                         </div>
+                    ) : captainOnScreen ? (
+                        <div data-testid="captain-on-screen" />
                     ) : terminal ? (
                         <div className="flex items-center gap-4" data-testid="drawer-bar">
                             <span className="whitespace-nowrap">

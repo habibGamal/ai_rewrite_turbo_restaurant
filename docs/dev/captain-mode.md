@@ -34,10 +34,14 @@ Both are badge sessions (`BadgeService::SESSION_KEY`, so neither opens the admin
 
 | Kind | Made by | Flag | Ends on |
 |---|---|---|---|
-| Captain | badge modal of an action (`kind=captain`) | `captain_login` | full visit to `GET /orders`, a one-shot action (instant sale completed), idle timeout, «خروج» |
+| Captain | badge modal of an action (`kind=captain`) | `captain_login` | full visit to `GET /orders`, a one-shot action (instant sale completed), cancelling the follow-up modal of an action (table form, guests count), idle timeout, «خروج» |
 | Full | «دخول» (`kind=full`), or an e-mail login on a station | none | idle timeout, «خروج» |
 
 `CaptainStationService::sessionKind()` answers `captain`, `full` or null and is shared as `captainMode.sessionKind`. The `auth` and `captainMode` shared props are Inertia closures (resolved when the response is built), because `CaptainStationDesk` may end the session after the props would otherwise have been computed. `BadgeService::authenticate()` and `login()` are shared with `BadgeLoginController` (no PIN, no rate limit).
+
+While a captain login is on the cashier screen (a follow-up modal), `tabsPayload()` sends the type tabs only and the header hides the shift and drawer buttons.
+
+On a station, a logged-out request to any other auth route is redirected to `/orders` (the locked screen) instead of `/admin/login` (`redirectGuestsTo` in `bootstrap/app.php`).
 
 Logout never touches the station cookie. Idle logout is client-side only (`useIdleTimeout` in `CashierLayout`); the server has no idle clock, because a long form without requests would lose work.
 

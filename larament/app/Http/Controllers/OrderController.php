@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Captain\CaptainStationService;
 use App\DTOs\Orders\CreateOrderDTO;
 use App\Enums\OptionalFeature;
 use App\Enums\OrderStatus;
@@ -322,6 +323,11 @@ class OrderController extends Controller
         $resolved = $guest
             ? array_values(array_filter($this->cashierTabs->resolve($shift), fn (array $tab): bool => $tab['kind'] === 'type'))
             : $this->cashierTabs->resolveFor($shift, $user);
+
+        // A captain's login on a station is for one order: the type tabs only, like the locked screen.
+        if (! $guest && app(CaptainStationService::class)->sessionKind(request()) === 'captain') {
+            $resolved = array_values(array_filter($resolved, fn (array $tab): bool => $tab['kind'] === 'type'));
+        }
 
         foreach ($resolved as $tab) {
             if (! $tab['visible'] && ! $tab['forcedVisible']) {
