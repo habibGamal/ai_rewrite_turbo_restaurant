@@ -57,10 +57,12 @@ enum SettingKey: string
     case FEATURE_AI_QUERIES_ENABLED = 'feature_ai_queries_enabled';
     case FEATURE_PRODUCT_BARCODES_ENABLED = 'feature_product_barcodes_enabled';
     case FEATURE_TAX_RULES_ENABLED = 'feature_tax_rules_enabled';
+    case FEATURE_CAPTAIN_MODE_ENABLED = 'feature_captain_mode_enabled';
     case PURCHASE_BARCODE_PREFIX = 'purchase_barcode_prefix';
     case PURCHASE_BARCODE_DIGITS = 'purchase_barcode_digits';
     case PURCHASE_BARCODE_NEXT_NUMBER = 'purchase_barcode_next_number';
     case BADGE_CODE_LENGTH = 'badge_code_length';
+    case CAPTAIN_IDLE_MINUTES = 'captain_idle_minutes';
     case ORDER_NUMBER_MODE = 'order_number_mode';
     case MAX_TERMINALS = 'max_terminals';
     case FEATURE_TERMINAL_SEPARATION_ENABLED = 'feature_terminal_separation_enabled';
@@ -76,6 +78,11 @@ enum SettingKey: string
     public const BADGE_CODE_MIN_LENGTH = 4;
 
     public const BADGE_CODE_MAX_LENGTH = 32;
+
+    /** Allowed range for {@see self::CAPTAIN_IDLE_MINUTES}. */
+    public const CAPTAIN_IDLE_MIN_MINUTES = 1;
+
+    public const CAPTAIN_IDLE_MAX_MINUTES = 60;
 
     /**
      * Get default value for this setting
@@ -128,10 +135,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => 'false',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'false',
             self::FEATURE_TAX_RULES_ENABLED => 'false',
+            self::FEATURE_CAPTAIN_MODE_ENABLED => 'false',
             self::PURCHASE_BARCODE_PREFIX => '',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
             self::BADGE_CODE_LENGTH => '16',
+            self::CAPTAIN_IDLE_MINUTES => '2',
             self::ORDER_NUMBER_MODE => OrderNumberMode::SEQUENTIAL->value,
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'false',
@@ -198,10 +207,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_TAX_RULES_ENABLED => self::storedBooleanRules(),
+            self::FEATURE_CAPTAIN_MODE_ENABLED => self::storedBooleanRules(),
             self::PURCHASE_BARCODE_PREFIX => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]*$/'],
             self::PURCHASE_BARCODE_DIGITS => ['required', 'integer', 'min:1', 'max:12'],
             self::PURCHASE_BARCODE_NEXT_NUMBER => ['required', 'integer', 'min:0', 'max:999999999999'],
             self::BADGE_CODE_LENGTH => ['required', 'integer', 'min:'.self::BADGE_CODE_MIN_LENGTH, 'max:'.self::BADGE_CODE_MAX_LENGTH],
+            self::CAPTAIN_IDLE_MINUTES => ['required', 'integer', 'min:'.self::CAPTAIN_IDLE_MIN_MINUTES, 'max:'.self::CAPTAIN_IDLE_MAX_MINUTES],
             self::ORDER_NUMBER_MODE => ['required', 'string', 'in:sequential,random'],
             self::MAX_TERMINALS => ['required', 'integer', 'min:1', 'max:50'],
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::storedBooleanRules(),
@@ -267,10 +278,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => 'الاستعلامات المباشرة للمساعد الذكي (للمدير والدعم الفني)',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'إظهار باركود الأصناف في التقارير وشاشات الكاشير',
             self::FEATURE_TAX_RULES_ENABLED => 'ضرائب مخصصة حسب الفئة ونوع الطلب',
+            self::FEATURE_CAPTAIN_MODE_ENABLED => 'وضع الكابتن',
             self::PURCHASE_BARCODE_PREFIX => 'بادئة الباركود المولد',
             self::PURCHASE_BARCODE_DIGITS => 'عدد أرقام المسلسل',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'الرقم التالي في المسلسل',
             self::BADGE_CODE_LENGTH => 'عدد أرقام كود البادج',
+            self::CAPTAIN_IDLE_MINUTES => 'مدة الخمول قبل الخروج التلقائي (بالدقائق)',
             self::ORDER_NUMBER_MODE => 'ترقيم الطلبات',
             self::MAX_TERMINALS => 'أقصى عدد لمنافذ البيع',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'فصل منافذ البيع',
@@ -336,10 +349,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => 'يضيف إلى المساعد الذكي أداة تقرأ البيانات باستعلامات SELECT مباشرة على جداول عرض مخصصة (ai_*) للأسئلة التي لا تغطيها الأدوات الجاهزة. تظهر للمدير والدعم الفني فقط، ولا تصل إلى المستخدمين أو كلمات المرور أو الإعدادات أو أرقام الهواتف، ولكل استعلام حد زمني قدره 5 ثوانٍ وحد أقصى قدره 500 صف، ويُسجَّل في سجل المساعد الذكي.',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'يضيف عمود الباركود وبحثاً بالباركود (الأساسي والإضافي) إلى كل قوائم الأصناف وسطور المستندات وقوائم اختيار الصنف وفلاتر التقارير، ويعرض باركود كل صنف تحت اسمه في سطور الطلب بشاشات الكاشير ويبحث به. لكل متغير (مقاس/لون) باركوده الخاص.',
             self::FEATURE_TAX_RULES_ENABLED => 'يتيح تحديد نسبة ضريبة لكل مجموعة من الفئات وأنواع الطلبات، مثل 14% على المعجنات في الصالة.',
+            self::FEATURE_CAPTAIN_MODE_ENABLED => 'يتيح تحديد أجهزة (مثل تابلت الصالة) تعرض شاشة الكاشير دون تسجيل دخول، وتطلب رمز البادج قبل كل إجراء، ثم تُنهي جلسة الموظف عند العودة إلى الشاشة.',
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
             self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود هو أيضاً الرقم السري للدخول، ويمكن كتابته يدوياً؛ والكود الأقصر (٤ أرقام) أسهل في التخمين، فزد الطول إذا احتجت حماية أكبر.',
+            self::CAPTAIN_IDLE_MINUTES => 'عند مرور هذه المدة دون لمس الشاشة يُنهى دخول الموظف على جهاز الكابتن تلقائياً ويعود الجهاز إلى الشاشة المقفلة (من '.self::CAPTAIN_IDLE_MIN_MINUTES.' إلى '.self::CAPTAIN_IDLE_MAX_MINUTES.' دقيقة). ينطبق على الدخول السريع بالإجراء وعلى زر «دخول» معاً.',
             self::ORDER_NUMBER_MODE => 'متسلسل: تبدأ أرقام الطلبات من 1 في كل وردية وتزيد بالترتيب. عشوائي: يأخذ كل طلب رقماً عشوائياً من ثلاثة أرقام لا يتكرر داخل الوردية نفسها، ويزيد عدد الأرقام تلقائياً إذا نفدت. لا يتغير رقم الطلبات المفتوحة سابقاً، ولا تتأثر طلبات الموقع لأنها تحمل رقم الموقع.',
             self::MAX_TERMINALS => 'عدد منافذ البيع المفعلة التي يستطيع المدير إضافتها في شاشة «منافذ البيع».',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'يعمل كل منفذ بيع كفرع مستقل لنفس العلامة التجارية: يُصرف مخزون طلباته من مخزن المنفذ، ولا يستطيع منفذ آخر محاسبة طلباته أو تعديلها أو إلغاءها أو إرجاعها.',
@@ -405,10 +420,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => 'تفعيل',
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'تفعيل',
             self::FEATURE_TAX_RULES_ENABLED => 'تفعيل',
+            self::FEATURE_CAPTAIN_MODE_ENABLED => 'تفعيل',
             self::PURCHASE_BARCODE_PREFIX => 'بدون بادئة',
             self::PURCHASE_BARCODE_DIGITS => '4',
             self::PURCHASE_BARCODE_NEXT_NUMBER => '1',
             self::BADGE_CODE_LENGTH => '16',
+            self::CAPTAIN_IDLE_MINUTES => '2',
             self::ORDER_NUMBER_MODE => 'اختر طريقة الترقيم',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'تفعيل',
@@ -464,10 +481,12 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_TAX_RULES_ENABLED => self::isStoredBoolean($value),
+            self::FEATURE_CAPTAIN_MODE_ENABLED => self::isStoredBoolean($value),
             self::PURCHASE_BARCODE_PREFIX => $value === null || (is_string($value) && preg_match('/^[A-Za-z0-9]{0,10}$/', $value) === 1),
             self::PURCHASE_BARCODE_DIGITS => self::isIntInRange($value, 1, 12),
             self::PURCHASE_BARCODE_NEXT_NUMBER => self::isIntInRange($value, 0, 999_999_999_999),
             self::BADGE_CODE_LENGTH => self::isIntInRange($value, self::BADGE_CODE_MIN_LENGTH, self::BADGE_CODE_MAX_LENGTH),
+            self::CAPTAIN_IDLE_MINUTES => self::isIntInRange($value, self::CAPTAIN_IDLE_MIN_MINUTES, self::CAPTAIN_IDLE_MAX_MINUTES),
             self::ORDER_NUMBER_MODE => is_string($value) && OrderNumberMode::tryFrom($value) !== null,
             self::MAX_TERMINALS => self::isIntInRange($value, 1, 50),
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::isStoredBoolean($value),
@@ -511,6 +530,7 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED,
             self::FEATURE_PRODUCT_BARCODES_ENABLED,
             self::FEATURE_TAX_RULES_ENABLED,
+            self::FEATURE_CAPTAIN_MODE_ENABLED,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED,
             self::SETUP_COMPLETED => true,
             default => false,
@@ -537,6 +557,7 @@ enum SettingKey: string
             self::FEATURE_AI_QUERIES_ENABLED => true,
             self::FEATURE_PRODUCT_BARCODES_ENABLED => true,
             self::FEATURE_TAX_RULES_ENABLED => true,
+            self::FEATURE_CAPTAIN_MODE_ENABLED => true,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => true,
             default => false,
         };

@@ -7,8 +7,9 @@ use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\Reports\CustomFeesReport;
 use App\Filament\Pages\Reports\EquipmentReport;
 use App\Filament\Pages\Reports\ReturnsReport;
-use App\Filament\Pages\TaxRules;
 use App\Filament\Pages\Reports\TaxReport;
+use App\Filament\Pages\TaxRules;
+use App\Filament\Resources\CaptainDevices\CaptainDeviceResource;
 use App\Filament\Resources\Equipment\EquipmentResource;
 use App\Filament\Resources\LabelTemplates\LabelTemplateResource;
 use App\Filament\Resources\OrderReturns\OrderReturnResource;
@@ -49,6 +50,7 @@ final class ModuleScreens
             ReturnsReport::class => OptionalFeature::RETURNS,
             TaxRules::class => OptionalFeature::TAX_RULES,
             TaxReport::class => OptionalFeature::TAX_RULES,
+            CaptainDeviceResource::class => OptionalFeature::CAPTAIN_MODE,
         ];
     }
 

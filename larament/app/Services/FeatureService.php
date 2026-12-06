@@ -118,6 +118,11 @@ class FeatureService
         return $this->isEnabled(OptionalFeature::TAX_RULES);
     }
 
+    public function captainModeEnabled(): bool
+    {
+        return $this->isEnabled(OptionalFeature::CAPTAIN_MODE);
+    }
+
     public function deferredPaymentEnabled(): bool
     {
         return $this->isEnabled(OptionalFeature::DEFERRED_PAYMENT);

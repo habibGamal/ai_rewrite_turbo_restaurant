@@ -243,6 +243,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'terminal.close' => 'إغلاق منفذ البيع الخاص به',
                 'terminal.close_others' => 'إغلاق منفذ بيع كاشير آخر نيابةً عنه',
                 'terminal.bind_device' => 'ربط الأجهزة بمنافذ البيع',
+                'captain.manage_devices' => 'إدارة أجهزة الكابتن',
             ],
             'شاشة المطبخ' => [
                 'kitchen.access' => 'الدخول والتفاعل مع شاشة المطبخ',
