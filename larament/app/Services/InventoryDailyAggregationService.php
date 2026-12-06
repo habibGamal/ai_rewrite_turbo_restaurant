@@ -20,11 +20,48 @@ use App\Sync\Outbox;
 use App\Sync\Payload;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class InventoryDailyAggregationService
 {
+    /**
+     * Which movement reasons each quantity column of the daily table sums up.
+     * The single source of the mapping: the day close, the bulk aggregation and
+     * the shift transfer tool's stock day rebuild all read it.
+     *
+     * @var array<string, list<string>>
+     */
+    public const COLUMN_REASONS = [
+        'incoming_quantity' => ['purchase'],
+        'return_sales_quantity' => ['order_return'],
+        'sales_quantity' => ['order'],
+        'return_waste_quantity' => ['waste', 'purchase_return'],
+        'transfer_in_quantity' => ['transfer_in'],
+        'transfer_out_quantity' => ['transfer_out'],
+        'manufacturing_in_quantity' => ['manufacturing_in'],
+        'manufacturing_out_quantity' => ['manufacturing_out'],
+        'issue_quantity' => ['stock_issue'],
+    ];
+
+    /**
+     * «SUM(CASE WHEN reason IN (...) THEN quantity ELSE 0 END) AS column» for
+     * every quantity column, to select from `inventory_item_movements as m`.
+     *
+     * @return list<Expression>
+     */
+    public static function reasonSumSelects(): array
+    {
+        $selects = [];
+        foreach (self::COLUMN_REASONS as $column => $reasons) {
+            $list = implode(', ', array_map(fn (string $reason): string => "'{$reason}'", $reasons));
+            $selects[] = DB::raw("SUM(CASE WHEN m.reason IN ({$list}) THEN m.quantity ELSE 0 END) as {$column}");
+        }
+
+        return $selects;
+    }
+
     /**
      * Get the status of the current day
      * Returns the opened day date or null if all days are closed
@@ -295,57 +332,7 @@ class InventoryDailyAggregationService
 
                 // Build the aggregation query for movements since the opened day
                 $aggregationData = DB::table('inventory_item_movements as m')
-                    ->select([
-                        'm.product_id',
-                        'm.warehouse_id',
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('purchase')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as incoming_quantity"),
-                        DB::raw("SUM(
-                            CASE
-                                WHEN m.reason IN ('order_return')
-                                THEN m.quantity
-                                ELSE 0
-                            END
-                        ) AS return_sales_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('order')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as sales_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('waste', 'purchase_return')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as return_waste_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('transfer_in')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as transfer_in_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('transfer_out')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as transfer_out_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('manufacturing_in')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as manufacturing_in_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('manufacturing_out')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as manufacturing_out_quantity"),
-                        DB::raw("SUM(CASE
-                            WHEN m.reason IN ('stock_issue')
-                            THEN m.quantity
-                            ELSE 0
-                        END) as issue_quantity"),
-                    ])
+                    ->select(['m.product_id', 'm.warehouse_id', ...self::reasonSumSelects()])
                     ->whereIn('m.product_id', $productIds)
                     ->where('m.created_at', '>=', $openDay->created_at)
                     ->groupBy('m.product_id', 'm.warehouse_id')
