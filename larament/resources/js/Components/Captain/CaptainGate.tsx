@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Modal } from 'antd';
+import { ConfigProvider, Modal } from 'antd';
+import { cashierTheme } from '@/theme/cashierTheme';
 import axios from 'axios';
 import BadgeScanForm from '@/Components/Auth/BadgeScanForm';
 import { useCaptainMode } from '@/hooks/useCaptainMode';
@@ -117,18 +118,21 @@ export function CaptainGateProvider({ children }: { children: React.ReactNode })
     return (
         <CaptainGateContext.Provider value={value}>
             {children}
-            <Modal
-                open={mode !== null}
-                onCancel={() => {
-                    pending.current = null;
-                    setMode(null);
-                }}
-                title={mode === 'full' ? 'الدخول إلى نقطة البيع' : 'امسح البادج للمتابعة'}
-                footer={null}
-                destroyOnHidden
-            >
-                <BadgeScanForm onSubmit={submit} submitLabel="دخول" />
-            </Modal>
+            {/* Rendered outside CashierLayout, so it needs the cashier theme itself. */}
+            <ConfigProvider direction="rtl" theme={cashierTheme}>
+                <Modal
+                    open={mode !== null}
+                    onCancel={() => {
+                        pending.current = null;
+                        setMode(null);
+                    }}
+                    title={mode === 'full' ? 'الدخول إلى نقطة البيع' : 'امسح البادج للمتابعة'}
+                    footer={null}
+                    destroyOnHidden
+                >
+                    <BadgeScanForm onSubmit={submit} submitLabel="دخول" />
+                </Modal>
+            </ConfigProvider>
         </CaptainGateContext.Provider>
     );
 }

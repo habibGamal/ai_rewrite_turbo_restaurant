@@ -26,6 +26,7 @@ import {
     Alert,
 } from "antd";
 import { ReactNode, useLayoutEffect, useEffect } from "react";
+import { cashierTheme } from "@/theme/cashierTheme";
 
 const { Header, Content } = Layout;
 const { Title } = Typography;
@@ -277,15 +278,7 @@ export default function CashierLayout({ children, title }: CashierLayoutProps) {
             <Content className="bg-gray-50">
                 <ConfigProvider
                     direction="rtl"
-                    theme={{
-                        token: {
-                            colorPrimary: "#7E57C2",
-                            colorError: "#cf6679",
-                            fontSize: 18,
-                            // fontFamily: "tajawal",
-                            // lineHeight: 1,
-                        },
-                    }}
+                    theme={cashierTheme}
                 >
                     {children}
                 </ConfigProvider>
