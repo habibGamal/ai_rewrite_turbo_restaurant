@@ -28,3 +28,12 @@ A shared device (e.g. a tablet in the hall) rests on the cashier screen `/orders
 ## Docs
 
 User guide page for «وضع الكابتن» and the badge length change, `docs/dev` note on the captain-station middleware and channel auth, `CHANGELOG.md` line.
+
+## Implementation details settled after the interview (Opus, 2026-12-06, told to Habib)
+
+- **Two kinds of login on a captain station.**
+  - *Captain login*: made through the badge modal triggered by an action. Session flag `captain_login`. It ends on (a) any full (non-partial) visit to `GET /orders`, (b) right after a one-shot action that stays on the cashier screen finishes (print from a card, an instant sale completed), (c) 2 minutes idle (setting `captain_idle_minutes`, default 2) on any POS screen, (d) the «خروج» button shown in the header while a captain is logged in.
+  - *Full login*: the «دخول» button on the locked screen (also the way to start a shift or reach the money/history tabs and «انهاء الشيفت»). It shows the normal full cashier screen and ends only by «خروج» or the idle timeout.
+  - Both are badge sessions (`BadgeService::SESSION_KEY`), so neither opens the admin panel. An e-mail/password login on a captain station behaves as a full login.
+- **Live updates for the locked screen**: no user means no private channel; the locked screen polls `orders`/`tabs` with partial reloads every 10 seconds. Partial reloads never log anyone out.
+- **Device marking**: table `captain_devices` (hashed cookie token, name, created_by, last_seen_at); service mirrors `TerminalDeviceService`. The cookie is ignored while the flag is off.
