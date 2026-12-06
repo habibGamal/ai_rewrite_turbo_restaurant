@@ -23,6 +23,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `terminal.close` | إغلاق منفذ البيع الخاص به |
 | `terminal.close_others` | إغلاق منفذ بيع كاشير آخر نيابةً عنه |
 | `terminal.bind_device` | ربط الأجهزة بمنافذ البيع |
+| `captain.manage_devices` | إدارة أجهزة الكابتن (feature-gated by captain mode) |
 | `view_terminals` / `create_terminals` / `update_terminals` | عرض / إضافة / تعديل منافذ البيع |
 | `order.cancel` | إلغاء الطلبات |
 | `order.apply_discount` | تطبيق خصم على الطلبات والأصناف |
