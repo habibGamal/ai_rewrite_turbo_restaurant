@@ -96,7 +96,7 @@ it('keeps the orders opened before the cut and moves the payment taken after it'
     expect($preview->warnings)->toHaveCount(3)
         ->and($preview->warnings[0])->toContain('1 طلبًا')
         ->and($preview->warnings[1])->toContain('1 مرتجعًا')
-        ->and($preview->warnings[2])->toContain('2026-12-02');
+        ->and($preview->warnings[2])->toContain('سيبقى تاريخ المخزون دون تغيير');
 
     $this->service->split($f['shift'], $this->cut, 'سبب');
 

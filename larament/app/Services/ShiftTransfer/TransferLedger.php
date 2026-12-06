@@ -33,8 +33,14 @@ final class TransferLedger
     /** @var array<int, int> handover id => previous terminal_session_id */
     private array $handovers = [];
 
+    /** @var array<string, list<int>> */
+    private array $createdRows = [];
+
     /** @var array<string, true> */
     private array $dates = [];
+
+    /** @var array<string, true> */
+    private array $stockDates = [];
 
     public function rememberShift(Shift $shift): void
     {
@@ -58,6 +64,23 @@ final class TransferLedger
     public function rememberRow(string $table, int $id, array $previous): void
     {
         $this->rows[$table][$id] ??= $previous;
+    }
+
+    /**
+     * A row the operation inserted: undo deletes it.
+     */
+    public function rowCreated(string $table, int $id): void
+    {
+        $this->createdRows[$table][] = $id;
+    }
+
+    /**
+     * A stock day whose daily rows or movements changed (queued as inventory_day).
+     */
+    public function rememberStockDate(string $date): void
+    {
+        $this->stockDates[substr($date, 0, 10)] = true;
+        $this->rememberDate($date);
     }
 
     public function rememberHandover(int $id, int $sessionId): void
@@ -90,8 +113,10 @@ final class TransferLedger
             'sessions' => $this->sessions,
             'created_sessions' => $this->createdSessions,
             'rows' => $this->rows,
+            'created_rows' => $this->createdRows,
             'handovers' => $this->handovers,
             'dates' => array_keys($this->dates),
+            'stock_dates' => array_keys($this->stockDates),
         ];
     }
 

@@ -65,6 +65,7 @@ class ShiftTransferService
     public function __construct(
         private readonly TerminalSessionService $sessions,
         private readonly ShiftFigures $figures,
+        private readonly StockDayTransfer $stock,
     ) {}
 
     // ------------------------------------------------------------------
@@ -178,8 +179,12 @@ class ShiftTransferService
 
         $businessDate = $cut->toDateString();
         $sourceDate = $source->business_date?->toDateString();
+        $stock = ['status' => 'none'];
         if ($sourceDate !== null && $sourceDate !== $businessDate) {
-            $warnings[] = 'يحمل يوم عمل الوردية الجديدة تاريخ القطع ('.$businessDate.'). لا يتغير تاريخ حركات المخزون.';
+            ['stock' => $stock, 'warning' => $stockWarning] = $this->stock->split($sourceDate, $businessDate, $cutSql, $ledger);
+            if ($stockWarning !== null) {
+                $warnings[] = $stockWarning;
+            }
         }
 
         $target = new Shift;
@@ -282,6 +287,7 @@ class ShiftTransferService
                 $warnings,
                 [],
                 $moved + ['audit_logs' => count($ledger->toSnapshot()['rows']['audit_logs'] ?? []), 'sessions' => count($carried) + count($movedSessions)],
+                $stock,
             ),
         ];
     }
@@ -558,6 +564,12 @@ class ShiftTransferService
 
         $this->refreshSessionCash($affectedSessions, $ledger);
 
+        $stock = ['status' => 'none'];
+        $stockWarning = null;
+        if ($source->business_date?->toDateString() !== $target->business_date?->toDateString()) {
+            ['stock' => $stock, 'warning' => $stockWarning] = $this->stock->moveOrders($ids, $target->business_date?->toDateString(), $ledger);
+        }
+
         foreach ([$source, $target] as $shift) {
             $end = $this->figures->expectedCash($shift);
             $real = $shift->real_cash !== null ? round((float) $shift->real_cash, 2) : $end;
@@ -576,6 +588,10 @@ class ShiftTransferService
             $warnings[] = "{$left} دفعة لهذه الطلبات سُجّلت في ورديات أخرى، وتبقى فيها لأن النقدية تُحسب في الوردية التي استلمتها.";
         }
 
+        if ($stockWarning !== null) {
+            $warnings[] = $stockWarning;
+        }
+
         foreach ([$source, $target] as $shift) {
             $details = ['orders_moved' => count($ids), 'source_shift_id' => $source->getKey(), 'target_shift_id' => $target->getKey()];
             $side = $shift->is($source) ? 'source' : 'target';
@@ -584,7 +600,7 @@ class ShiftTransferService
 
         return [
             'snapshot' => $ledger->toSnapshot(),
-            'preview' => new TransferPreview(ShiftTransfer::KIND_MOVE_ORDERS, $before, $after, $warnings, $renumbered, $moved),
+            'preview' => new TransferPreview(ShiftTransfer::KIND_MOVE_ORDERS, $before, $after, $warnings, $renumbered, $moved, $stock),
         ];
     }
 
@@ -704,6 +720,11 @@ class ShiftTransferService
             foreach ($snapshot['rows'] ?? [] as $table => $rows) {
                 $this->restoreRows($table, $rows);
             }
+            foreach ($snapshot['created_rows'] ?? [] as $table => $ids) {
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    DB::table($table)->whereIn('id', $chunk)->delete();
+                }
+            }
             foreach ($snapshot['shifts'] ?? [] as $id => $attributes) {
                 DB::table('shifts')->where('id', $id)->update($attributes);
             }
@@ -765,10 +786,40 @@ class ShiftTransferService
             throw new ShiftTransferException("لا يمكن التراجع لأن إحدى الورديتين عُدّلت بعد {$label}.");
         }
 
+        $this->assertStockUntouched($transfer, $label);
+
         foreach (self::UNDO_GUARD_TABLES as $table) {
             $changed = DB::table($table)->whereIn('shift_id', $ids)->where('created_at', '>', $transfer->created_at->format('Y-m-d H:i:s'))->exists();
             if ($changed) {
                 throw new ShiftTransferException("لا يمكن التراجع لأن إحدى الورديتين عُدّلت بعد {$label}.");
+            }
+        }
+    }
+
+    /**
+     * The stock days must still be as the operation left them: no daily row it
+     * changed or created has moved on since, and no movement was recorded on a
+     * day it created (undo deletes that day).
+     *
+     * @throws ShiftTransferException
+     */
+    private function assertStockUntouched(ShiftTransfer $transfer, string $label): void
+    {
+        $snapshot = $transfer->snapshot;
+        $since = $transfer->created_at->format('Y-m-d H:i:s');
+        $created = array_map('intval', $snapshot['created_rows'][StockDayRebuilder::TABLE] ?? []);
+        $daily = [...$created, ...array_map('intval', array_keys($snapshot['rows'][StockDayRebuilder::TABLE] ?? []))];
+
+        foreach (array_chunk($daily, 500) as $chunk) {
+            if (DB::table(StockDayRebuilder::TABLE)->whereIn('id', $chunk)->where('updated_at', '>', $since)->exists()) {
+                throw new ShiftTransferException("لا يمكن التراجع عن {$label} لأن سجلات المخزون اليومية تغيّرت بعده.");
+            }
+        }
+
+        $dates = $created === [] ? [] : DB::table(StockDayRebuilder::TABLE)->whereIn('id', $created)->pluck('date')->map(fn ($date): string => substr((string) $date, 0, 10))->unique()->all();
+        foreach ($dates as $date) {
+            if (DB::table('inventory_item_movements')->whereDate('business_date', $date)->where('created_at', '>', $since)->exists()) {
+                throw new ShiftTransferException("لا يمكن التراجع عن {$label} لأن حركات مخزون جديدة سُجّلت بعده في يوم المخزون الجديد.");
             }
         }
     }
@@ -968,6 +1019,25 @@ class ShiftTransferService
 
         if ($deletedShiftUuid !== null) {
             Outbox::record(DocumentType::Shift, $deletedShiftUuid, 'delete');
+        }
+
+        $stockDocuments = [
+            'purchase_invoices' => DocumentType::PurchaseInvoice,
+            'return_purchase_invoices' => DocumentType::PurchaseReturn,
+            'wastes' => DocumentType::Waste,
+            'stocktakings' => DocumentType::Stocktaking,
+        ];
+        foreach ($stockDocuments as $table => $type) {
+            foreach (array_chunk($ids($table), 500) as $chunk) {
+                // Like the observer: only closed documents are sent.
+                foreach (DB::table($table)->whereIn('id', $chunk)->whereNotNull('closed_at')->whereNotNull('uuid')->pluck('uuid') as $uuid) {
+                    Outbox::record($type, (string) $uuid);
+                }
+            }
+        }
+
+        foreach ($snapshot['stock_dates'] ?? [] as $date) {
+            Outbox::record(DocumentType::InventoryDay, DateDocument::uuid(DocumentType::InventoryDay, $date), key: $date);
         }
 
         foreach (array_unique(array_filter([...($snapshot['dates'] ?? []), ...$extraDates])) as $date) {

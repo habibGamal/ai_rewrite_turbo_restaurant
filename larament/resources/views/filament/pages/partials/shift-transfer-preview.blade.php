@@ -66,6 +66,17 @@
             </table>
         </div>
 
+        @if (in_array($preview['stock']['status'] ?? 'none', ['split', 'moved'], true))
+            @php($stock = $preview['stock'])
+            <div class="rounded-lg border p-3 text-sm">
+                <strong>المخزون:</strong>
+                <span class="mx-1">من {{ implode('، ', $stock['from']) }} ← إلى {{ $stock['to'] }}</span>
+                <span class="mx-1">حركات مخزون أُعيد تأريخها: {{ $stock['movements'] }}</span>
+                <span class="mx-1">مستندات مخزون أُعيد تأريخها: {{ $stock['documents'] }}</span>
+                <span class="mx-1">أيام أُعيد حسابها: {{ implode('، ', $stock['days']) }}</span>
+            </div>
+        @endif
+
         @if ($preview['renumbered'])
             <div class="text-sm">
                 <strong>أرقام الطلبات التي ستتغير:</strong>
