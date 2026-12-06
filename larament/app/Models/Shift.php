@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $uuid
  * @property Carbon|null $business_date
  * @property Carbon|null $start_at
  * @property Carbon|null $end_at
@@ -51,6 +52,7 @@ class Shift extends Model
         'money_edited_count' => 'integer',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

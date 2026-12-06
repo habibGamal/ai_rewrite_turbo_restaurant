@@ -44,6 +44,7 @@ const arabicSidebar: DefaultTheme.Sidebar = [
       { text: 'أنواع الطلبات', link: '/admin/order-types' },
       { text: 'المخزون والمشتريات', link: '/admin/inventory' },
       { text: 'المصروفات والإيرادات', link: '/admin/expenses-revenues' },
+      { text: 'تقسيم الورديات ونقل الطلبات', link: '/admin/shift-transfer' },
       { text: 'العملاء والتوصيل', link: '/admin/customers-delivery' },
       { text: 'التقارير', link: '/admin/reports' },
       { text: 'تقرير الضرائب', link: '/admin/tax-report' },
