@@ -1,3 +1,4 @@
+import { canDiscountOn } from "@/helpers/discountPermissions";
 import React, { useState } from "react";
 import { usePage } from "@inertiajs/react";
 import { Button, InputNumber, Tag, Typography, Modal, Input, Radio, Form, Tooltip } from "antd";
@@ -22,6 +23,8 @@ interface OrderItemProps {
     disabled?: boolean;
     user: User;
     forWeb?: boolean; // New prop for web orders
+    /** Order type the line belongs to: line discounts need the discount permission of that type. */
+    typeCode?: string;
 }
 
 export default function OrderItem({
@@ -30,15 +33,18 @@ export default function OrderItem({
     disabled,
     user,
     forWeb,
+    typeCode,
 }: OrderItemProps) {
     const { features } = usePage<PageProps>().props;
     const rawBarcode = features?.product_barcodes
         ? (orderItem.barcode ?? orderItem.product?.barcode ?? null)
         : null;
     const displayBarcode = rawBarcode ? rawBarcode.trim() : "";
-    const canApplyDiscounts = Boolean(
-        user.isAdmin || user.roles?.includes('admin') || user.permissions?.includes('order.apply_discount')
-    );
+    const canApplyDiscounts = typeCode
+        ? canDiscountOn(user, typeCode)
+        : Boolean(
+              user.isAdmin || user.roles?.includes('admin') || user.permissions?.includes('order.apply_discount')
+          );
     const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
     const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
     const [notes, setNotes] = useState(orderItem.notes || "");

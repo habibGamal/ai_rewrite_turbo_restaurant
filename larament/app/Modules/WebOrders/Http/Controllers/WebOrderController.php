@@ -255,7 +255,7 @@ class WebOrderController extends Controller
      */
     public function applyDiscount(Order $order, Request $request)
     {
-        abort_unless($request->user()?->canApplyDiscounts(), 403, 'غير مسموح لك بتطبيق خصم');
+        abort_unless($request->user()?->canApplyDiscountOn((string) $order->type), 403, 'غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات');
 
         $request->validate([
             'discount' => 'required|numeric|min:0',

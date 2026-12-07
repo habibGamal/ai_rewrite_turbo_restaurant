@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Setting;
+use App\Orders\DiscountTypePermissions;
 use App\Orders\TabPermissions;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
@@ -249,6 +250,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'kitchen.access' => 'الدخول والتفاعل مع شاشة المطبخ',
             ],
             TabPermissions::GROUP => app(TabPermissions::class)->catalog(),
+            DiscountTypePermissions::GROUP => app(DiscountTypePermissions::class)->catalog(),
         ];
     }
 
@@ -274,6 +276,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $registrar->forgetCachedPermissions();
 
         $tabPermissions = app(TabPermissions::class);
+        $discountPermissions = app(DiscountTypePermissions::class);
 
         // 1. Create all catalog permissions, remembering which ones are new
         $allPermissionNames = [];
@@ -292,6 +295,8 @@ class RolesAndPermissionsSeeder extends Seeder
         // 2. Tab permissions: create missing ones, delete orphaned order-type ones
         $tabCatalog = array_keys($tabPermissions->catalog());
         $created = array_values(array_unique([...$created, ...$tabPermissions->sync()]));
+        $discountCatalog = array_keys($discountPermissions->catalog());
+        $created = array_values(array_unique([...$created, ...$discountPermissions->sync()]));
 
         // 3. Create roles
         $roles = [];
@@ -357,6 +362,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // 7. Newly created tab permissions go to every role that can use the POS
         $tabPermissions->grantToPosRoles(array_values(array_intersect($created, $tabCatalog)));
+
+        // 8. Newly created per-type discount permissions go to every role that may discount
+        $discountPermissions->grantToDiscountRoles(array_values(array_intersect($created, $discountCatalog)));
 
         $registrar->forgetCachedPermissions();
     }

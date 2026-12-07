@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Models\Concerns\HasSyncUuid;
 use App\Models\Scopes\HidesVendorScope;
+use App\Orders\DiscountTypePermissions;
 use App\Orders\TabPermissions;
 use App\Services\FeatureService;
 use Filament\Models\Contracts\FilamentUser;
@@ -135,6 +136,15 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
     public function canApplyDiscounts(): bool
     {
         return $this->can('order.apply_discount');
+    }
+
+    /**
+     * Discounts on an order of this type: the general switch plus the type's own permission.
+     */
+    public function canApplyDiscountOn(string $typeCode): bool
+    {
+        return $this->canApplyDiscounts()
+            && $this->can(DiscountTypePermissions::forTypeCode($typeCode));
     }
 
     public function canChangeOrderItems(): bool

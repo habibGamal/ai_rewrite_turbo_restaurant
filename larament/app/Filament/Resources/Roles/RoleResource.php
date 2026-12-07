@@ -7,6 +7,7 @@ use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Filament\Resources\Roles\Pages\ListRoles;
 use App\Modules\Module;
 use App\Modules\Wording;
+use App\Orders\DiscountTypePermissions;
 use App\Orders\TabPermissions;
 use App\Services\FeatureService;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -180,6 +181,21 @@ class RoleResource extends Resource
                                         CheckboxList::make('permissions_pos_tabs')
                                             ->hiddenLabel()
                                             ->options($catalog[TabPermissions::GROUP] ?? [])
+                                            ->columns(2)
+                                            ->bulkToggleable()
+                                            ->dehydrated(false),
+                                    ]),
+                            ]),
+
+                        Tab::make(DiscountTypePermissions::GROUP)
+                            ->icon('heroicon-o-receipt-percent')
+                            ->schema([
+                                Section::make('أنواع الطلبات التي يجوز لهذا الدور الخصم عليها')
+                                    ->description('يتم إضافة أنواع الطلبات الجديدة هنا تلقائيًا. يلزم أيضًا تفعيل صلاحية «تطبيق خصم على الطلبات والأصناف»؛ فلا يُطبَّق الخصم إلا إذا توافرت الصلاحيتان معًا.')
+                                    ->schema([
+                                        CheckboxList::make('permissions_discount_types')
+                                            ->hiddenLabel()
+                                            ->options($catalog[DiscountTypePermissions::GROUP] ?? [])
                                             ->columns(2)
                                             ->bulkToggleable()
                                             ->dehydrated(false),

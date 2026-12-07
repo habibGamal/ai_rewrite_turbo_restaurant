@@ -42,7 +42,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `view_label_templates` / `create_…` / `update_…` / `delete_label_templates` | تصميمات الملصقات |
 | `use_ai_assistant` | استخدام المساعد الذكي (feature: AI assistant) |
 
-Server-side rules enforced in `OrderController::saveOrder`, instant sale, exchanges and web orders: without `order.change_items` a saved line can't be lowered or removed; without `order.apply_discount` no line discount can be added or raised, and a web-order discount is refused. The order-level discount is capped at the items subtotal (100% for percent) in `OrderCalculationService`, so it never eats fees or equipment.
+Server-side rules enforced in `OrderController::saveOrder`, instant sale, exchanges and web orders: without `order.change_items` a saved line can't be lowered or removed; without `order.apply_discount` **and** the order type's `order.discount.type.<code>` (see «Discount per order type») no line discount can be added or raised, an order-level discount is refused, and so is a web-order discount. The order-level discount is capped at the items subtotal (100% for percent) in `OrderCalculationService`, so it never eats fees or equipment.
 
 Badge login (`BadgeLoginController`): the badge code is the PIN (no second PIN, `users.badge_pin` is unused) and wrong codes are never limited, delayed or locked (ADR 0006, do not add a rate limiter without a new decision). Badge sessions can't open `/profile` or the admin panel.
 
@@ -54,6 +54,12 @@ Each cashier tab is a permission, managed by `App\Orders\TabPermissions`:
 - `pos.tab.system.<name>`: system tabs `receivables` (تحصيل الآجل), `expenses` (مصاريف), `cancelled` (ملغي), `completed` (منتهي).
 
 New tab permissions go to every role that can use the POS.
+
+## Discount per order type
+
+`order.apply_discount` stays the general switch; `App\Orders\DiscountTypePermissions` adds one permission per order type row, `order.discount.type.<order type code>` (label «خصم: <اسم النوع>», group «الخصم حسب نوع الطلب», a tab on the Roles screen). A user may discount an order only when both are held: `User::canApplyDiscountOn($typeCode)` (admin and vendor pass through `Gate::before`). Enforced in `OrderController::applyDiscount` and `saveOrder` (line discounts, by the order's type), `InstantSaleController::store`, the exchange lines of `InstantReturnController` and `WebOrderController::applyDiscount`. `OrderController::updateOrderType` refuses moving an order that has a discount (order-level or line) to a type the user cannot discount on. The instant sale tab payload `can.discount` is per type; the frontend helper is `canDiscountOn(user, typeCode)` (`resources/js/helpers/discountPermissions.ts`) and a cart that carries a discount the user can't give on its type can't be paid.
+
+`OrderTypeRowObserver` creates, renames and deletes the permission with the type row; a new one is granted to `admin` and every role that holds `order.apply_discount`. The migration `2026_12_15_000001_add_discount_type_permissions` and the seeder do the same for existing types, so nothing changes until a role is unticked. Like tab permissions, those of types unavailable for the business type are hidden (`FeatureService`).
 
 ## Module and feature gating
 

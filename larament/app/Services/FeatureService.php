@@ -11,6 +11,7 @@ use App\Models\OrderTypeRow;
 use App\Models\Setting;
 use App\Modules\BusinessType;
 use App\Modules\Module;
+use App\Orders\DiscountTypePermissions;
 use App\Orders\OrderTypeCatalog;
 use App\Orders\TabPermissions;
 use Illuminate\Support\Facades\Auth;
@@ -496,7 +497,7 @@ class FeatureService
             return true;
         }
 
-        if (str_starts_with($permission, TabPermissions::TYPE_PREFIX)) {
+        if (str_starts_with($permission, TabPermissions::TYPE_PREFIX) || str_starts_with($permission, DiscountTypePermissions::TYPE_PREFIX)) {
             return in_array($permission, $this->hiddenOrderTypeTabPermissions(), true);
         }
 
@@ -506,7 +507,7 @@ class FeatureService
     }
 
     /**
-     * Cashier tab permissions of order types whose behaviour belongs to a
+     * Cashier tab and per-type discount permissions of order types whose behaviour belongs to a
      * switched-off module (for example the dine-in tab of a clothing shop).
      *
      * @return list<string>
@@ -523,7 +524,10 @@ class FeatureService
 
         return $catalog->all()
             ->reject(fn (OrderTypeRow $row): bool => $catalog->isAvailable($row))
-            ->map(fn (OrderTypeRow $row): string => TabPermissions::forTypeCode($row->code))
+            ->flatMap(fn (OrderTypeRow $row): array => [
+                TabPermissions::forTypeCode($row->code),
+                DiscountTypePermissions::forTypeCode($row->code),
+            ])
             ->values()
             ->all();
     }

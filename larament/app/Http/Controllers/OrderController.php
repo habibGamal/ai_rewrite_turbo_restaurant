@@ -404,7 +404,7 @@ class OrderController extends Controller
                 ->count(),
             'credit' => $row->creditFlags(),
             'can' => [
-                'discount' => $user->can('order.apply_discount'),
+                'discount' => $user->canApplyDiscountOn($code),
                 'changeItems' => $user->can('order.change_items'),
                 'returns' => $user->can(ReturnRules::PERMISSION),
                 'directReturns' => $user->can(ReturnRules::DIRECT_RETURN),
@@ -701,7 +701,7 @@ class OrderController extends Controller
     /**
      * The POS hides these controls, but the server must hold the same rules:
      * without order.change_items a saved line can't be lowered or removed, and
-     * without order.apply_discount no line discount can be added or changed.
+     * without order.apply_discount + order.discount.type.{type} no line discount can be added or changed.
      *
      * @param  array<int, array<string, mixed>>  $items
      */
@@ -719,7 +719,7 @@ class OrderController extends Controller
             }
         }
 
-        if (! $user->canApplyDiscounts()) {
+        if (! $user->canApplyDiscountOn((string) $order->type)) {
             foreach ($incoming as $productId => $lines) {
                 $line = $lines->first();
                 $was = $saved->get($productId);
@@ -729,7 +729,7 @@ class OrderController extends Controller
                     && ($line['item_discount_type'] ?? null) === 'percent'
                     && $was->item_discount_type === 'percent'
                     && abs((float) ($line['item_discount_percent'] ?? 0) - (float) $was->item_discount_percent) < 0.001;
-                abort_if($discount > round((float) ($was->item_discount ?? 0), 2) + 0.01 && ! $samePercent, 403, 'غير مسموح لك بتطبيق خصم');
+                abort_if($discount > round((float) ($was->item_discount ?? 0), 2) + 0.01 && ! $samePercent, 403, 'غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات');
             }
         }
     }
@@ -1028,6 +1028,13 @@ class OrderController extends Controller
             return back()->withErrors(['error' => 'نوع الطلب غير ظاهر في تبويبات الكاشير']);
         }
 
+        if (
+            ($this->orderHasDiscount($order))
+            && ! $this->deskUser()->canApplyDiscountOn($validated['type'])
+        ) {
+            return back()->withErrors(['error' => 'لا يمكنك تغيير نوع طلب عليه خصم إلى نوع غير مسموح لك بالخصم عليه']);
+        }
+
         try {
             $this->orderService->changeOrderType(
                 $order->id,
@@ -1039,6 +1046,12 @@ class OrderController extends Controller
         } catch (Exception $e) {
             return back()->withErrors(['error' => 'حدث خطأ أثناء تغيير نوع الطلب: '.$e->getMessage()]);
         }
+    }
+
+    private function orderHasDiscount(Order $order): bool
+    {
+        return (float) $order->discount > 0
+            || $order->items()->where('item_discount', '>', 0)->exists();
     }
 
     /**
@@ -1083,9 +1096,7 @@ class OrderController extends Controller
      */
     public function applyDiscount(Request $request, Order $order)
     {
-        if (! auth()->user()->canApplyDiscounts()) {
-            abort(403, 'غير مسموح لك بتطبيق خصم');
-        }
+        abort_unless(auth()->user()?->canApplyDiscountOn((string) $order->type), 403, 'غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات');
 
         $validated = $request->validate([
             'discount' => 'required|numeric|min:0',

@@ -134,6 +134,38 @@ it('saves tab permissions when creating a role', function () {
     expect(Role::findByName('tab_creator', 'web')->hasPermissionTo('pos.tab.type.delivery'))->toBeTrue();
 });
 
+it('shows the per-type discount group, keeps it when saving and can change it', function () {
+    $role = Role::create(['name' => 'discount_role', 'guard_name' => 'web']);
+    $role->givePermissionTo(['order.apply_discount', 'order.discount.type.dine_in']);
+
+    livewire(EditRole::class, ['record' => $role->getRouteKey()])
+        ->assertSee('الخصم حسب نوع الطلب')
+        ->assertSchemaStateSet(['permissions_discount_types' => ['order.discount.type.dine_in']])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()->hasPermissionTo('order.discount.type.dine_in'))->toBeTrue();
+
+    livewire(EditRole::class, ['record' => $role->getRouteKey()])
+        ->fillForm(['permissions_discount_types' => ['order.discount.type.takeaway']])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $role->refresh();
+    expect($role->hasPermissionTo('order.discount.type.takeaway'))->toBeTrue()
+        ->and($role->hasPermissionTo('order.discount.type.dine_in'))->toBeFalse()
+        ->and($role->hasPermissionTo('order.apply_discount'))->toBeTrue();
+});
+
+it('saves per-type discount permissions when creating a role', function () {
+    livewire(CreateRole::class)
+        ->fillForm(['name' => 'discount_creator', 'permissions_discount_types' => ['order.discount.type.delivery']])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Role::findByName('discount_creator', 'web')->hasPermissionTo('order.discount.type.delivery'))->toBeTrue();
+});
+
 it('prevents deleting the admin role', function () {
     $adminRole = Role::findByName('admin', 'web');
 
