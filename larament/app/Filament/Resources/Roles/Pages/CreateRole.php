@@ -26,6 +26,7 @@ class CreateRole extends CreateRecord
             is_array($data['permissions_pos'] ?? null) ? $data['permissions_pos'] : [],
             is_array($data['permissions_kitchen'] ?? null) ? $data['permissions_kitchen'] : [],
             is_array($data['permissions_pos_tabs'] ?? null) ? $data['permissions_pos_tabs'] : [],
+            is_array($data['permissions_discount_types'] ?? null) ? $data['permissions_discount_types'] : [],
         )));
 
         $visiblePermissions = array_values(array_diff(

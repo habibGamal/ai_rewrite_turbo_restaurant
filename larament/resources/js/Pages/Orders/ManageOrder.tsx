@@ -1,3 +1,4 @@
+import { canDiscountOn } from "@/helpers/discountPermissions";
 import React, { useEffect, useReducer, useState } from "react";
 import { Head, router, usePage } from "@inertiajs/react";
 import {
@@ -624,7 +625,8 @@ export default function ManageOrder({
                                     </Button>
                                 </CanAccess>
                             )}
-                            <CanAccess permission="order.apply_discount">
+                            {canDiscountOn(user, order.type) && (
+                            <>
                                 <LoadingButton
                                     disabled={disableAllControls || hasItemDiscounts}
                                     onCustomClick={(finish) => {
@@ -650,7 +652,8 @@ export default function ManageOrder({
                                 >
                                     خصم الطلب
                                 </LoadingButton>
-                            </CanAccess>
+                            </>
+                            )}
                             <LoadingButton
                                 disabled={disableAllControls}
                                 onCustomClick={handleSave}
@@ -709,6 +712,7 @@ export default function ManageOrder({
                                     dispatch={dispatch}
                                     disabled={disableAllControls}
                                     user={user}
+                                    typeCode={order.type}
                                 />
                             ))}
                             <Divider />

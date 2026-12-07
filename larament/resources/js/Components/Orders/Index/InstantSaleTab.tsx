@@ -452,9 +452,16 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
         });
     };
 
+    // A restored held sale (or a role changed meanwhile) may carry discounts this user can't give on this type.
+    const discountBlocked = !can.discount && (hasItemDiscounts || Boolean(discount && Number(discount.value) > 0));
+
     const openPayment = () => {
         if (items.length === 0) {
             message.warning("السلة فارغة");
+            return;
+        }
+        if (discountBlocked) {
+            message.error("غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات؛ أزل الخصم من السلة لإتمام البيع");
             return;
         }
         setPaymentOpen(true);
@@ -845,7 +852,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                             size="large"
                             type="primary"
                             icon={<CheckCircleOutlined />}
-                            disabled={items.length === 0}
+                            disabled={items.length === 0 || discountBlocked}
                             onClick={openPayment}
                         >
                             {buttonLabel("دفع", "pay")}
@@ -875,6 +882,11 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                                     خصومات على الأصناف
                                 </Tag>
                             )}
+                            {discountBlocked && (
+                                <Tag color="red" className="mr-2">
+                                    غير مسموح لك بالخصم على هذا النوع من الطلبات؛ أزل الخصم لإتمام البيع
+                                </Tag>
+                            )}
                         </Typography.Title>
                         {items.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}
                         <div ref={listRef}>
@@ -889,7 +901,7 @@ export const InstantSaleTab: React.FC<InstantSaleTabProps> = ({ tab, shiftId, ac
                                             : "rounded-md"
                                     }
                                 >
-                                    <OrderItem orderItem={item} dispatch={dispatch} user={user} />
+                                    <OrderItem orderItem={item} dispatch={dispatch} user={user} typeCode={typeCode} />
                                     {groupOf(item.product_id) && (
                                         <Button
                                             type="link"

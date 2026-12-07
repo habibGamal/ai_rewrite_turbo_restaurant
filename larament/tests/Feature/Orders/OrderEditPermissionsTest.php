@@ -68,5 +68,5 @@ it('stops a cashier without order.apply_discount from adding a line discount', f
             'type' => 'instant_sale',
             'items' => [['product_id' => $this->burger->id, 'quantity' => 1, 'item_discount' => 50, 'item_discount_type' => 'value']],
             'tenders' => ['cash' => 50],
-        ])->assertForbidden()->assertJsonPath('message', 'غير مسموح لك بتطبيق الخصم');
+        ])->assertForbidden()->assertJsonPath('message', 'غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات');
 });

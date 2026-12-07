@@ -1,3 +1,4 @@
+import { canDiscountOn } from "@/helpers/discountPermissions";
 import { Order, Category, User, OrderItemData, OrderDisplay } from "@/types";
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import {
@@ -38,7 +39,6 @@ import OrderNotesModal from "@/Components/Orders/OrderNotesModal";
 import WebPaymentModal from "@/Components/Orders/WebPaymentModal";
 import PrintInKitchenModal from "@/Components/Orders/PrintInKitchenModal";
 import OrderItem from "@/Components/Orders/OrderItem";
-import CanAccess from "@/Components/CanAccess";
 import IsAdmin from "@/Components/IsAdmin";
 import LoadingButton from "@/Components/LoadingButton";
 import IfModule from "@/Components/IfModule";
@@ -440,7 +440,8 @@ export default function ManageWebOrder({
                                 ملاحظات الطلب
                             </Button>
 
-                            <CanAccess permission="discounts">
+                            {canDiscountOn(user, order.type) && (
+                            <>
                                 <LoadingButton
                                     onCustomClick={openDiscountModal}
                                     disabled={
@@ -454,7 +455,8 @@ export default function ManageWebOrder({
                                 >
                                     خصم
                                 </LoadingButton>
-                            </CanAccess>
+                            </>
+                            )}
 
                             <LoadingButton
                                 onCustomClick={(finish) =>
@@ -559,6 +561,7 @@ export default function ManageWebOrder({
                                     disabled={disableNotesEditing}
                                     user={user}
                                     forWeb={true}
+                                    typeCode={order.type}
                                 />
                             ))}
                         </div>

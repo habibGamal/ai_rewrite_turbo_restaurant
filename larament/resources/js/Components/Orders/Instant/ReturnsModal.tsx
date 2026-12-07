@@ -888,6 +888,7 @@ export default function ReturnsModal({
                             orderItem={item}
                             dispatch={dispatchExchange}
                             user={user}
+                            typeCode={typeCode}
                         />
                     ))}
 

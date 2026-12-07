@@ -33,7 +33,7 @@ class InstantSaleController extends Controller
 
         $discount = $request->input('discount');
         if ((is_array($discount) && (float) ($discount['value'] ?? 0) > 0) || InstantSaleRequest::hasLineDiscount((array) $request->input('items'))) {
-            abort_unless($user->can('order.apply_discount'), 403, 'غير مسموح لك بتطبيق الخصم');
+            abort_unless($user->canApplyDiscountOn($type), 403, 'غير مسموح لك بتطبيق خصم على هذا النوع من الطلبات');
         }
 
         $shift = $shifts->getCurrentShift();

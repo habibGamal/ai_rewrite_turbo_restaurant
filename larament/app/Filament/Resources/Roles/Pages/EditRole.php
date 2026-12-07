@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Roles\Pages;
 
 use App\Filament\Resources\Roles\RoleResource;
+use App\Orders\DiscountTypePermissions;
 use App\Orders\TabPermissions;
 use App\Services\FeatureService;
 use Filament\Actions\DeleteAction;
@@ -49,6 +50,7 @@ class EditRole extends EditRecord
         $data['permissions_pos'] = array_values(array_intersect($rolePermissions, array_keys($catalog['نقطة البيع والعمليات (POS)'] ?? [])));
         $data['permissions_kitchen'] = array_values(array_intersect($rolePermissions, array_keys($catalog['شاشة المطبخ'] ?? [])));
         $data['permissions_pos_tabs'] = array_values(array_intersect($rolePermissions, array_keys($catalog[TabPermissions::GROUP] ?? [])));
+        $data['permissions_discount_types'] = array_values(array_intersect($rolePermissions, array_keys($catalog[DiscountTypePermissions::GROUP] ?? [])));
 
         return $data;
     }
@@ -67,6 +69,7 @@ class EditRole extends EditRecord
             is_array($data['permissions_pos'] ?? null) ? $data['permissions_pos'] : [],
             is_array($data['permissions_kitchen'] ?? null) ? $data['permissions_kitchen'] : [],
             is_array($data['permissions_pos_tabs'] ?? null) ? $data['permissions_pos_tabs'] : [],
+            is_array($data['permissions_discount_types'] ?? null) ? $data['permissions_discount_types'] : [],
         )));
 
         $visiblePermissions = array_values(array_diff(
