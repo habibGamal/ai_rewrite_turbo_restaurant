@@ -43,8 +43,8 @@ it('splits a two day shift and keeps every total', function () {
     expect($transfer->kind)->toBe('split')->and($transfer->created_shift)->toBeTrue()
         ->and(Order::query()->where('shift_id', $source->id)->pluck('order_number')->map(fn ($n) => (int) $n)->sort()->values()->all())->toBe([1, 2, 3])
         ->and(Order::query()->where('shift_id', $target->id)->pluck('order_number')->map(fn ($n) => (int) $n)->all())->toBe([4])
-        ->and(Payment::query()->where('shift_id', $source->id)->pluck('amount')->map(fn ($a) => (float) $a)->sort()->values()->all())->toBe([60.0, 100.0])
-        ->and(Payment::query()->where('shift_id', $target->id)->pluck('amount')->map(fn ($a) => (float) $a)->sort()->values()->all())->toBe([50.0, 80.0])
+        ->and(Payment::query()->where('shift_id', $source->id)->pluck('amount')->map(fn ($a) => (float) $a)->sort()->values()->all())->toBe([60.0, 80.0, 100.0])
+        ->and(Payment::query()->where('shift_id', $target->id)->pluck('amount')->map(fn ($a) => (float) $a)->sort()->values()->all())->toBe([50.0])
         ->and(Expense::query()->where('shift_id', $source->id)->sum('amount'))->toEqual(10)
         ->and(Expense::query()->where('shift_id', $target->id)->sum('amount'))->toEqual(15)
         ->and(Revenue::query()->where('shift_id', $source->id)->sum('amount'))->toEqual(20)
@@ -58,13 +58,13 @@ it('splits a two day shift and keeps every total', function () {
         ->and($target->closed)->toBeTrue();
 
     // Cash: the first shift closes balanced, the second inherits the drawer and the real shortage
-    expect((float) $source->end_cash)->toBe(210.0)
-        ->and((float) $source->real_cash)->toBe(210.0)
+    expect((float) $source->end_cash)->toBe(290.0)
+        ->and((float) $source->real_cash)->toBe(290.0)
         ->and((float) $source->losses_amount)->toBe(0.0)
         ->and($source->has_deficit)->toBeFalse()
         ->and($source->end_at->toDateTimeString())->toBe('2026-12-02 02:00:00')
         ->and((float) $source->start_cash)->toBe(100.0)
-        ->and((float) $target->start_cash)->toBe(210.0)
+        ->and((float) $target->start_cash)->toBe(290.0)
         ->and((float) $target->end_cash)->toBe((float) $before->end_cash)
         ->and((float) $target->real_cash)->toBe((float) $before->real_cash)
         ->and((float) $target->losses_amount)->toBe(20.0)
@@ -74,9 +74,9 @@ it('splits a two day shift and keeps every total', function () {
     $old = TerminalSession::query()->findOrFail($f['session']->id);
     $twin = TerminalSession::query()->where('shift_id', $target->id)->sole();
     expect($old->closed_at->toDateTimeString())->toBe('2026-12-02 02:00:00')
-        ->and((float) $old->expected_cash)->toBe(210.0)
+        ->and((float) $old->expected_cash)->toBe(290.0)
         ->and($twin->terminal_id)->toBe($old->terminal_id)
-        ->and((float) $twin->opening_cash)->toBe(210.0)
+        ->and((float) $twin->opening_cash)->toBe(290.0)
         ->and($twin->opened_at->toDateTimeString())->toBe('2026-12-02 02:00:00')
         ->and($twin->closed_at->toDateTimeString())->toBe('2026-12-02 22:00:00')
         ->and((float) $twin->expected_cash)->toBe((float) $before->end_cash)
@@ -87,21 +87,22 @@ it('splits a two day shift and keeps every total', function () {
     expect(AuditLog::query()->where('context', 'shift_split')->where('shift_id', $source->id)->where('reason', 'الكاشير نسي الإغلاق')->count())->toBe(1);
 });
 
-it('keeps the orders opened before the cut and moves the payment taken after it', function () {
+it('keeps an order opened before the cut together with its payment taken after it', function () {
     $f = twoDayShift();
 
     $preview = $this->service->previewSplit($f['shift'], $this->cut);
 
-    // Order #3 was opened 23:50 and paid next morning; the refund of order #1 came after the cut
+    // Order #3 was opened 23:50 and paid next morning (its payment stays with it); the refund of order #1 came after the cut
     expect($preview->warnings)->toHaveCount(3)
-        ->and($preview->warnings[0])->toContain('1 طلبًا')
+        ->and($preview->warnings[0])->toContain('1 طلبًا')->toContain('تبقى دفعته معه في الوردية الأولى')
         ->and($preview->warnings[1])->toContain('1 مرتجعًا')
         ->and($preview->warnings[2])->toContain('سيبقى تاريخ المخزون دون تغيير');
 
     $this->service->split($f['shift'], $this->cut, 'سبب');
 
     expect(Order::query()->findOrFail($f['o3']->id)->shift_id)->toBe($f['shift']->id)
-        ->and(Payment::query()->findOrFail($f['p3']->id)->shift_id)->not->toBe($f['shift']->id)
+        ->and(Payment::query()->findOrFail($f['p3']->id)->shift_id)->toBe($f['shift']->id)
+        ->and(Payment::query()->findOrFail($f['p3']->id)->terminal_session_id)->toBe($f['session']->id)
         ->and(DB::table('order_returns')->where('id', $f['return']->id)->value('shift_id'))->not->toBe($f['shift']->id);
 });
 
@@ -123,7 +124,7 @@ it('shows the same figures in the preview as the execution produces, and changes
     expect($preview->after['target']['orders_count'])->toBe(1)
         ->and($preview->after['source']['expected_cash'])->toBe((float) $source->end_cash)
         ->and($preview->after['target']['expected_cash'])->toBe((float) $target->end_cash)
-        ->and($preview->after['target']['payments'])->toBe(['cash' => 130.0])
+        ->and($preview->after['target']['payments'])->toBe(['cash' => 50.0])
         ->and($preview->before['source']['expected_cash'])->toBe(300.0)
         ->and($preview->before['target'])->toBeNull();
 });
@@ -207,11 +208,11 @@ it('splits the drawers of two sales points across the cut', function () {
         ->and(Payment::query()->findOrFail($p5->id)->terminal_session_id)->toBe($late->id)
         // the late drawer's opening cash left the first shift and joined the second
         ->and((float) $source->start_cash)->toBe(100.0)
-        ->and((float) $source->end_cash)->toBe(210.0)
-        ->and((float) $target->start_cash)->toBe(260.0)
+        ->and((float) $source->end_cash)->toBe(290.0)
+        ->and((float) $target->start_cash)->toBe(340.0)
         // nothing was created or lost in total
         ->and((float) $target->end_cash)->toBe((float) $original->end_cash)
-        ->and((float) $twin->opening_cash)->toBe(210.0)
+        ->and((float) $twin->opening_cash)->toBe(290.0)
         ->and($twin->user_id)->toBe($lateCashier->id)
         ->and($old->user_id)->toBe($f['second']->id)
         ->and(TerminalSessionHandover::query()->findOrFail($before->id)->terminal_session_id)->toBe($old->id)
@@ -241,9 +242,9 @@ it('queues every changed document for the platform when paired', function () {
 
     expect($queued(DocumentType::Shift, $target->uuid))->toBeTrue()
         ->and($queued(DocumentType::Shift, $f['shift']->uuid))->toBeTrue()
-        // moved orders, and the order whose payment moved
+        // moved orders; order #3 stays with its payment
         ->and($queued(DocumentType::Order, $f['o4']->uuid))->toBeTrue()
-        ->and($queued(DocumentType::Order, $f['o3']->uuid))->toBeTrue()
+        ->and($queued(DocumentType::Order, $f['o3']->uuid))->toBeFalse()
         // the order of the moved refund
         ->and($queued(DocumentType::Order, $f['o1']->uuid))->toBeTrue()
         ->and($queued(DocumentType::Order, $f['o2']->uuid))->toBeFalse()
@@ -322,4 +323,48 @@ it('refuses to undo while a later operation on the same shifts stands', function
     $this->service->undo($first->fresh(), $this->vendor);
 
     expect(Shift::query()->count())->toBe(1);
+});
+
+it('keeps every payment with its order and moves a deferred collection of an older order by time', function () {
+    $f = twoDayShift();
+    $figures = app(ShiftFigures::class);
+    // An order of an earlier shift collected deferred after the cut, and one collected before it
+    $earlier = Shift::query()->create(['user_id' => $f['cashier']->id, 'start_at' => '2026-11-30 10:00:00', 'end_at' => '2026-11-30 20:00:00', 'business_date' => '2026-11-30', 'start_cash' => 0, 'closed' => true]);
+    $old = Order::factory()->create(['shift_id' => $earlier->id, 'user_id' => $f['cashier']->id, 'terminal_id' => $f['terminal']->id, 'status' => 'completed', 'order_number' => 90, 'total' => 70, 'sub_total' => 70]);
+    stampAt('orders', $old->id, '2026-11-30 12:00:00');
+    $late = Payment::query()->create(['order_id' => $old->id, 'amount' => 30, 'method' => 'cash', 'shift_id' => $f['shift']->id, 'terminal_session_id' => $f['session']->id]);
+    stampAt('payments', $late->id, '2026-12-02 09:30:00');
+    $early = Payment::query()->create(['order_id' => $old->id, 'amount' => 40, 'method' => 'cash', 'shift_id' => $f['shift']->id, 'terminal_session_id' => $f['session']->id]);
+    stampAt('payments', $early->id, '2026-12-01 15:00:00');
+    $whole = $figures->of($f['shift']->refresh());
+    $state = transferState();
+
+    $transfer = $this->service->split($f['shift']->refresh(), $this->cut, 'سبب');
+    $source = Shift::query()->findOrFail($f['shift']->id);
+    $target = Shift::query()->findOrFail($transfer->target_shift_id);
+
+    $twin = TerminalSession::query()->where('shift_id', $target->id)->sole();
+
+    // Every payment of an order of this shift sits in its order's shift
+    foreach (Payment::query()->whereIn('order_id', [$f['o1']->id, $f['o2']->id, $f['o3']->id, $f['o4']->id])->get() as $payment) {
+        expect($payment->shift_id)->toBe(Order::query()->findOrFail($payment->order_id)->shift_id);
+    }
+
+    // The deferred collection moves by its own time
+    expect(Payment::query()->findOrFail($late->id)->shift_id)->toBe($target->id)
+        ->and(Payment::query()->findOrFail($late->id)->terminal_session_id)->toBe($twin->id)
+        ->and(Payment::query()->findOrFail($early->id)->shift_id)->toBe($source->id)
+        ->and(Payment::query()->findOrFail($early->id)->terminal_session_id)->toBe($f['session']->id)
+        // the old drawer keeps the payments that stayed in it
+        ->and((float) TerminalSession::query()->findOrFail($f['session']->id)->expected_cash)->toBe((float) $source->end_cash)
+        ->and((float) $twin->expected_cash)->toBe((float) $target->end_cash);
+
+    // Totals before == after
+    $a = $figures->of($source->refresh());
+    $b = $figures->of($target->refresh());
+    expect(round($a['payments']['cash'] + $b['payments']['cash'], 2))->toBe($whole['payments']['cash'])
+        ->and((float) $target->end_cash)->toBe((float) $whole['expected_cash']);
+
+    $this->service->undo($transfer, $this->vendor);
+    expect(transferState())->toBe($state);
 });

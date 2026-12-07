@@ -207,11 +207,15 @@ class ShiftTransferService
         $sessionFor = $this->sessionMapper($target, $carried, $movedSessions);
 
         $moved = [];
+        // Decided before the orders move, while every order still points at the source shift.
+        $paymentRows = $this->splitPaymentRows($source, $cutSql);
         foreach (['orders', ...self::MONEY_TABLES] as $table) {
-            $rows = DB::table($table)
-                ->where('shift_id', $source->getKey())
-                ->where('created_at', '>=', $cutSql)
-                ->get($table === 'orders' ? ['id'] : ['id', 'terminal_session_id']);
+            $rows = $table === 'payments'
+                ? $paymentRows
+                : DB::table($table)
+                    ->where('shift_id', $source->getKey())
+                    ->where('created_at', '>=', $cutSql)
+                    ->get($table === 'orders' ? ['id'] : ['id', 'terminal_session_id']);
 
             $this->moveRows($table, $rows, $target->getKey(), $source->getKey(), $table === 'orders' ? null : $sessionFor, $ledger);
             $moved[$table] = $rows->count();
@@ -293,8 +297,30 @@ class ShiftTransferService
     }
 
     /**
-     * Orders opened before the cut but paid after it, and returns made after
-     * it for earlier orders: money follows its own time, orders their own.
+     * Payments that move to the new shift: a payment of an order of this shift
+     * goes with its order (by the order's time); one that collects an order of
+     * another shift (or none) follows its own time. A payment that stays keeps
+     * its drawer session.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    private function splitPaymentRows(Shift $source, string $cutSql): Collection
+    {
+        return DB::table('payments')
+            ->leftJoin('orders', 'orders.id', '=', 'payments.order_id')
+            ->where('payments.shift_id', $source->getKey())
+            ->where(function ($query) use ($source, $cutSql): void {
+                $query->where(fn ($q) => $q->where('orders.shift_id', $source->getKey())->where('orders.created_at', '>=', $cutSql))
+                    ->orWhere(fn ($q) => $q
+                        ->where(fn ($o) => $o->whereNull('orders.id')->orWhere('orders.shift_id', '!=', $source->getKey()))
+                        ->where('payments.created_at', '>=', $cutSql));
+            })
+            ->get(['payments.id as id', 'payments.terminal_session_id as terminal_session_id', 'payments.created_at as created_at']);
+    }
+
+    /**
+     * Orders opened before the cut but paid after it (their payment stays with
+     * them), and returns made after it for earlier orders (they follow their own time).
      *
      * @return list<string>
      */
@@ -305,12 +331,13 @@ class ShiftTransferService
         $paidLater = DB::table('payments')
             ->join('orders', 'orders.id', '=', 'payments.order_id')
             ->where('payments.shift_id', $source->getKey())
+            ->where('orders.shift_id', $source->getKey())
             ->where('payments.created_at', '>=', $cutSql)
             ->where('orders.created_at', '<', $cutSql)
             ->distinct()
             ->count('orders.id');
         if ($paidLater > 0) {
-            $warnings[] = "{$paidLater} طلبًا أُنشئ قبل وقت القطع وسُدّد بعده: يبقى الطلب في الوردية الأولى وتنتقل دفعته إلى الوردية الثانية.";
+            $warnings[] = "{$paidLater} طلبًا أُنشئ قبل وقت القطع وسُدّد بعده: تبقى دفعته معه في الوردية الأولى.";
         }
 
         $returnedLater = DB::table('order_returns')
