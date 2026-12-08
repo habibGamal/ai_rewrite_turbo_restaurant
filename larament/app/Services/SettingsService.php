@@ -28,10 +28,6 @@ class SettingsService
 
     public const RESTAURANT_QR_LOGO = 'restaurant_qr_logo';
 
-    public const NODE_TYPE = 'node_type';
-
-    public const MASTER_NODE_LINK = 'master_node_link';
-
     public const COSTING_METHOD = 'costing_method';
 
     public const FEATURE_REVENUES_ENABLED = 'feature_revenues_enabled';
@@ -132,23 +128,7 @@ class SettingsService
     }
 
     /**
-     * Get node type from settings
-     */
-    public function getNodeType(): string
-    {
-        return $this->get(SettingKey::NODE_TYPE->value, SettingKey::NODE_TYPE->defaultValue());
-    }
-
-    /**
-     * Get master node link from settings
-     */
-    public function getMasterNodeLink(): string
-    {
-        return $this->get(SettingKey::MASTER_NODE_LINK->value, SettingKey::MASTER_NODE_LINK->defaultValue());
-    }
-
-    /**
-     * The key the website and slave branches send as X-Api-Key. The value
+     * The key the website sends as X-Api-Key. The value
      * saved in Settings wins; the WEB_API_KEY .env line is the fallback.
      */
     public function getWebApiKey(): string

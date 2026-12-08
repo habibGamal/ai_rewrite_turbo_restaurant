@@ -48,6 +48,6 @@ On a server with another vhost file name, add them by hand inside the `location 
 3. `php artisan pos:vendor`, log in as the vendor, run the setup wizard.
 4. In Settings: shop name and logos, printer IP, receipt footer, scale prefix.
 5. Change the seeded admin password; create cashier and kitchen users.
-6. Optional: website link ([Website integration](/dev/website-integration#setup)), branches ([Branches](/dev/branches)), platform pairing ([Platform sync](/dev/platform-sync)), Turbo Label on shop PCs ([Printing](/dev/printing)), AI assistant ([AI assistant](/dev/ai-mcp#install-and-upgrade)).
+6. Optional: website link ([Website integration](/dev/website-integration#setup)), platform pairing ([Platform sync](/dev/platform-sync)), Turbo Label on shop PCs ([Printing](/dev/printing)), AI assistant ([AI assistant](/dev/ai-mcp#install-and-upgrade)).
 
 </div>

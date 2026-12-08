@@ -22,11 +22,11 @@ sequenceDiagram
 
 ## Setup
 
-Two secrets, one in each direction. Both are on the POS Settings page «الإعدادات», tab «إدارة الفروع», section «مفتاح الربط (API)».
+Two secrets, one in each direction. Both are on the POS Settings page «الإعدادات», tab «الربط مع الموقع», section «مفتاح الربط (API)».
 
 | Direction | POS field | Website field | Sent as |
 |---|---|---|---|
-| Website → POS | «مفتاح API للموقع والفروع» (`web_api_key`) | Branch «مفتاح API لنقطة البيع» | `X-Api-Key: <key>` |
+| Website → POS | «مفتاح API للموقع» (`web_api_key`) | Branch «مفتاح API لنقطة البيع» | `X-Api-Key: <key>` |
 | POS → Website | «رمز التكامل من الموقع» (`website_integration_token`) | Admin «الطلبات», «رمز التكامل» (per tenant, shown once) | `Authorization: Bearer <token>` |
 
 <div class="steps">
@@ -40,7 +40,7 @@ Two secrets, one in each direction. Both are on the POS Settings page «الإع
 </div>
 
 ::: info Fallback
-If the setting is empty, the POS uses `WEB_API_KEY` from `.env`. With neither set, every protected endpoint answers 401. A slave branch must hold the same key as its master (see [Branches](/dev/branches)).
+If the setting is empty, the POS uses `WEB_API_KEY` from `.env`. With neither set, every protected endpoint answers 401.
 :::
 
 ## Authentication
@@ -195,11 +195,11 @@ The queue (`website_sync_items.kind`) also carries:
 |---|---|---|---|
 | `return` | A return of a web order (`OrderReturned`, listener `SendReturnToWebsite`) | `POST /api/order-return` | `orderNumber`, `returnId` (the return's uuid), `type` (`full` once nothing is left on the order, else `partial`), `refundAmount`, `lines[]` (`name`, `productRef`, `quantity`, `amount`) |
 | `update` | The cashier changed an accepted cash web order: items (`OrderItemsChanged` with differences) or totals (order saved with a new sub total, discount or total). Listener `SendOrderEditToWebsite`, one update per change | `POST /api/order-update` | `orderNumber`, `updateId`, `subTotal`, `discount`, `total`, `lines[]` (`name`, `productRef`, `quantity`, `price`, `total`, `notes`) |
-| `catalog` | A product's `price` or `is_active` changed on the products-source POS (ADR 0003). Listener `PushCatalogToWebsite` | `POST /api/pos-catalog` | `items[]` (`productRef`, `price` and/or `isActive`) |
+| `catalog` | A product's `price` or `is_active` changed on the POS (ADR 0003). Listener `PushCatalogToWebsite` | `POST /api/pos-catalog` | `items[]` (`productRef`, `price` and/or `isActive`) |
 
 The website applies a full return as «مرتجع» (payment «مسترجع»), keeps a partial return «مكتمل» with the returned lines, and takes the POS totals for an edit. Each `returnId`/`updateId` is applied once.
 
-Products-source POS = `node_type` `master` or `independent`; a `slave` branch never pushes. Nothing is pushed while `website_integration_token` is empty, so a POS with no website never fills the queue. Example: the cashier changes espresso (`ESP`) from 100 to 120 → one `catalog` row → the website sets 120 on every product linked to `ESP`.
+Every POS with the web-orders module, a website URL and an integration token pushes catalog changes. Nothing is pushed while `website_integration_token` is empty, so a POS with no website never fills the queue. Example: the cashier changes espresso (`ESP`) from 100 to 120 → one `catalog` row → the website sets 120 on every product linked to `ESP`.
 
 ### Price gap and switched-off products
 
@@ -213,13 +213,12 @@ Accepting dispatches `OrderItemsChanged` (so restaurant installs print and show 
 
 ## Catalog endpoints
 
-Also behind `X-Api-Key`, used by the website product importer and by slave branches:
+The catalog API (in Arabic docs «واجهات كتالوج المنتجات»), also behind `X-Api-Key`, is used by the website product importer. The `-master` suffix in the URLs is a historical name kept for compatibility.
 
 | Endpoint | Returns |
 |---|---|
 | `GET /api/all-products-refs-master` | All product refs. |
 | `GET /api/all-products-prices-master` | Refs with prices. |
-| `GET /api/all-products-recipes-master` | Recipes (slave branches). |
 | `GET /api/get-products-master?ids=,1,2` | Full products by id. |
 | `GET /api/get-products-master-by-refs` | Full products by refs. |
 | `GET /api/get-products-prices-master?ids=,1,2` | Prices by id. |
@@ -231,7 +230,7 @@ Public: `GET|POST /api/check` (health). Operations: `/api/management/{deploy,sto
 
 | Symptom | Check |
 |---|---|
-| Every call returns 401 | The key on the website branch equals the POS «مفتاح API للموقع والفروع». |
+| Every call returns 401 | The key on the website branch equals the POS «مفتاح API للموقع». |
 | «الوردية غير صحيحة» | The website cached an old shift id; it must call `get-shift-id` again. |
 | «منتجات غير موجودة» | Re-import the product on the website, or fix `product_ref` on the POS. |
 | Cashier cannot accept: «فشل في إرسال تحديث الطلب…» | `website_url` is reachable from the POS and the integration token matches the website's. |

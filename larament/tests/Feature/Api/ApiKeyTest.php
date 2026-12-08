@@ -1,11 +1,8 @@
 <?php
 
 use App\Enums\SettingKey;
-use App\Services\BranchService;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
@@ -87,24 +84,6 @@ it('authorizes management endpoints when key is provided via X-Management-Key he
         ]);
 });
 
-it('includes X-Api-Key header on outgoing master node requests in BranchService', function () {
-    config(['app.web_api_key' => 'outgoing-secret-key']);
-
-    Http::fake([
-        'https://master.example.com/*' => Http::response(['message' => 'ok'], 200),
-    ]);
-
-    app(SettingsService::class)->set(SettingKey::MASTER_NODE_LINK->value, 'https://master.example.com');
-
-    $branchService = app(BranchService::class);
-    $branchService->testMasterConnection();
-
-    Http::assertSent(function (Request $request) {
-        return $request->url() === 'https://master.example.com/api/check'
-            && $request->hasHeader('X-Api-Key', 'outgoing-secret-key');
-    });
-});
-
 it('protects every required api route with api key verification', function (string $method, string $uri) {
     config(['app.web_api_key' => 'secret-test-key']);
 
@@ -118,7 +97,6 @@ it('protects every required api route with api key verification', function (stri
     ['GET', '/api/all-products'],
     ['GET', '/api/all-products-refs-master'],
     ['GET', '/api/all-products-prices-master'],
-    ['GET', '/api/all-products-recipes-master'],
     ['GET', '/api/get-products-master'],
     ['GET', '/api/get-products-master-by-refs'],
     ['GET', '/api/get-products-prices-master'],
@@ -146,16 +124,4 @@ it('falls back to the env key when the settings key is empty', function () {
     expect(app(SettingsService::class)->getWebApiKey())->toBe('env-fallback-key');
     expect($this->withHeaders(['X-Api-Key' => 'env-fallback-key'])->getJson('/api/products/product_search')->status())
         ->not->toBe(401);
-});
-
-it('sends the settings key on outgoing master node requests', function () {
-    config(['app.web_api_key' => 'env-key']);
-    app(SettingsService::class)->set(SettingKey::WEB_API_KEY->value, 'settings-outgoing-key-123');
-    app(SettingsService::class)->set(SettingKey::MASTER_NODE_LINK->value, 'https://master.example.com');
-
-    Http::fake(['https://master.example.com/*' => Http::response(['message' => 'ok'], 200)]);
-
-    app(BranchService::class)->testMasterConnection();
-
-    Http::assertSent(fn (Request $request) => $request->hasHeader('X-Api-Key', 'settings-outgoing-key-123'));
 });

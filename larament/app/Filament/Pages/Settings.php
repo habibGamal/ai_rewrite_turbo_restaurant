@@ -371,39 +371,13 @@ class Settings extends Page implements HasForms
                                     ]),
                             ]),
 
-                        Tabs\Tab::make('إدارة الفروع')
+                        Tabs\Tab::make('الربط مع الموقع')
                             ->icon('heroicon-m-building-office')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
                             ->schema([
-                                Section::make()
-                                    ->description('إعدادات شبكة الفروع والاتصال')
-                                    ->schema([
-                                        Grid::make(2)
-                                            ->schema([
-                                                Select::make(SettingKey::NODE_TYPE->value)
-                                                    ->label(SettingKey::NODE_TYPE->label())
-                                                    ->helperText(SettingKey::NODE_TYPE->helperText())
-                                                    ->options([
-                                                        'master' => 'رئيسية',
-                                                        'slave' => 'فرع',
-                                                        'independent' => 'مستقلة',
-                                                    ])
-                                                    ->required()
-                                                    ->live(),
-
-                                                TextInput::make(SettingKey::MASTER_NODE_LINK->value)
-                                                    ->label(SettingKey::MASTER_NODE_LINK->label())
-                                                    ->helperText(SettingKey::MASTER_NODE_LINK->helperText())
-                                                    ->url()
-                                                    ->placeholder(SettingKey::MASTER_NODE_LINK->placeholder())
-                                                    ->visible(fn (Get $get): bool => $get(SettingKey::NODE_TYPE->value) === 'slave')
-                                                    ->required(fn (Get $get): bool => $get(SettingKey::NODE_TYPE->value) === 'slave'),
-                                            ]),
-                                    ]),
-
                                 Section::make('مفتاح الربط (API)')
-                                    ->description('المفتاح يستخدمه الموقع الإلكتروني والفروع للاتصال بهذه النقطة، ويجب أن يكون نفسه هنا وفي الموقع وفي كل فرع. رمز التكامل تستخدمه هذه النقطة لإرسال حالات الطلبات إلى الموقع.')
+                                    ->description('المفتاح يستخدمه الموقع الإلكتروني للاتصال بهذه النقطة، ويجب أن يكون نفسه هنا وفي إعدادات الموقع. رمز التكامل تستخدمه هذه النقطة لإرسال حالات الطلبات إلى الموقع.')
                                     ->schema([
                                         TextInput::make(SettingKey::WEB_API_KEY->value)
                                             ->label(SettingKey::WEB_API_KEY->label())
@@ -422,7 +396,7 @@ class Settings extends Page implements HasForms
                                                     ->icon('heroicon-m-key')
                                                     ->requiresConfirmation()
                                                     ->modalHeading('توليد مفتاح API جديد')
-                                                    ->modalDescription('سيتم حفظ مفتاح جديد فوراً. أي موقع أو فرع يستخدم المفتاح القديم سيتوقف عن الاتصال حتى تضع المفتاح الجديد في إعداداته.')
+                                                    ->modalDescription('سيتم حفظ مفتاح جديد فوراً. الموقع الذي يستخدم المفتاح القديم سيتوقف عن الاتصال حتى تضع المفتاح الجديد في إعداداته.')
                                                     ->modalSubmitActionLabel('توليد وحفظ')
                                                     ->action(fn () => $this->generateWebApiKey()),
                                             ),
