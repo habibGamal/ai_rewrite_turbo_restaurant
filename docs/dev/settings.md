@@ -22,13 +22,11 @@ Admin page: «الإعدادات» (`/admin/settings`, `manage_settings`). CLI: 
 
 `restaurant_name`, `restaurant_print_logo`, `restaurant_official_logo`, `restaurant_qr_logo`. The tab title reads «إعدادات المتجر» on retail installs.
 
-### إدارة الفروع
+### الربط مع الموقع
 
 | Key | Label | Notes |
 |---|---|---|
-| `node_type` | نوع النقطة الحالية | `independent` (مستقلة), `master` (رئيسية) or `slave` (فرع). See [Branches](/dev/branches). |
-| `master_node_link` | رابط النقطة الرئيسية | Only for `slave`. |
-| `web_api_key` | مفتاح API للموقع والفروع | Section «مفتاح الربط (API)». The `X-Api-Key` every caller must send. «توليد مفتاح» makes a 48-char hex key and saves it. `.env` `WEB_API_KEY` is only a fallback. Kept on reset-to-defaults. |
+| `web_api_key` | مفتاح API للموقع | Section «مفتاح الربط (API)». The `X-Api-Key` every caller must send. «توليد مفتاح» makes a 48-char hex key and saves it. `.env` `WEB_API_KEY` is only a fallback. Kept on reset-to-defaults. |
 | `website_integration_token` | رمز التكامل من الموقع | Same section. Copied from the website admin; sent as `Authorization: Bearer` on status callbacks. Kept on reset-to-defaults. |
 
 ### إدارة الورديات

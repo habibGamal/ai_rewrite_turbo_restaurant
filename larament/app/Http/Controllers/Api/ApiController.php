@@ -131,54 +131,6 @@ class ApiController extends Controller
     }
 
     /**
-     * Get all products grouped by category with recipes
-     */
-    public function allProductsRecipesMaster()
-    {
-        $categories = Category::select(['id', 'name', 'parent_id'])
-            ->with(['products' => function ($query) {
-                $query->select(['id', 'name', 'product_ref', 'type', 'category_id'])
-                    ->where('type', ProductType::Manufactured)
-                    ->with(['components' => function ($subQuery) {
-                        $subQuery->select(['products.id', 'products.name', 'products.product_ref', 'products.type'])
-                            ->with('category:id,name,parent_id');
-                    }]);
-            }])
-            ->get()
-            ->map(function ($category) {
-                $products = $category->products->map(function ($product) {
-                    return [
-                        'id' => $product->id,
-                        'name' => $product->name,
-                        'productRef' => $product->product_ref,
-                        'componentsHash' => $product->components_hash,
-                        'components' => $product->components->map(function ($component) {
-                            return [
-                                'id' => $component->id,
-                                'name' => $component->name,
-                                'productRef' => $component->product_ref,
-                                'type' => $component->type,
-                                'category' => $component->category,
-                                'pivot' => [
-                                    'quantity' => $component->pivot->quantity,
-                                ],
-                            ];
-                        }),
-                    ];
-                });
-
-                return [
-                    'id' => $category->id,
-                    'name' => $category->name,
-                    'parent_id' => $category->parent_id,
-                    'products' => $products,
-                ];
-            });
-
-        return BaseResource::collection($categories);
-    }
-
-    /**
      * Get products by IDs with details
      */
     public function getProductsMaster(Request $request)

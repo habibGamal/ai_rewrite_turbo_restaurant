@@ -21,8 +21,6 @@ enum SettingKey: string
     case RESTAURANT_PRINT_LOGO = 'restaurant_print_logo';
     case RESTAURANT_OFFICIAL_LOGO = 'restaurant_official_logo';
     case RESTAURANT_QR_LOGO = 'restaurant_qr_logo';
-    case NODE_TYPE = 'node_type';
-    case MASTER_NODE_LINK = 'master_node_link';
     case SCALE_BARCODE_PREFIX = 'scale_barcode_prefix';
     case ALLOW_WEB_ORDERS_SHIFT_TRANSFER = 'allow_web_orders_shift_transfer';
     case CASHIER_TABS = 'cashier_tabs';
@@ -99,8 +97,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => '',
             self::RESTAURANT_OFFICIAL_LOGO => '/images/logo.jpg',
             self::RESTAURANT_QR_LOGO => '',
-            self::NODE_TYPE => 'independent',
-            self::MASTER_NODE_LINK => 'http://127.0.0.1:38794',
             self::SCALE_BARCODE_PREFIX => '23',
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => 'false',
             self::CASHIER_TABS => self::cashierTabsDefault(),
@@ -169,8 +165,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => ['nullable', 'string', 'max:255'],
             self::RESTAURANT_OFFICIAL_LOGO => ['nullable', 'string', 'max:255'],
             self::RESTAURANT_QR_LOGO => ['nullable', 'string', 'max:255'],
-            self::NODE_TYPE => ['required', 'in:master,slave,independent'],
-            self::MASTER_NODE_LINK => ['nullable', 'url', 'max:255'],
             self::SCALE_BARCODE_PREFIX => ['required', 'string', 'regex:/^\d{1,4}$/', 'max:4'],
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => ['required', 'boolean'],
             self::CASHIER_TABS => ['nullable', 'json'],
@@ -242,8 +236,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة',
             self::RESTAURANT_OFFICIAL_LOGO => 'الشعار الرسمي للمطعم',
             self::RESTAURANT_QR_LOGO => 'شعار QR للمطعم',
-            self::NODE_TYPE => 'نوع النقطة الحالية',
-            self::MASTER_NODE_LINK => 'رابط النقطة الرئيسية',
             self::SCALE_BARCODE_PREFIX => 'بادئة باركود الميزان',
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => 'نقل طلبات الويب المفتوحة إلى الوردية التالية',
             self::CASHIER_TABS => 'تبويبات الكاشير',
@@ -292,7 +284,7 @@ enum SettingKey: string
             self::ENABLED_MODULES => 'الوحدات المفعلة',
             self::SETUP_COMPLETED => 'اكتمل الإعداد الأولي',
             self::RETURNS_MAX_DAYS => 'أقصى عدد أيام للمرتجع',
-            self::WEB_API_KEY => 'مفتاح API للموقع والفروع',
+            self::WEB_API_KEY => 'مفتاح API للموقع',
             self::WEBSITE_INTEGRATION_TOKEN => 'رمز التكامل من الموقع',
         });
     }
@@ -313,8 +305,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة (يفضل ملف خفيف وبالأبيض والأسود PNG للطابعات)',
             self::RESTAURANT_OFFICIAL_LOGO => 'الشعار الرسمي للمطعم (سيتم حفظه في public/images/logo.jpg)',
             self::RESTAURANT_QR_LOGO => 'شعار QR للمطعم (يظهر في الفواتير بجانب شعار النظام)',
-            self::NODE_TYPE => 'تحديد نوع النقطة الحالية في شبكة الفروع',
-            self::MASTER_NODE_LINK => 'رابط النقطة الرئيسية (مطلوب فقط إذا كان النوع عبارة عن فرع)',
             self::SCALE_BARCODE_PREFIX => 'البادئة المستخدمة لتحديد باركود المنتجات الموزونة (مثال: 23)',
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => 'عند تفعيل هذا الخيار، طلبات الويب (دليفري وتيك أواي) المفتوحة سيتم نقلها تلقائياً للوردية الجديدة عند إغلاق الوردية الحالية',
             self::CASHIER_TABS => 'اسحب التبويبات لإعادة ترتيبها، واستخدم مفتاح «مرئي» لإظهار التبويب أو إخفائه في شاشة الكاشير.',
@@ -363,7 +353,7 @@ enum SettingKey: string
             self::ENABLED_MODULES => 'الوحدات التي يفعلها الدعم الفني لهذه النسخة.',
             self::SETUP_COMPLETED => 'يتم ضبطه عند إنهاء معالج الإعداد الأولي.',
             self::RETURNS_MAX_DAYS => 'لا يُقبل مرتجع لطلب أقدم من هذا العدد من الأيام إلا لمن لديه صلاحية مرتجع الطلبات القديمة. ضع 0 لإلغاء الحد.',
-            self::WEB_API_KEY => 'يرسله الموقع الإلكتروني والفروع في ترويسة X-Api-Key. ضع نفس القيمة في إعدادات الموقع وفي كل فرع. إذا تُرك فارغاً تُستخدم قيمة WEB_API_KEY من ملف .env.',
+            self::WEB_API_KEY => 'يرسله الموقع الإلكتروني في ترويسة X-Api-Key. ضع نفس القيمة في إعدادات الموقع. إذا تُرك فارغاً تُستخدم قيمة WEB_API_KEY من ملف .env.',
             self::WEBSITE_INTEGRATION_TOKEN => 'ترسله نقطة البيع للموقع عند تحديث حالة طلبات الموقع (Authorization: Bearer). أنشئه من لوحة تحكم الموقع: الطلبات ← «رمز التكامل»، ثم الصقه هنا.',
         });
     }
@@ -384,8 +374,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => 'رفع شعار للطباعة',
             self::RESTAURANT_OFFICIAL_LOGO => '/images/logo.jpg',
             self::RESTAURANT_QR_LOGO => 'رفع شعار QR',
-            self::NODE_TYPE => 'اختر نوع النقطة',
-            self::MASTER_NODE_LINK => 'http://127.0.0.1:38794',
             self::SCALE_BARCODE_PREFIX => '23',
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => 'تفعيل',
             self::CASHIER_TABS => self::cashierTabsDefault(),
@@ -454,8 +442,6 @@ enum SettingKey: string
             self::RESTAURANT_PRINT_LOGO => true, // Always valid for file path
             self::RESTAURANT_OFFICIAL_LOGO => true, // Always valid for file path
             self::RESTAURANT_QR_LOGO => true, // Always valid for file path
-            self::NODE_TYPE => in_array($value, ['master', 'slave', 'independent']),
-            self::MASTER_NODE_LINK => ! $value || filter_var($value, FILTER_VALIDATE_URL) !== false,
             self::SCALE_BARCODE_PREFIX => is_string($value) && preg_match('/^\d{1,4}$/', $value),
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER => is_bool($value) || in_array($value, ['true', 'false', '1', '0', 1, 0]),
             self::CASHIER_TABS => self::isJsonValue($value),
