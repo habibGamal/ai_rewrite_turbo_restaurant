@@ -12,6 +12,7 @@ use App\Exceptions\OrderException;
 use App\Models\Order;
 use App\Services\Orders\OrderService;
 use App\Services\SettingsService;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\SafetyNet;
 
@@ -47,7 +48,12 @@ it('reports a failed completion as an error, not a success', function () {
     $this->post(route('web-orders.reject', $this->order))->assertRedirect();
     expect($this->order->fresh()->status)->toBe(OrderStatus::CANCELLED);
 
+    Exceptions::fake();
+
     $response = $this->post(route('web-orders.complete', $this->order), ['cash' => 80]);
+
+    // The full exception (with stack trace) reaches laravel.log.
+    Exceptions::assertReported(OrderException::class);
 
     $response->assertRedirect()
         ->assertSessionHasErrors('error')
@@ -63,7 +69,11 @@ it('reports a failed rejection as an error, not a success', function () {
         $mock->shouldReceive('cancelOrder')->andThrow(new OrderException('لا يمكن إلغاء طلب عليه مرتجعات'));
     });
 
+    Exceptions::fake();
+
     $response = $this->post(route('web-orders.reject', $this->order));
+
+    Exceptions::assertReported(fn (OrderException $e): bool => $e->getMessage() === 'لا يمكن إلغاء طلب عليه مرتجعات');
 
     $response->assertRedirect()
         ->assertSessionHasErrors('error')
