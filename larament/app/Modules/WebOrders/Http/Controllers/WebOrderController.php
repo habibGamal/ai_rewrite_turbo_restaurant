@@ -195,6 +195,10 @@ class WebOrderController extends Controller
      */
     public function completeOrder(Order $order, Request $request)
     {
+        if (! $request->user()?->can('order.complete')) {
+            return Redirect::back()->withErrors(['error' => 'غير مسموح لك بإنهاء الطلبات']);
+        }
+
         // Validate payment data based on payment mode
         $request->validate([
             'cash' => 'sometimes|numeric|min:0',

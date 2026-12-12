@@ -739,6 +739,11 @@ class OrderController extends Controller
      */
     public function completeOrder(CompleteOrderRequest $request, Order $order)
     {
+        // Same rule as the instant sale; Inertia shows `errors.error` in the payment window.
+        if (! $request->user()?->can('order.complete')) {
+            return back()->withErrors(['error' => 'غير مسموح لك بإنهاء الطلبات']);
+        }
+
         try {
             $validatedData = $request->validated();
             $shouldPrint = $request->boolean('print');

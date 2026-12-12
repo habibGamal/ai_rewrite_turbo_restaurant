@@ -334,7 +334,14 @@ export default function ManageOrder({
         });
     };
 
+    const canComplete = hasPermission("order.complete");
+
     const tryCompleteOrder = (finish: () => void) => {
+        if (!canComplete) {
+            message.error("غير مسموح لك بإنهاء الطلبات");
+            finish();
+            return;
+        }
         // if (!order.customer && !customerInfoSkip) {
         //     return save(() => askForCustomerInfo(finish), finish);
         // }
@@ -361,7 +368,7 @@ export default function ManageOrder({
                 preserveScroll: true,
                 onSuccess: () => {
                     setIsGuestsModalOpen(false);
-                    if (payAfterGuests && guests) {
+                    if (payAfterGuests && guests && canComplete) {
                         setIsPaymentModalOpen(true);
                     }
                     setPayAfterGuests(false);
@@ -377,6 +384,10 @@ export default function ManageOrder({
     };
 
     const payment = (finish: () => void) => {
+        if (!canComplete) {
+            finish();
+            return;
+        }
         save(() => setIsPaymentModalOpen(true), finish);
     };
 
@@ -663,15 +674,17 @@ export default function ManageOrder({
                             >
                                 حفظ
                             </LoadingButton>
-                            <LoadingButton
-                                disabled={disableAllControls}
-                                onCustomClick={tryCompleteOrder}
-                                size="large"
-                                icon={<CheckCircleOutlined />}
-                                type="primary"
-                            >
-                                انهاء الطلب
-                            </LoadingButton>
+                            {canComplete && (
+                                <LoadingButton
+                                    disabled={disableAllControls}
+                                    onCustomClick={tryCompleteOrder}
+                                    size="large"
+                                    icon={<CheckCircleOutlined />}
+                                    type="primary"
+                                >
+                                    انهاء الطلب
+                                </LoadingButton>
+                            )}
                             {orderCompleted && (
                                 <CanAccess permission="order.cancel">
                                     <Popconfirm
