@@ -213,6 +213,11 @@ class Settings extends Page implements HasForms
                                             ->label(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->label())
                                             ->helperText(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->helperText())
                                             ->inline(false),
+
+                                        Toggle::make(SettingKey::RECEIPT_SHOW_ORDER_WORD->value)
+                                            ->label(SettingKey::RECEIPT_SHOW_ORDER_WORD->label())
+                                            ->helperText(SettingKey::RECEIPT_SHOW_ORDER_WORD->helperText())
+                                            ->inline(false),
                                     ]),
 
                                 // Shown only while the vendor has switched purchase barcodes on.
@@ -263,6 +268,19 @@ class Settings extends Page implements HasForms
                                             ->options(OrderNumberMode::options())
                                             ->default(OrderNumberMode::SEQUENTIAL->value)
                                             ->rules(SettingKey::ORDER_NUMBER_MODE->validationRules())
+                                            ->live()
+                                            ->required(),
+
+                                        TextInput::make(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value)
+                                            ->label(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->label())
+                                            ->helperText(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->helperText())
+                                            ->placeholder(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->placeholder())
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(SettingKey::ORDER_NUMBER_RANDOM_MIN_DIGITS)
+                                            ->maxValue(SettingKey::ORDER_NUMBER_RANDOM_MAX_DIGITS)
+                                            ->rules(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->validationRules())
+                                            ->visible(fn (Get $get): bool => $get(SettingKey::ORDER_NUMBER_MODE->value) === OrderNumberMode::RANDOM->value)
                                             ->required(),
                                     ]),
 

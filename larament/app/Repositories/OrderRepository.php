@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 class OrderRepository
 {
-    /** Digits of the smallest random order number (100–999). */
-    public const RANDOM_MIN_DIGITS = 3;
+    /** Random picks tried before enumerating the free numbers of a width. */
+    private const RANDOM_PICK_TRIES = 50;
 
     public function create(CreateOrderDTO $orderDTO, int $orderNumber): Order
     {
@@ -131,8 +131,9 @@ class OrderRepository
 
     /**
      * A random number not used by any order of the shift (web orders
-     * included). Starts with three digits (100–999) and moves to four, then
-     * five … digits only when every number of the current width is taken.
+     * included). Starts at the configured width (order_number_random_digits,
+     * default 3 = 100–999) and moves to one more digit only when every
+     * number of the current width is taken.
      */
     private function randomOrderNumber(int $shiftId): int
     {
@@ -144,11 +145,20 @@ class OrderRepository
             }
         }
 
-        $digits = self::RANDOM_MIN_DIGITS;
+        $digits = $this->randomDigits();
         while (true) {
             $min = 10 ** ($digits - 1);
             $max = 10 ** $digits - 1;
 
+            // Cheap path: a few random picks almost always hit a free number.
+            for ($try = 0; $try < self::RANDOM_PICK_TRIES; $try++) {
+                $candidate = random_int($min, $max);
+                if (! array_key_exists($candidate, $used)) {
+                    return $candidate;
+                }
+            }
+
+            // The width is crowded: enumerate what is still free.
             $free = [];
             for ($number = $min; $number <= $max; $number++) {
                 if (! array_key_exists($number, $used)) {
@@ -162,6 +172,21 @@ class OrderRepository
 
             $digits++;
         }
+    }
+
+    /** Starting width for random numbers, clamped to the allowed range. */
+    private function randomDigits(): int
+    {
+        $stored = app(SettingsService::class)->get(
+            SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value,
+            SettingKey::ORDER_NUMBER_RANDOM_DIGITS->defaultValue(),
+        );
+
+        if (! SettingKey::ORDER_NUMBER_RANDOM_DIGITS->validate($stored)) {
+            return (int) SettingKey::ORDER_NUMBER_RANDOM_DIGITS->defaultValue();
+        }
+
+        return (int) $stored;
     }
 
     public function update(Order $order, array $data): bool
