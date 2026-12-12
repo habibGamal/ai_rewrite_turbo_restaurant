@@ -43,6 +43,7 @@ import IsAdmin from "@/Components/IsAdmin";
 import LoadingButton from "@/Components/LoadingButton";
 import IfModule from "@/Components/IfModule";
 import { useModule } from "@/hooks/useModule";
+import { usePermission } from "@/hooks/usePermission";
 import { useTerms } from "@/lib/wording";
 
 interface ManageWebOrderProps {
@@ -64,6 +65,7 @@ export default function ManageWebOrder({
     const hasPriceGap = Math.abs(priceGap) >= 0.01;
     const { auth } = usePage().props;
     const user = auth.user as User;
+    const { can } = usePermission();
     const products = categories.flatMap((category) => category.products);
     const initOrderItems: OrderItemData[] =
         order.items?.map((orderItem: any) => ({
@@ -151,6 +153,10 @@ export default function ManageWebOrder({
     };
 
     const payment = (finish: () => void = () => {}) => {
+        if (!can("order.complete")) {
+            finish();
+            return;
+        }
         save(() => paymentModal.showModal(), finish);
     };
 
@@ -335,8 +341,9 @@ export default function ManageWebOrder({
         accept: order.status === "pending",
         outForDelivery: order.status === "processing" && isDelivery,
         complete:
-            (order.status === "out_for_delivery" && isDelivery) ||
-            (order.status === "processing" && !isDelivery),
+            can("order.complete") &&
+            ((order.status === "out_for_delivery" && isDelivery) ||
+                (order.status === "processing" && !isDelivery)),
     };
 
     return (
