@@ -95,12 +95,13 @@ class WebOrderController extends Controller
 
             return Redirect::back()->with('success', 'تم قبول الطلب بنجاح');
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في قبول طلب ويب', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->withErrors(['فشل في قبول الطلب: '.$e->getMessage()]);
+            return Redirect::back()->withErrors(['error' => 'فشل في قبول الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -125,12 +126,13 @@ class WebOrderController extends Controller
                 return Redirect::back()->with('success', 'تم إلغاء الطلب');
             });
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في رفض طلب ويب', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إلغاء الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إلغاء الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -155,12 +157,13 @@ class WebOrderController extends Controller
                 return Redirect::back()->with('success', 'تم إلغاء الطلب');
             });
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في إلغاء طلب ويب', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إلغاء الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إلغاء الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -177,12 +180,13 @@ class WebOrderController extends Controller
 
             return Redirect::back()->with('success', 'تم تحديد الطلب كخارج للتوصيل');
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في تحديد طلب ويب كخارج للتوصيل', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في تحديث حالة الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في تحديث حالة الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -240,13 +244,14 @@ class WebOrderController extends Controller
                 return Redirect::back()->with('success', $message);
             });
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في إكمال طلب ويب', [
                 'order_id' => $order->id,
                 'payment_data' => $request->all(),
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إكمال الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إكمال الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -277,6 +282,7 @@ class WebOrderController extends Controller
 
             return Redirect::back()->with('success', 'تم تطبيق الخصم');
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في تطبيق خصم على طلب ويب', [
                 'order_id' => $order->id,
                 'discount' => $request->get('discount'),
@@ -284,7 +290,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في تطبيق الخصم: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في تطبيق الخصم: '.$e->getMessage()]);
         }
     }
 
@@ -330,13 +336,14 @@ class WebOrderController extends Controller
 
             return Redirect::back()->with('success', 'تم حفظ الطلب');
         } catch (Exception $e) {
+            report($e);
             $this->loggingService->logAction('فشل في حفظ طلب ويب', [
                 'order_id' => $order->id,
                 'items_data' => $request->get('items'),
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في حفظ الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في حفظ الطلب: '.$e->getMessage()]);
         }
     }
 }

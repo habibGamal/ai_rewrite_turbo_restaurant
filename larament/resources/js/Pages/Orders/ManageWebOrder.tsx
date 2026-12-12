@@ -96,7 +96,7 @@ export default function ManageWebOrder({
             {},
             {
                 onSuccess: () => message.success("تم قبول الطلب بنجاح"),
-                onError: () => message.error("فشل في قبول الطلب"),
+                onError: (errors) => message.error(errors.error ?? "فشل في قبول الطلب"),
             }
         );
     };
@@ -121,7 +121,7 @@ export default function ManageWebOrder({
                     message.success("تم حفظ الطلب بنجاح");
                     callback(page);
                 },
-                onError: () => message.error("فشل في حفظ الطلب"),
+                onError: (errors) => message.error(errors.error ?? "فشل في حفظ الطلب"),
                 onFinish: () => finish(),
             }
         );
@@ -133,7 +133,7 @@ export default function ManageWebOrder({
             {},
             {
                 onSuccess: () => message.success("تم إلغاء الطلب"),
-                onError: () => message.error("فشل في إلغاء الطلب"),
+                onError: (errors) => message.error(errors.error ?? "فشل في إلغاء الطلب"),
             }
         );
     };
@@ -145,7 +145,7 @@ export default function ManageWebOrder({
             {
                 onSuccess: () =>
                     message.success("تم تحديد الطلب كخارج للتوصيل"),
-                onError: () => message.error("فشل في تحديث حالة الطلب"),
+                onError: (errors) => message.error(errors.error ?? "فشل في تحديث حالة الطلب"),
             }
         );
     };
