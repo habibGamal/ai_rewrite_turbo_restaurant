@@ -304,6 +304,7 @@ export interface PageProps {
     businessType?: BusinessType;
     receiptFooter: string;
     showPaymentMethodsOnReceipt?: boolean;
+    receiptShowOrderWord?: boolean;
     scaleBarcodePrefix?: string;
     tabsOrientation?: 'horizontal' | 'vertical';
     paymentMethods?: PaymentMethodOption[];

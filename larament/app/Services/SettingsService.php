@@ -89,6 +89,11 @@ class SettingsService
         return $this->getBoolean(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT);
     }
 
+    public function receiptShowOrderWord(): bool
+    {
+        return $this->getBoolean(SettingKey::RECEIPT_SHOW_ORDER_WORD);
+    }
+
     /**
      * Get dine-in service charge from settings
      */

@@ -1,5 +1,6 @@
 import { useBusinessType, useModule } from '@/hooks/useModule';
-import { BusinessType } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { BusinessType, PageProps } from '@/types';
 
 /**
  * Business-aware POS words. Generic components read their restaurant words
@@ -89,10 +90,20 @@ export function useTerms(): PosTerms {
     return termsFor(useModule('restaurant'));
 }
 
-export function receiptOrderTitle(businessType: BusinessType, orderNumber: string | number): string {
+export function receiptOrderTitle(
+    businessType: BusinessType,
+    orderNumber: string | number,
+    showWord: boolean = true,
+): string {
+    if (!showWord) {
+        return `#${orderNumber}`;
+    }
+
     return `${businessType === 'restaurant' ? 'Order' : 'فاتورة'} #${orderNumber}`;
 }
 
 export function useReceiptOrderTitle(orderNumber: string | number): string {
-    return receiptOrderTitle(useBusinessType(), orderNumber);
+    const { receiptShowOrderWord } = usePage<PageProps>().props;
+
+    return receiptOrderTitle(useBusinessType(), orderNumber, receiptShowOrderWord ?? true);
 }

@@ -682,3 +682,50 @@ it('saves the order number mode', function () {
 
     expect(Setting::where('key', SettingKey::ORDER_NUMBER_MODE->value)->first()->value)->toBe('random');
 });
+
+it('saves the receipt order word toggle', function () {
+    livewire(Settings::class)
+        ->assertFormSet([SettingKey::RECEIPT_SHOW_ORDER_WORD->value => true])
+        ->fillForm([SettingKey::RECEIPT_SHOW_ORDER_WORD->value => false])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::where('key', SettingKey::RECEIPT_SHOW_ORDER_WORD->value)->first()->value)->toBe('false');
+});
+
+it('saves the random order number digits within 2 to 6 only', function () {
+    livewire(Settings::class)
+        ->fillForm([
+            SettingKey::ORDER_NUMBER_MODE->value => 'random',
+            SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value => '1',
+        ])
+        ->call('save')
+        ->assertHasFormErrors([SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value]);
+
+    livewire(Settings::class)
+        ->fillForm([
+            SettingKey::ORDER_NUMBER_MODE->value => 'random',
+            SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value => '7',
+        ])
+        ->call('save')
+        ->assertHasFormErrors([SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value]);
+
+    livewire(Settings::class)
+        ->assertFormSet([SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value => '3'])
+        ->fillForm([
+            SettingKey::ORDER_NUMBER_MODE->value => 'random',
+            SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value => '5',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::where('key', SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value)->first()->value)->toBe('5');
+});
+
+it('shows the random digits field only in random mode', function () {
+    livewire(Settings::class)
+        ->fillForm([SettingKey::ORDER_NUMBER_MODE->value => 'sequential'])
+        ->assertFormFieldHidden(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value)
+        ->fillForm([SettingKey::ORDER_NUMBER_MODE->value => 'random'])
+        ->assertFormFieldVisible(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value);
+});

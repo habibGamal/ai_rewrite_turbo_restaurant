@@ -21,6 +21,7 @@ class NewSettingsSeeder extends Seeder
             SettingKey::MASTER_NODE_LINK->value => SettingKey::MASTER_NODE_LINK->defaultValue(),
             SettingKey::COSTING_METHOD->value => SettingKey::COSTING_METHOD->defaultValue(),
             SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->value => SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->defaultValue(),
+            SettingKey::RECEIPT_SHOW_ORDER_WORD->value => SettingKey::RECEIPT_SHOW_ORDER_WORD->defaultValue(),
         ];
 
         foreach ($newSettings as $key => $value) {
