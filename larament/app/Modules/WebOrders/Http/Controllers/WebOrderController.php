@@ -100,7 +100,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->withErrors(['فشل في قبول الطلب: '.$e->getMessage()]);
+            return Redirect::back()->withErrors(['error' => 'فشل في قبول الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -130,7 +130,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إلغاء الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إلغاء الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -160,7 +160,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إلغاء الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إلغاء الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -182,7 +182,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في تحديث حالة الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في تحديث حالة الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -246,7 +246,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في إكمال الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في إكمال الطلب: '.$e->getMessage()]);
         }
     }
 
@@ -284,7 +284,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في تطبيق الخصم: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في تطبيق الخصم: '.$e->getMessage()]);
         }
     }
 
@@ -336,7 +336,7 @@ class WebOrderController extends Controller
                 'error' => $e->getMessage(),
             ], 'error');
 
-            return Redirect::back()->with('error', 'فشل في حفظ الطلب: '.$e->getMessage());
+            return Redirect::back()->withErrors(['error' => 'فشل في حفظ الطلب: '.$e->getMessage()]);
         }
     }
 }
