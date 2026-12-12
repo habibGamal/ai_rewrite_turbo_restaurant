@@ -21,7 +21,7 @@ use Tests\Support\SafetyNet;
 
 const COMPLETE_REFUSED = 'غير مسموح لك بإنهاء الطلبات';
 
-function cashierWith(array $permissions): User
+function completePermissionCashier(array $permissions): User
 {
     // No role: the seeded cashier role already holds order.complete.
     $user = User::factory()->create();
@@ -60,7 +60,7 @@ describe('normal orders', function () {
     });
 
     it('refuses a user without order.complete and leaves the order open', function () {
-        $this->actingAs(cashierWith([]));
+        $this->actingAs(completePermissionCashier([]));
 
         $this->post(route('orders.complete', $this->order), ['cash' => 80])
             ->assertRedirect()
@@ -72,7 +72,7 @@ describe('normal orders', function () {
     });
 
     it('lets a user with order.complete finish the order', function () {
-        $this->actingAs(cashierWith(['order.complete']));
+        $this->actingAs(completePermissionCashier(['order.complete']));
 
         $this->post(route('orders.complete', $this->order), ['cash' => (float) $this->order->total])
             ->assertSessionHas('success')
@@ -110,7 +110,7 @@ describe('web orders', function () {
     });
 
     it('refuses a user without order.complete and leaves the order open', function () {
-        $this->actingAs(cashierWith([]));
+        $this->actingAs(completePermissionCashier([]));
         $statusBefore = $this->order->status;
 
         $this->post(route('web-orders.complete', $this->order), ['cash' => 80])
@@ -123,7 +123,7 @@ describe('web orders', function () {
     });
 
     it('lets a user with order.complete finish the order', function () {
-        $this->actingAs(cashierWith(['order.complete']));
+        $this->actingAs(completePermissionCashier(['order.complete']));
 
         $this->post(route('web-orders.complete', $this->order), ['cash' => 80])
             ->assertSessionHasNoErrors();
