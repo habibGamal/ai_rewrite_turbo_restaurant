@@ -29,14 +29,27 @@ php artisan pos:vendor --email=you@example.com --password='a-strong-password'
 
 ## Vendor console
 
-Filament page «لوحة الدعم الفني» at `/admin/vendor-console` (`vendor.console`), group «إدارة النظام». Sections:
+Filament page «لوحة الدعم الفني» at `/admin/vendor-console` (`vendor.console`), group «إدارة النظام» (or «الدعم الفني» in the new UI). Sections:
 
 1. **نوع النشاط**: the business type (read-only once an order exists).
 2. **الوحدات**: module switches. Some refuse to turn off while they still have open data.
 3. **المميزات**: optional features (revenues, custom fees, equipment, variants, outsourced orders, multiple sales points, deferred payment, returns, closed-shift edits, purchase barcodes, label printing, document barcodes, product barcodes (barcode shown and searchable in all product lists, document lines, product pickers and the cashier search), AI assistant, AI direct queries; full list in [Modules](/dev/modules#optional-features)). All are off on a fresh install. Multi-terminal also sets `max_terminals` (1-50) and refuses to switch off while a sales point is open or during a shift that used them. With multi-terminal on, the vendor can also turn on **sales point separation** and pick the sales point web orders belong to (`web_orders_terminal_id`).
-4. **Change log**: every switch with time, old and new value and the user (stored in `feature_flag_audits`).
+4. **الواجهة الجديدة للوحة التحكم (تجريبية)**: who sees the [new admin UI](#new-admin-ui) (`admin_ui_audience`, plus a user multi-select for `users`, `admin_ui_user_ids`).
+5. **Change log**: every switch with time, old and new value and the user (stored in `feature_flag_audits`, including the two admin UI settings).
 
 Vendor-owned settings (`SettingKey::isVendorOwned()`) are not shown, saved or reset by the shop's Settings page, and the `settings` artisan command refuses them.
+
+## New admin UI
+
+An A/B test of a simpler admin panel. One panel, same URLs, routes, permissions, module and feature gating; only the sidebar and the global search differ, and only for users the vendor enables. Everyone else keeps today's panel exactly as it is (`tests/Feature/Filament/AdminNavigationOldUiTest.php` pins every sidebar item's group, label and sort). No theme, CSS or font changes.
+
+**Audience** (`admin_ui_audience`, vendor-owned, default `off`): `off` nobody, `vendor` only the vendor account, `users` the users picked in the console plus the vendor, `everyone` all panel users. `App\Support\AdminUi::usesNewUi(?User)` decides (memoised per request): audience first, then the per-user opt-out wins.
+
+**Per-user switch:** users inside the audience get a user-menu item «الرجوع إلى الواجهة القديمة» (or «تجربة الواجهة الجديدة» after opting out). It `POST`s to `filament.admin.admin-ui.toggle` (`ToggleAdminUiController`), stores `users.prefers_old_admin_ui` and redirects to `/admin`. Users outside the audience never see the item and get a 403 on the route.
+
+**Navigation:** `App\Filament\Navigation\NewAdminNavigation` is the single map (class => group, label, sort, hidden). `AdminNavigationBuilder` extends the pinnable sidebar's `PanelNavigationBuilder` (bound in `AppServiceProvider`) and applies the map only for new-UI users, after the parent has applied permissions, module and feature gating, so the new UI can only regroup, rename and hide the items already offered and never reveals a screen. Screens and resources are untouched (no trait on them). Pins and «طي الكل» / «توسيع الكل» key on the screen class and group label, so they work in both UIs. Groups, in order: المبيعات، المنتجات، المشتريات، المخزون والتصنيع، المال، التقارير، إعدادات التشغيل، النظام، الدعم الفني (vendor only, last). Each has an icon; all start collapsed except المبيعات (seeded once per browser in `collapsedGroups` by `collapse-controls.blade.php`, key `adminUiNavSeed`). To add a screen to the new menu, add it to `NewAdminNavigation::map()`; a test fails while a menu item is unmapped.
+
+**Global search:** `AdminGlobalSearchProvider` is the panel's provider. For the old UI it delegates to Filament's `DefaultGlobalSearchProvider`. For the new UI it searches products of every type (name, plus barcode while `product_barcodes` is on), orders (number), customers and suppliers (name, phone), purchase invoices (number), categories and users (name, email), five hits per category, each linked to a view or edit page the user can open (policy and module gating). Details never include cost or profit.
 
 ## First-run setup wizard
 
