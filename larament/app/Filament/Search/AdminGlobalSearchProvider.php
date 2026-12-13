@@ -18,8 +18,6 @@ use App\Models\Product;
 use App\Models\PurchaseInvoice;
 use App\Models\Supplier;
 use App\Models\User;
-use App\Modules\Manufacturing\Filament\Resources\ManufacturedProducts\ManufacturedProductResource;
-use App\Modules\Manufacturing\Filament\Resources\RawMaterialProducts\RawMaterialProductResource;
 use App\Modules\ModuleScreens;
 use App\Orders\OrderTypeCatalog;
 use App\Support\AdminUi;
@@ -87,8 +85,8 @@ class AdminGlobalSearchProvider implements GlobalSearchProvider
     {
         /** @var array<string, class-string<resource>> $resources */
         $resources = array_filter([
-            ProductType::Manufactured->value => ManufacturedProductResource::class,
-            ProductType::RawMaterial->value => RawMaterialProductResource::class,
+            ProductType::Manufactured->value => 'App\\Modules\\Manufacturing\\Filament\\Resources\\ManufacturedProducts\\ManufacturedProductResource',
+            ProductType::RawMaterial->value => 'App\\Modules\\Manufacturing\\Filament\\Resources\\RawMaterialProducts\\RawMaterialProductResource',
             ProductType::Consumable->value => ConsumableProductResource::class,
         ], fn (string $resource): bool => $this->isOpen($resource));
 

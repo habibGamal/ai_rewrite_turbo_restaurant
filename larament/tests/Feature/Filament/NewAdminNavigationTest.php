@@ -226,3 +226,9 @@ it('seeds every group but the first as collapsed', function () {
         'المنتجات', 'المشتريات', 'المخزون والتصنيع', 'المال', 'التقارير', 'إعدادات التشغيل', 'النظام', 'الدعم الفني',
     ]);
 });
+
+it('names only real screens in the map', function () {
+    foreach (array_keys(NewAdminNavigation::map()) as $class) {
+        expect(class_exists($class))->toBeTrue("{$class} does not exist");
+    }
+});
