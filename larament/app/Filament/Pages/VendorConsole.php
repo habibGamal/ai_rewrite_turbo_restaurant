@@ -7,10 +7,12 @@ use App\Enums\SettingKey;
 use App\Exceptions\BusinessTypeLockedException;
 use App\Models\FeatureFlagAudit;
 use App\Models\Terminal;
+use App\Models\User;
 use App\Modules\BusinessType;
 use App\Modules\Module;
 use App\Services\FeatureService;
 use App\Services\SettingsService;
+use App\Support\AdminUi;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -94,6 +96,9 @@ class VendorConsole extends Page implements HasForms, HasTable
         $state['max_terminals'] = (int) app(SettingsService::class)->get(SettingKey::MAX_TERMINALS->value, SettingKey::MAX_TERMINALS->defaultValue());
         $webTerminal = (string) app(SettingsService::class)->get(SettingKey::WEB_ORDERS_TERMINAL_ID->value, '');
         $state['web_orders_terminal_id'] = $webTerminal === '' ? null : (int) $webTerminal;
+
+        $state['admin_ui_audience'] = AdminUi::audience();
+        $state['admin_ui_user_ids'] = AdminUi::userIds();
 
         $this->form->fill($state);
     }
@@ -192,6 +197,24 @@ class VendorConsole extends Page implements HasForms, HasTable
                             ->visible(fn (Get $get): bool => (bool) $get('features.'.OptionalFeature::MULTI_TERMINAL->value)
                                 && (bool) $get('features.'.OptionalFeature::TERMINAL_SEPARATION->value)),
                     ]),
+
+                Section::make('الواجهة الجديدة للوحة التحكم (تجريبية)')
+                    ->description('قائمة جانبية أبسط وبحث شامل. تتغير القائمة والبحث فقط، أما الصلاحيات والوحدات والمميزات فتبقى كما هي في الواجهتين. يستطيع كل مستخدم داخل الفئة المختارة الرجوع إلى الواجهة القديمة من قائمة حسابه.')
+                    ->schema([
+                        Select::make('admin_ui_audience')
+                            ->label('من يرى الواجهة الجديدة')
+                            ->options(AdminUi::audienceOptions())
+                            ->required()
+                            ->native(false)
+                            ->live(),
+                        Select::make('admin_ui_user_ids')
+                            ->label('المستخدمون')
+                            ->helperText('يراها هؤلاء المستخدمون مع حساب الدعم الفني.')
+                            ->multiple()
+                            ->searchable()
+                            ->options(fn (): array => User::query()->orderBy('name')->pluck('name', 'id')->all())
+                            ->visible(fn (Get $get): bool => $get('admin_ui_audience') === AdminUi::AUDIENCE_USERS),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -225,6 +248,12 @@ class VendorConsole extends Page implements HasForms, HasTable
                 if (isset($data['max_terminals'])) {
                     app(SettingsService::class)->set(SettingKey::MAX_TERMINALS->value, (string) (int) $data['max_terminals']);
                 }
+
+                AdminUi::configure(
+                    (string) ($data['admin_ui_audience'] ?? AdminUi::AUDIENCE_OFF),
+                    (array) ($data['admin_ui_user_ids'] ?? []),
+                    $actorId,
+                );
 
                 if (array_key_exists('web_orders_terminal_id', $data)) {
                     app(SettingsService::class)->set(
@@ -301,6 +330,14 @@ class VendorConsole extends Page implements HasForms, HasTable
             return 'نوع النشاط';
         }
 
+        if ($key === AdminUi::AUDIT_AUDIENCE_KEY) {
+            return 'الواجهة الجديدة: الفئة';
+        }
+
+        if ($key === AdminUi::AUDIT_USERS_KEY) {
+            return 'الواجهة الجديدة: المستخدمون';
+        }
+
         if (str_starts_with($key, 'module.')) {
             $module = Module::tryFrom(substr($key, 7));
 
@@ -314,6 +351,18 @@ class VendorConsole extends Page implements HasForms, HasTable
     {
         if ($key === 'business_type') {
             return BusinessType::tryFrom((string) $text)?->label() ?? (string) $text;
+        }
+
+        if ($key === AdminUi::AUDIT_AUDIENCE_KEY) {
+            return AdminUi::audienceOptions()[(string) $text] ?? (string) $text;
+        }
+
+        if ($key === AdminUi::AUDIT_USERS_KEY) {
+            $ids = array_values(array_filter(array_map('intval', explode(',', (string) $text))));
+
+            return $ids === []
+                ? '-'
+                : User::query()->whereIn('id', $ids)->orderBy('name')->pluck('name')->implode('، ');
         }
 
         if ($value === null) {

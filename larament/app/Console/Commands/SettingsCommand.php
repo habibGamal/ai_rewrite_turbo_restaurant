@@ -52,6 +52,12 @@ class SettingsCommand extends Command
                     return self::FAILURE;
                 }
 
+                if (in_array($key, [SettingKey::ADMIN_UI_AUDIENCE->value, SettingKey::ADMIN_UI_USER_IDS->value], true)) {
+                    $this->error("'{$key}' is set from the vendor console.");
+
+                    return self::FAILURE;
+                }
+
                 if (in_array($key, [SettingKey::BUSINESS_TYPE->value, SettingKey::ENABLED_MODULES->value], true)) {
                     $this->error("'{$key}' is set with `php artisan pos:profile` or the vendor console.");
 
@@ -77,8 +83,13 @@ class SettingsCommand extends Command
 
             case 'reset':
                 $defaults = $settingsService->getDefaults();
-                // The business type and modules belong to the vendor; a reset never touches them.
-                unset($defaults[SettingKey::BUSINESS_TYPE->value], $defaults[SettingKey::ENABLED_MODULES->value]);
+                // The business type, modules and admin UI audience belong to the vendor; a reset never touches them.
+                unset(
+                    $defaults[SettingKey::BUSINESS_TYPE->value],
+                    $defaults[SettingKey::ENABLED_MODULES->value],
+                    $defaults[SettingKey::ADMIN_UI_AUDIENCE->value],
+                    $defaults[SettingKey::ADMIN_UI_USER_IDS->value],
+                );
                 $settingsService->setMultiple($defaults);
                 $this->info('Settings have been reset to default values.');
                 break;

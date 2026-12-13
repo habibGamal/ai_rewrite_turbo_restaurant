@@ -75,6 +75,8 @@ enum SettingKey: string
     case RETURNS_MAX_DAYS = 'returns_max_days';
     case WEB_API_KEY = 'web_api_key';
     case WEBSITE_INTEGRATION_TOKEN = 'website_integration_token';
+    case ADMIN_UI_AUDIENCE = 'admin_ui_audience';
+    case ADMIN_UI_USER_IDS = 'admin_ui_user_ids';
 
     /** Allowed range for {@see self::BADGE_CODE_LENGTH}. */
     public const BADGE_CODE_MIN_LENGTH = 4;
@@ -160,6 +162,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => '0',
             self::WEB_API_KEY => '',
             self::WEBSITE_INTEGRATION_TOKEN => '',
+            self::ADMIN_UI_AUDIENCE => 'off',
+            self::ADMIN_UI_USER_IDS => '[]',
         };
     }
 
@@ -234,6 +238,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => ['required', 'integer', 'min:0', 'max:3650'],
             self::WEB_API_KEY => ['nullable', 'string', 'min:16', 'max:255', 'regex:/^\S*$/'],
             self::WEBSITE_INTEGRATION_TOKEN => ['nullable', 'string', 'min:16', 'max:255', 'regex:/^\S*$/'],
+            self::ADMIN_UI_AUDIENCE => ['required', 'string', 'in:off,vendor,users,everyone'],
+            self::ADMIN_UI_USER_IDS => ['nullable', 'json'],
         };
     }
 
@@ -307,6 +313,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => 'أقصى عدد أيام للمرتجع',
             self::WEB_API_KEY => 'مفتاح API للموقع والفروع',
             self::WEBSITE_INTEGRATION_TOKEN => 'رمز التكامل من الموقع',
+            self::ADMIN_UI_AUDIENCE => 'من يرى الواجهة الجديدة للوحة التحكم',
+            self::ADMIN_UI_USER_IDS => 'مستخدمو الواجهة الجديدة',
         });
     }
 
@@ -379,6 +387,8 @@ enum SettingKey: string
             self::SETUP_COMPLETED => 'يتم ضبطه عند إنهاء معالج الإعداد الأولي.',
             self::RETURNS_MAX_DAYS => 'لا يُقبل مرتجع لطلب أقدم من هذا العدد من الأيام إلا لمن لديه صلاحية مرتجع الطلبات القديمة. ضع 0 لإلغاء الحد.',
             self::WEB_API_KEY => 'يرسله الموقع الإلكتروني والفروع في ترويسة X-Api-Key. ضع نفس القيمة في إعدادات الموقع وفي كل فرع. إذا تُرك فارغاً تُستخدم قيمة WEB_API_KEY من ملف .env.',
+            self::ADMIN_UI_AUDIENCE => 'إيقاف: الواجهة الحالية للجميع. الدعم الفني فقط: يراها حساب الدعم الفني وحده. مستخدمون محددون: من تختارهم مع الدعم الفني. الجميع: كل مستخدمي لوحة التحكم. يستطيع كل مستخدم داخل الفئة المختارة الرجوع إلى الواجهة القديمة من قائمة حسابه.',
+            self::ADMIN_UI_USER_IDS => 'معرفات المستخدمين الذين يرون الواجهة الجديدة عند اختيار «مستخدمون محددون».',
             self::WEBSITE_INTEGRATION_TOKEN => 'ترسله نقطة البيع للموقع عند تحديث حالة طلبات الموقع (Authorization: Bearer). أنشئه من لوحة تحكم الموقع: الطلبات ← «رمز التكامل»، ثم الصقه هنا.',
         });
     }
@@ -453,6 +463,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => '0',
             self::WEB_API_KEY => 'اضغط توليد لإنشاء مفتاح جديد',
             self::WEBSITE_INTEGRATION_TOKEN => 'الصق رمز التكامل من الموقع',
+            self::ADMIN_UI_AUDIENCE => 'اختر الفئة',
+            self::ADMIN_UI_USER_IDS => '[]',
         });
     }
 
@@ -521,6 +533,8 @@ enum SettingKey: string
             self::WEB_API_KEY, self::WEBSITE_INTEGRATION_TOKEN => $value === null || $value === '' || (is_string($value) && strlen($value) >= 16 && strlen($value) <= 255 && preg_match('/^\S+$/', $value) === 1),
             self::KDS_ORDER_TYPE_TARGETS => self::isJsonValue($value),
             self::KDS_NEW_ORDER_SOUND, self::KDS_CHANGE_SOUND, self::KDS_CANCEL_SOUND => is_string($value) && KdsSound::tryFrom($value) !== null,
+            self::ADMIN_UI_AUDIENCE => is_string($value) && in_array($value, ['off', 'vendor', 'users', 'everyone'], true),
+            self::ADMIN_UI_USER_IDS => self::isJsonValue($value),
         };
     }
 
@@ -595,6 +609,8 @@ enum SettingKey: string
             self::ENABLED_MODULES,
             self::MAX_TERMINALS,
             self::WEB_ORDERS_TERMINAL_ID,
+            self::ADMIN_UI_AUDIENCE,
+            self::ADMIN_UI_USER_IDS,
             self::SETUP_COMPLETED => true,
             default => false,
         };
