@@ -1,12 +1,4 @@
-@if (\App\Support\AdminUi::usesNewUi())<script>
-    {{-- New admin UI: groups start collapsed except the first (المبيعات), once per browser and menu version. --}}
-    (() => {
-        const version = 'new-admin-nav-1'
-        if (localStorage.getItem('adminUiNavSeed') === version) return
-        localStorage.setItem('collapsedGroups', JSON.stringify(@js(\App\Filament\Navigation\NewAdminNavigation::collapsedByDefault())))
-        localStorage.setItem('adminUiNavSeed', version)
-    })()
-</script>@endif<div
+<div
     x-cloak
     x-data="{}"
     x-show="$store.sidebar.isOpen"

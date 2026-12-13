@@ -61,6 +61,13 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SIDEBAR_NAV_START,
                 fn (): string => view('filament.sidebar.collapse-controls')->render(),
             )
+            // New admin UI only: seed the collapsed groups before Alpine's sidebar store reads them.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => AdminUi::usesNewUi()
+                    ? view('filament.head.new-admin-ui-seed')->render()
+                    : '',
+            )
             ->brandName(config('app.name', 'Turbo'))
             ->brandLogo('/images/turbo_logo.png')
             ->brandLogoHeight('2rem')
