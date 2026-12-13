@@ -1,0 +1,786 @@
+{
+    "admin": [
+        {
+            "group": "التقارير",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesReportsCurrentShiftReport",
+                    "label": "تقرير اليوم",
+                    "sort": 1
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsPeriodShiftReport",
+                    "label": "تقرير فترة الشفتات",
+                    "sort": 2
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsDailyComparisonReport",
+                    "label": "تقرير مقارنة الأيام والفترات",
+                    "sort": 3
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsShiftLogsReport",
+                    "label": "سجل أنشطة الوردية",
+                    "sort": 4
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsExpensesReport",
+                    "label": "تقرير المصروفات والإيرادات",
+                    "sort": 5
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsReturnsReport",
+                    "label": "تقرير المرتجعات",
+                    "sort": 6
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCustomFeesReport",
+                    "label": "تقرير الرسوم الإضافية",
+                    "sort": 7
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsProductsSalesPerformanceReport",
+                    "label": "تقرير أداء المنتجات",
+                    "sort": 8
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsChannelPerformanceReport",
+                    "label": "تقرير أداء القنوات",
+                    "sort": 9
+                },
+                {
+                    "key": "page:AppModulesWebOrdersFilamentPagesReportsWebOrdersReport",
+                    "label": "أوردرات الويب",
+                    "sort": 10
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsPeakHoursPerformanceReport",
+                    "label": "تقرير أداء ساعات الذروة",
+                    "sort": 11
+                },
+                {
+                    "key": "page:AppFilamentPagesCompaniesAccounts",
+                    "label": "حسابات الشركات",
+                    "sort": 12
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCustomersPerformanceReport",
+                    "label": "تقرير أداء العملاء",
+                    "sort": 12
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCashierCommissionReport",
+                    "label": "تقرير عمولات الكاشير",
+                    "sort": 13
+                },
+                {
+                    "key": "page:AppModulesDeliveryFilamentPagesReportsDriverPerformanceReport",
+                    "label": "تقرير أداء السائقين",
+                    "sort": 14
+                },
+                {
+                    "key": "page:AppModulesRestaurantFilamentPagesReportsKitchenPerformanceReport",
+                    "label": "تقرير أداء المطبخ",
+                    "sort": 15
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsStockReport",
+                    "label": "تقرير المخزون",
+                    "sort": 16
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsInventoryMovementsReport",
+                    "label": "تقرير حركة المخزون",
+                    "sort": 17
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsItemLedgerReport",
+                    "label": "كشف حركة صنف",
+                    "sort": 18
+                },
+                {
+                    "key": "page:AppModulesManufacturingFilamentPagesReportsManufacturingYieldReport",
+                    "label": "تقرير التصنيع والهالك الإنتاجي",
+                    "sort": 19
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCostHistoryReport",
+                    "label": "سجل تغيير التكلفة",
+                    "sort": 20
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsEquipmentReport",
+                    "label": "تقرير المعدات",
+                    "sort": 21
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsTaxReport",
+                    "label": "تقرير الضرائب",
+                    "sort": 22
+                }
+            ]
+        },
+        {
+            "group": "إدارة المنتجات",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesCategoriesCategoryResource",
+                    "label": "الفئات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturedProductsManufacturedProductResource",
+                    "label": "المنتجات المُصنعة",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesRawMaterialProductsRawMaterialProductResource",
+                    "label": "المواد الخام",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppFilamentResourcesConsumableProductsConsumableProductResource",
+                    "label": "المنتجات الاستهلاكية",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppFilamentResourcesProductGroupsProductGroupResource",
+                    "label": "الموديلات",
+                    "sort": 5
+                },
+                {
+                    "key": "resource:AppFilamentResourcesLabelTemplatesLabelTemplateResource",
+                    "label": "تصميمات الملصقات",
+                    "sort": 30
+                }
+            ]
+        },
+        {
+            "group": "المشتريات",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesPurchaseInvoicesPurchaseInvoiceResource",
+                    "label": "فواتير الشراء",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesReturnPurchaseInvoicesReturnPurchaseInvoiceResource",
+                    "label": "مرتجع المشتريات",
+                    "sort": -1
+                }
+            ]
+        },
+        {
+            "group": "إدارة المخزون",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesStockIssuesStockIssueResource",
+                    "label": "أذون الصرف",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesStockTransfersStockTransferResource",
+                    "label": "أذون التحويل",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesStocktakingsStocktakingResource",
+                    "label": "الجرد",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesWarehousesWarehouseResource",
+                    "label": "المخازن",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesWastesWasteResource",
+                    "label": "التالف",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturingOrdersManufacturingOrderResource",
+                    "label": "أوامر التصنيع",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturingRecipesManufacturingRecipeResource",
+                    "label": "وصفات التصنيع",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesInventoryItemsInventoryItemResource",
+                    "label": "عناصر المخزون",
+                    "sort": 1
+                }
+            ]
+        },
+        {
+            "group": "إدارة المصروفات",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesShiftMoneyShiftMoneyPage",
+                    "label": "مصروفات وإيرادات الورديات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesExpenseTypesExpenseTypeResource",
+                    "label": "أنواع المصروفات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesExpensesExpenseResource",
+                    "label": "المصروفات",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesRevenueTypesRevenueTypeResource",
+                    "label": "بنود الإيرادات",
+                    "sort": 3
+                }
+            ]
+        },
+        {
+            "group": "إدارة المبيعات",
+            "items": [
+                {
+                    "key": "page:AppModulesExternalSellersFilamentPagesExternalSellerAccounts",
+                    "label": "مستحقات البائعين الخارجيين",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesUsersUserResource",
+                    "label": "المستخدمين",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesExternalSellersFilamentResourcesExternalSellersExternalSellerResource",
+                    "label": "البائعون الخارجيون",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrdersOrderResource",
+                    "label": "الطلبات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesPrintersPrinterResource",
+                    "label": "الطابعات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesCustomersCustomerResource",
+                    "label": "العملاء",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrderReturnsOrderReturnResource",
+                    "label": "مرتجعات الطلبات",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesSuppliersSupplierResource",
+                    "label": "الموردين",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrderTypeRowsOrderTypeRowResource",
+                    "label": "أنواع الطلبات",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppModulesDeliveryFilamentResourcesDriversDriverResource",
+                    "label": "السائقين",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppFilamentResourcesEquipmentEquipmentResource",
+                    "label": "المعدات",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppModulesDeliveryFilamentResourcesRegionsRegionResource",
+                    "label": "المناطق",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppFilamentResourcesPaymentMethodsPaymentMethodResource",
+                    "label": "طرق الدفع",
+                    "sort": 5
+                }
+            ]
+        },
+        {
+            "group": "إدارة المطعم",
+            "items": [
+                {
+                    "key": "resource:AppModulesRestaurantFilamentResourcesKitchenStationsKitchenStationResource",
+                    "label": "محطات المطبخ",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppModulesRestaurantFilamentResourcesTableTypesTableTypeResource",
+                    "label": "أنواع الطاولات",
+                    "sort": 4
+                }
+            ]
+        },
+        {
+            "group": "إدارة النظام",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesExcelImport",
+                    "label": "رفع ملف Excel / JSON",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesRolesRoleResource",
+                    "label": "الأدوار والصلاحيات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesTerminalsTerminalResource",
+                    "label": "منافذ البيع",
+                    "sort": 20
+                },
+                {
+                    "key": "resource:AppFilamentResourcesCaptainDevicesCaptainDeviceResource",
+                    "label": "أجهزة الكابتن",
+                    "sort": 21
+                },
+                {
+                    "key": "resource:AppFilamentResourcesAuditLogsAuditLogResource",
+                    "label": "سجل التعديلات",
+                    "sort": 90
+                },
+                {
+                    "key": "page:AppFilamentPagesTaxRules",
+                    "label": "قواعد الضرائب",
+                    "sort": 99
+                },
+                {
+                    "key": "page:AppFilamentPagesSettings",
+                    "label": "الإعدادات",
+                    "sort": 100
+                },
+                {
+                    "key": "page:AppFilamentPagesPlatformConnectionPage",
+                    "label": "ربط المنصة",
+                    "sort": 101
+                },
+                {
+                    "key": "page:AppFilamentPagesAiAssistantAiConnections",
+                    "label": "المساعد الذكي",
+                    "sort": 110
+                },
+                {
+                    "key": "page:AppFilamentPagesAiAssistantAiToolCallLog",
+                    "label": "سجل المساعد الذكي",
+                    "sort": 111
+                }
+            ]
+        }
+    ],
+    "vendor": [
+        {
+            "group": "التقارير",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesReportsCurrentShiftReport",
+                    "label": "تقرير اليوم",
+                    "sort": 1
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsPeriodShiftReport",
+                    "label": "تقرير فترة الشفتات",
+                    "sort": 2
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsDailyComparisonReport",
+                    "label": "تقرير مقارنة الأيام والفترات",
+                    "sort": 3
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsShiftLogsReport",
+                    "label": "سجل أنشطة الوردية",
+                    "sort": 4
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsExpensesReport",
+                    "label": "تقرير المصروفات والإيرادات",
+                    "sort": 5
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsReturnsReport",
+                    "label": "تقرير المرتجعات",
+                    "sort": 6
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCustomFeesReport",
+                    "label": "تقرير الرسوم الإضافية",
+                    "sort": 7
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsProductsSalesPerformanceReport",
+                    "label": "تقرير أداء المنتجات",
+                    "sort": 8
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsChannelPerformanceReport",
+                    "label": "تقرير أداء القنوات",
+                    "sort": 9
+                },
+                {
+                    "key": "page:AppModulesWebOrdersFilamentPagesReportsWebOrdersReport",
+                    "label": "أوردرات الويب",
+                    "sort": 10
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsPeakHoursPerformanceReport",
+                    "label": "تقرير أداء ساعات الذروة",
+                    "sort": 11
+                },
+                {
+                    "key": "page:AppFilamentPagesCompaniesAccounts",
+                    "label": "حسابات الشركات",
+                    "sort": 12
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCustomersPerformanceReport",
+                    "label": "تقرير أداء العملاء",
+                    "sort": 12
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCashierCommissionReport",
+                    "label": "تقرير عمولات الكاشير",
+                    "sort": 13
+                },
+                {
+                    "key": "page:AppModulesDeliveryFilamentPagesReportsDriverPerformanceReport",
+                    "label": "تقرير أداء السائقين",
+                    "sort": 14
+                },
+                {
+                    "key": "page:AppModulesRestaurantFilamentPagesReportsKitchenPerformanceReport",
+                    "label": "تقرير أداء المطبخ",
+                    "sort": 15
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsStockReport",
+                    "label": "تقرير المخزون",
+                    "sort": 16
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsInventoryMovementsReport",
+                    "label": "تقرير حركة المخزون",
+                    "sort": 17
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsItemLedgerReport",
+                    "label": "كشف حركة صنف",
+                    "sort": 18
+                },
+                {
+                    "key": "page:AppModulesManufacturingFilamentPagesReportsManufacturingYieldReport",
+                    "label": "تقرير التصنيع والهالك الإنتاجي",
+                    "sort": 19
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsCostHistoryReport",
+                    "label": "سجل تغيير التكلفة",
+                    "sort": 20
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsEquipmentReport",
+                    "label": "تقرير المعدات",
+                    "sort": 21
+                },
+                {
+                    "key": "page:AppFilamentPagesReportsTaxReport",
+                    "label": "تقرير الضرائب",
+                    "sort": 22
+                }
+            ]
+        },
+        {
+            "group": "إدارة المنتجات",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesCategoriesCategoryResource",
+                    "label": "الفئات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturedProductsManufacturedProductResource",
+                    "label": "المنتجات المُصنعة",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesRawMaterialProductsRawMaterialProductResource",
+                    "label": "المواد الخام",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppFilamentResourcesConsumableProductsConsumableProductResource",
+                    "label": "المنتجات الاستهلاكية",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppFilamentResourcesProductGroupsProductGroupResource",
+                    "label": "الموديلات",
+                    "sort": 5
+                },
+                {
+                    "key": "resource:AppFilamentResourcesLabelTemplatesLabelTemplateResource",
+                    "label": "تصميمات الملصقات",
+                    "sort": 30
+                }
+            ]
+        },
+        {
+            "group": "المشتريات",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesPurchaseInvoicesPurchaseInvoiceResource",
+                    "label": "فواتير الشراء",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesReturnPurchaseInvoicesReturnPurchaseInvoiceResource",
+                    "label": "مرتجع المشتريات",
+                    "sort": -1
+                }
+            ]
+        },
+        {
+            "group": "إدارة المخزون",
+            "items": [
+                {
+                    "key": "resource:AppFilamentResourcesStockIssuesStockIssueResource",
+                    "label": "أذون الصرف",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesStockTransfersStockTransferResource",
+                    "label": "أذون التحويل",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesStocktakingsStocktakingResource",
+                    "label": "الجرد",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesWarehousesWarehouseResource",
+                    "label": "المخازن",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesWastesWasteResource",
+                    "label": "التالف",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturingOrdersManufacturingOrderResource",
+                    "label": "أوامر التصنيع",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesManufacturingFilamentResourcesManufacturingRecipesManufacturingRecipeResource",
+                    "label": "وصفات التصنيع",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesInventoryItemsInventoryItemResource",
+                    "label": "عناصر المخزون",
+                    "sort": 1
+                }
+            ]
+        },
+        {
+            "group": "إدارة المصروفات",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesShiftMoneyShiftMoneyPage",
+                    "label": "مصروفات وإيرادات الورديات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesExpenseTypesExpenseTypeResource",
+                    "label": "أنواع المصروفات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesExpensesExpenseResource",
+                    "label": "المصروفات",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesRevenueTypesRevenueTypeResource",
+                    "label": "بنود الإيرادات",
+                    "sort": 3
+                }
+            ]
+        },
+        {
+            "group": "إدارة المبيعات",
+            "items": [
+                {
+                    "key": "page:AppModulesExternalSellersFilamentPagesExternalSellerAccounts",
+                    "label": "مستحقات البائعين الخارجيين",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesUsersUserResource",
+                    "label": "المستخدمين",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppModulesExternalSellersFilamentResourcesExternalSellersExternalSellerResource",
+                    "label": "البائعون الخارجيون",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrdersOrderResource",
+                    "label": "الطلبات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesPrintersPrinterResource",
+                    "label": "الطابعات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesCustomersCustomerResource",
+                    "label": "العملاء",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrderReturnsOrderReturnResource",
+                    "label": "مرتجعات الطلبات",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesSuppliersSupplierResource",
+                    "label": "الموردين",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppFilamentResourcesOrderTypeRowsOrderTypeRowResource",
+                    "label": "أنواع الطلبات",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppModulesDeliveryFilamentResourcesDriversDriverResource",
+                    "label": "السائقين",
+                    "sort": 3
+                },
+                {
+                    "key": "resource:AppFilamentResourcesEquipmentEquipmentResource",
+                    "label": "المعدات",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppModulesDeliveryFilamentResourcesRegionsRegionResource",
+                    "label": "المناطق",
+                    "sort": 4
+                },
+                {
+                    "key": "resource:AppFilamentResourcesPaymentMethodsPaymentMethodResource",
+                    "label": "طرق الدفع",
+                    "sort": 5
+                }
+            ]
+        },
+        {
+            "group": "إدارة المطعم",
+            "items": [
+                {
+                    "key": "resource:AppModulesRestaurantFilamentResourcesKitchenStationsKitchenStationResource",
+                    "label": "محطات المطبخ",
+                    "sort": 2
+                },
+                {
+                    "key": "resource:AppModulesRestaurantFilamentResourcesTableTypesTableTypeResource",
+                    "label": "أنواع الطاولات",
+                    "sort": 4
+                }
+            ]
+        },
+        {
+            "group": "إدارة النظام",
+            "items": [
+                {
+                    "key": "page:AppFilamentPagesExcelImport",
+                    "label": "رفع ملف Excel / JSON",
+                    "sort": -1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesRolesRoleResource",
+                    "label": "الأدوار والصلاحيات",
+                    "sort": 1
+                },
+                {
+                    "key": "resource:AppFilamentResourcesTerminalsTerminalResource",
+                    "label": "منافذ البيع",
+                    "sort": 20
+                },
+                {
+                    "key": "resource:AppFilamentResourcesCaptainDevicesCaptainDeviceResource",
+                    "label": "أجهزة الكابتن",
+                    "sort": 21
+                },
+                {
+                    "key": "resource:AppFilamentResourcesAuditLogsAuditLogResource",
+                    "label": "سجل التعديلات",
+                    "sort": 90
+                },
+                {
+                    "key": "page:AppFilamentPagesTaxRules",
+                    "label": "قواعد الضرائب",
+                    "sort": 99
+                },
+                {
+                    "key": "page:AppFilamentPagesSettings",
+                    "label": "الإعدادات",
+                    "sort": 100
+                },
+                {
+                    "key": "page:AppFilamentPagesSetupWizard",
+                    "label": "معالج الإعداد",
+                    "sort": 100
+                },
+                {
+                    "key": "page:AppFilamentPagesPlatformConnectionPage",
+                    "label": "ربط المنصة",
+                    "sort": 101
+                },
+                {
+                    "key": "page:AppFilamentPagesVendorConsole",
+                    "label": "لوحة الدعم الفني",
+                    "sort": 101
+                },
+                {
+                    "key": "page:AppFilamentPagesHistoryImport",
+                    "label": "استيراد سجل الطلبات القديم",
+                    "sort": 102
+                },
+                {
+                    "key": "page:AppFilamentPagesShiftTransferTools",
+                    "label": "تقسيم الورديات ونقل الطلبات",
+                    "sort": 103
+                },
+                {
+                    "key": "page:AppFilamentPagesAiAssistantAiConnections",
+                    "label": "المساعد الذكي",
+                    "sort": 110
+                },
+                {
+                    "key": "page:AppFilamentPagesAiAssistantAiToolCallLog",
+                    "label": "سجل المساعد الذكي",
+                    "sort": 111
+                }
+            ]
+        }
+    ]
+}
