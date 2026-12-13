@@ -4,6 +4,7 @@ namespace App\Filament\Navigation;
 
 use App\Filament\Pages\AiAssistant\AiConnections;
 use App\Filament\Pages\AiAssistant\AiToolCallLog;
+use App\Filament\Pages\AllProducts;
 use App\Filament\Pages\BranchManagement;
 use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\ExcelImport;
@@ -78,6 +79,8 @@ use Filament\Resources\Resource;
  *
  * «الرئيسية» (HomePage) is not mapped: it has no group and is always first.
  * The report pages are mapped as hidden; the «التقارير» group holds only the hub.
+ * Likewise the three per-type product screens are hidden: «كل المنتجات» (AllProducts)
+ * is the one product link.
  *
  * Pins and «طي الكل» key on the screen class and the group label, so they keep
  * working in both UIs.
@@ -219,10 +222,11 @@ final class NewAdminNavigation
             'App\\Modules\\ExternalSellers\\Filament\\Resources\\ExternalSellers\\ExternalSellerResource' => ['group' => $sales, 'label' => 'البائعون الخارجيون', 'sort' => 5],
             'App\\Modules\\ExternalSellers\\Filament\\Pages\\ExternalSellerAccounts' => ['group' => $sales, 'label' => 'مستحقات البائعين الخارجيين', 'sort' => 6],
 
-            // المنتجات
-            'App\\Modules\\Manufacturing\\Filament\\Resources\\ManufacturedProducts\\ManufacturedProductResource' => ['group' => $products, 'label' => 'المنتجات المصنعة', 'sort' => 1],
-            'App\\Modules\\Manufacturing\\Filament\\Resources\\RawMaterialProducts\\RawMaterialProductResource' => ['group' => $products, 'label' => 'المواد الخام', 'sort' => 2],
-            ConsumableProductResource::class => ['group' => $products, 'label' => 'المنتجات الاستهلاكية', 'sort' => 3],
+            // المنتجات: «كل المنتجات» replaces the three per-type links (their pages and routes stay)
+            AllProducts::class => ['group' => $products, 'label' => 'كل المنتجات', 'sort' => 0],
+            'App\\Modules\\Manufacturing\\Filament\\Resources\\ManufacturedProducts\\ManufacturedProductResource' => ['group' => $products, 'label' => 'المنتجات المصنعة', 'sort' => 1, 'hidden' => true],
+            'App\\Modules\\Manufacturing\\Filament\\Resources\\RawMaterialProducts\\RawMaterialProductResource' => ['group' => $products, 'label' => 'المواد الخام', 'sort' => 2, 'hidden' => true],
+            ConsumableProductResource::class => ['group' => $products, 'label' => 'المنتجات الاستهلاكية', 'sort' => 3, 'hidden' => true],
             ProductGroupResource::class => ['group' => $products, 'label' => 'الموديلات', 'sort' => 4],
             CategoryResource::class => ['group' => $products, 'label' => 'الفئات', 'sort' => 5],
             LabelTemplateResource::class => ['group' => $products, 'label' => 'تصميمات الملصقات', 'sort' => 6],
