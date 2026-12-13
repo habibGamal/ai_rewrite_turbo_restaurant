@@ -109,12 +109,12 @@ class AdminGlobalSearchProvider implements GlobalSearchProvider
 
         return $this->hits(
             $query,
-            fn (Product $product): ?string => $this->urlFor($resources[$product->type?->value ?? ''] ?? null, $product),
+            fn (Product $product): ?string => $this->urlFor($resources[$product->raw_type] ?? null, $product),
             fn (Product $product): string => (string) $product->name,
             fn (Product $product): array => array_filter([
                 'النوع' => $product->type?->getLabel(),
                 'الفئة' => $product->category?->name,
-                'السعر' => $product->price !== null ? number_format((float) $product->price, 2) : null,
+                'السعر' => number_format((float) $product->price, 2),
                 'الباركود' => ProductBarcodeSearch::enabled() ? $product->barcode : null,
             ], fn (mixed $value): bool => filled($value)),
         );
@@ -140,7 +140,7 @@ class AdminGlobalSearchProvider implements GlobalSearchProvider
             fn (Order $order): string => 'طلب رقم '.$order->order_number,
             fn (Order $order): array => array_filter([
                 'النوع' => app(OrderTypeCatalog::class)->display((string) $order->type)->label,
-                'الحالة' => $order->status?->getLabel(),
+                'الحالة' => $order->status->getLabel(),
                 'العميل' => $order->customer?->name,
                 'الإجمالي' => number_format((float) $order->total, 2),
             ], fn (mixed $value): bool => filled($value)),
