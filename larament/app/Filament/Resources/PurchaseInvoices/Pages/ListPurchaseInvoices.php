@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PurchaseInvoices\Pages;
 
+use App\Filament\Pages\Settings;
 use App\Filament\Resources\PurchaseInvoices\PurchaseInvoiceResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -13,6 +14,7 @@ class ListPurchaseInvoices extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Settings::tabLink(Settings::TAB_PURCHASES, 'إعدادات المشتريات'),
             CreateAction::make(),
         ];
     }
