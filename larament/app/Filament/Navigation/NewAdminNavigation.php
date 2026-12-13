@@ -27,6 +27,7 @@ use App\Filament\Pages\Reports\ReturnsReport;
 use App\Filament\Pages\Reports\ShiftLogsReport;
 use App\Filament\Pages\Reports\StockReport;
 use App\Filament\Pages\Reports\TaxReport;
+use App\Filament\Pages\ReportsHub;
 use App\Filament\Pages\Settings;
 use App\Filament\Pages\SetupWizard;
 use App\Filament\Pages\ShiftMoney\ShiftMoneyPage;
@@ -74,6 +75,9 @@ use Filament\Resources\Resource;
  * AdminNavigationBuilder). It never adds a link, so a user never sees a screen
  * in the new UI they could not open in the old one. Screens missing from the
  * map keep their old group, label and sort; a test makes sure none is.
+ *
+ * «الرئيسية» (HomePage) is not mapped: it has no group and is always first.
+ * The report pages are mapped as hidden; the «التقارير» group holds only the hub.
  *
  * Pins and «طي الكل» key on the screen class and the group label, so they keep
  * working in both UIs.
@@ -206,7 +210,7 @@ final class NewAdminNavigation
         $system = self::GROUP_SYSTEM;
         $support = self::GROUP_SUPPORT;
 
-        return [
+        $map = [
             // المبيعات
             OrderResource::class => ['group' => $sales, 'label' => 'الطلبات', 'sort' => 1],
             OrderReturnResource::class => ['group' => $sales, 'label' => 'المرتجعات', 'sort' => 2],
@@ -244,7 +248,8 @@ final class NewAdminNavigation
             ExpenseTypeResource::class => ['group' => $money, 'label' => 'أنواع المصروفات', 'sort' => 3],
             RevenueTypeResource::class => ['group' => $money, 'label' => 'بنود الإيرادات', 'sort' => 4],
 
-            // التقارير: shorter names, same order as today
+            // التقارير: one hub link; the reports keep their names for the hub's cards and are hidden here
+            ReportsHub::class => ['group' => $reports, 'label' => 'كل التقارير', 'sort' => 0],
             CurrentShiftReport::class => ['group' => $reports, 'label' => 'اليوم', 'sort' => 1],
             PeriodShiftReport::class => ['group' => $reports, 'label' => 'فترة الورديات', 'sort' => 2],
             DailyComparisonReport::class => ['group' => $reports, 'label' => 'مقارنة الأيام والفترات', 'sort' => 3],
@@ -298,5 +303,14 @@ final class NewAdminNavigation
             HistoryImport::class => ['group' => $support, 'label' => 'استيراد سجل الطلبات القديم', 'sort' => 3],
             ShiftTransferTools::class => ['group' => $support, 'label' => 'تقسيم الورديات ونقل الطلبات', 'sort' => 4],
         ];
+
+        // The reports are reached from the hub (ReportCatalog); their pages and routes stay.
+        foreach ($map as $class => $entry) {
+            if ($entry['group'] === $reports && $class !== ReportsHub::class) {
+                $map[$class]['hidden'] = true;
+            }
+        }
+
+        return $map;
     }
 }
