@@ -3,6 +3,7 @@
 use App\Enums\SettingKey;
 use App\Filament\Navigation\NewAdminNavigation;
 use App\Filament\Navigation\ReportCatalog;
+use App\Filament\Pages\AllProducts;
 use App\Filament\Pages\HomePage;
 use App\Filament\Pages\ReportsHub;
 use App\Filament\Resources\Orders\OrderResource;
@@ -59,8 +60,17 @@ function expectedNewKeys(array $old): array
     $isHidden = fn (string $key): bool => isset($classes[$key]) && (NewAdminNavigation::entry($classes[$key])['hidden'] ?? false);
     $keys = array_values(array_filter(array_keys($old), fn (string $key): bool => ! $isHidden($key)));
 
-    if (count($keys) < count($old)) {
+    $hiddenReports = array_filter(array_keys($old), fn (string $key): bool => $isHidden($key) && NewAdminNavigation::entry($classes[$key])['group'] === NewAdminNavigation::GROUP_REPORTS);
+
+    if ($hiddenReports !== []) {
         $keys[] = 'page:'.str_replace('\\', '', ReportsHub::class);
+    }
+
+    // «كل المنتجات» stands in for the per-type product links, for whoever could open any of them.
+    $perTypeProducts = array_values(array_filter(array_keys($old), fn (string $key): bool => str_ends_with($key, 'ProductResource')));
+
+    if ($perTypeProducts !== []) {
+        $keys[] = 'page:'.str_replace('\\', '', AllProducts::class);
     }
 
     $keys[] = 'page:'.str_replace('\\', '', HomePage::class);
@@ -144,7 +154,7 @@ it('uses the agreed labels and positions', function () {
     }
 
     expect($byGroup['المبيعات'])->toBe(['الطلبات', 'المرتجعات', 'العملاء', 'حسابات الشركات', 'البائعون الخارجيون', 'مستحقات البائعين الخارجيين'])
-        ->and($byGroup['المنتجات'])->toBe(['المنتجات المصنعة', 'المواد الخام', 'المنتجات الاستهلاكية', 'الموديلات', 'الفئات', 'تصميمات الملصقات'])
+        ->and($byGroup['المنتجات'])->toBe(['كل المنتجات', 'الموديلات', 'الفئات', 'تصميمات الملصقات'])
         ->and($byGroup['المشتريات'])->toBe(['فواتير الشراء', 'مرتجعات الشراء', 'الموردون'])
         ->and($byGroup['المخزون والتصنيع'])->toBe(['أرصدة المخزون', 'أذون الصرف', 'أذون التحويل', 'الجرد', 'التالف', 'أوامر التصنيع', 'وصفات التصنيع', 'المخازن'])
         ->and($byGroup['المال'])->toHaveCount(4)->and($byGroup['المال'][1])->toBe('المصروفات')
