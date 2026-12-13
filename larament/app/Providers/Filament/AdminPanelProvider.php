@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\App\Profile;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Search\AdminGlobalSearchProvider;
 use App\Http\Controllers\Admin\ToggleAdminUiController;
 use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Http\Middleware\EnsureModuleScreenEnabled;
@@ -87,6 +88,8 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->plugin(FilamentTreeTablePlugin::make())
             ->plugin(PinnableNavigationPlugin::make())
+            // Filament's own search for the old UI; the new UI searches records (see AdminGlobalSearchProvider).
+            ->globalSearch(AdminGlobalSearchProvider::class)
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldKeyBindingSuffix()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
