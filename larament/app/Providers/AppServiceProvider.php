@@ -9,6 +9,7 @@ use App\Costing\CostHistoryRecorder;
 use App\Costing\CostingStrategy;
 use App\Costing\CostingStrategyResolver;
 use App\Enums\OrderBehavior;
+use App\Filament\Navigation\AdminNavigationBuilder;
 use App\Http\Responses\CustomLoginResponse;
 use App\Jobs\ExporterCsv;
 use App\Jobs\ImportCsv;
@@ -54,6 +55,7 @@ use App\Services\SettingsService;
 use App\Services\Tax\TaxRuleResolver;
 use App\Sync\SyncOutboxObserver;
 use App\Terminals\TerminalSessionResolver;
+use Devletes\FilamentPinnableNavigation\Support\Navigation\PanelNavigationBuilder;
 use Filament\Actions\Exports\Jobs\ExportCsv;
 use Filament\Actions\Imports\Jobs\ImportCsv as BaseImportCsv;
 use Filament\Auth\Http\Responses\LoginResponse;
@@ -88,6 +90,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ExportCsv::class, ExporterCsv::class);
         $this->app->singleton(LoginResponse::class, CustomLoginResponse::class);
         $this->app->singleton(FeatureService::class);
+        // The sidebar builder of the pinnable navigation plugin, with the new admin UI on top (see AdminNavigationBuilder).
+        $this->app->bind(PanelNavigationBuilder::class, AdminNavigationBuilder::class);
         $this->app->singleton(OrderBehaviorRegistry::class, function ($app): OrderBehaviorRegistry {
             $registry = new OrderBehaviorRegistry($app);
 
