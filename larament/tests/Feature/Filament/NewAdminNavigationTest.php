@@ -2,7 +2,10 @@
 
 use App\Enums\SettingKey;
 use App\Filament\Navigation\NewAdminNavigation;
-use App\Filament\Pages\Reports\CurrentShiftReport;
+use App\Filament\Navigation\ReportCatalog;
+use App\Filament\Pages\HomePage;
+use App\Filament\Pages\ReportsHub;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\User;
 use App\Modules\BusinessType;
 use App\Services\FeatureService;
@@ -41,6 +44,28 @@ function navItemsByKey(array $snapshot): array
     }
 
     return $items;
+}
+
+/**
+ * What the new sidebar holds, given the old one: the report links are replaced by the hub
+ * (phase 2) and «الرئيسية» comes first. Nothing else is added or dropped.
+ *
+ * @param  array<string, mixed>  $old
+ * @return list<string>
+ */
+function expectedNewKeys(array $old): array
+{
+    $classes = NewAdminNavigation::keyedClasses();
+    $isHidden = fn (string $key): bool => isset($classes[$key]) && (NewAdminNavigation::entry($classes[$key])['hidden'] ?? false);
+    $keys = array_values(array_filter(array_keys($old), fn (string $key): bool => ! $isHidden($key)));
+
+    if (count($keys) < count($old)) {
+        $keys[] = 'page:'.str_replace('\\', '', ReportsHub::class);
+    }
+
+    $keys[] = 'page:'.str_replace('\\', '', HomePage::class);
+
+    return $keys;
 }
 
 function navGroupLabels(array $snapshot): array
@@ -85,10 +110,12 @@ it('puts every screen of the old navigation in the new one exactly once and adds
     setNavAudience('everyone');
     $new = navItemsByKey(NavigationSnapshot::of($this->vendor));
 
-    expect(array_keys($new))->toEqualCanonicalizing(array_keys($old));
+    expect(array_keys($new))->toEqualCanonicalizing(expectedNewKeys($old));
 
     foreach ($new as $key => $item) {
-        expect($item['url'])->toBe($old[$key]['url']);
+        if (isset($old[$key])) {
+            expect($item['url'])->toBe($old[$key]['url']);
+        }
     }
 });
 
@@ -96,12 +123,15 @@ it('maps every screen that has a menu entry, so none keeps an old إدارة gro
     setNavAudience('everyone');
 
     foreach (NavigationSnapshot::of($this->vendor) as $group) {
-        expect($group['group'])->not->toStartWith('إدارة');
+        expect((string) $group['group'])->not->toStartWith('إدارة');
     }
 
+    // «الرئيسية» is the one screen without a group and so not in the map.
     $classes = NewAdminNavigation::keyedClasses();
     foreach (navItemsByKey(NavigationSnapshot::of($this->vendor)) as $key => $item) {
-        expect($classes)->toHaveKey($key);
+        if ($key !== 'page:'.str_replace('\\', '', HomePage::class)) {
+            expect($classes)->toHaveKey($key);
+        }
     }
 });
 
@@ -123,9 +153,10 @@ it('uses the agreed labels and positions', function () {
         ->and($byGroup['الدعم الفني'])->toBe(['لوحة الدعم الفني', 'معالج الإعداد', 'استيراد سجل الطلبات القديم', 'تقسيم الورديات ونقل الطلبات']);
 });
 
-it('gives the report links short Arabic names', function () {
+it('gives the reports short Arabic names on the hub', function () {
     setNavAudience('everyone');
-    $reports = collect(navItemsByKey(NavigationSnapshot::of($this->vendor)))->where('group', 'التقارير')->pluck('label')->all();
+    actingAs($this->vendor);
+    $reports = collect(ReportCatalog::forUser())->flatMap(fn (array $topic): array => array_column($topic['cards'], 'label'))->all();
 
     expect($reports)->toContain('اليوم', 'فترة الورديات', 'مقارنة الأيام والفترات', 'طلبات الويب', 'المصروفات والإيرادات');
 
@@ -161,7 +192,7 @@ it('never shows a screen in the new UI that the same user could not open in the 
             setNavAudience('everyone');
             $new = navItemsByKey(NavigationSnapshot::of($user));
 
-            expect(array_keys($new))->toEqualCanonicalizing(array_keys($old));
+            expect(array_keys($new))->toEqualCanonicalizing(expectedNewKeys($old));
         }
     }
 });
@@ -201,7 +232,7 @@ it('renders the new groups with icons, only the first one open', function () {
 it('keeps pinning working in the new UI and survives switching back', function () {
     setNavAudience('everyone');
     actingAs($this->admin);
-    $key = app(NavigationKeyResolver::class)->forPage(CurrentShiftReport::class);
+    $key = app(NavigationKeyResolver::class)->forResource(OrderResource::class);
 
     livewire(PinnableSidebar::class)->call('togglePin', $key)->assertSee('المثبتة')->assertSee('المبيعات');
 
