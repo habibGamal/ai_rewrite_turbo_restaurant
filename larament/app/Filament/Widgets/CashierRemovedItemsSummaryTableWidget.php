@@ -82,11 +82,12 @@ class CashierRemovedItemsSummaryTableWidget extends BaseWidget
                     ->color('success')
                     ->exporter(CashierRemovedItemsSummaryExporter::class)
                     ->formats([ExportFormat::Xlsx, ExportFormat::Csv])
-                    ->fileName(fn () => 'cashier-removed-items-summary-'.now()->format('Y-m-d-H-i-s').'.xlsx'),
+                    ->fileName(fn () => 'cashier-removed-items-summary-'.now()->format('Y-m-d-H-i-s')),
             ])
             ->columns([
                 TextColumn::make('user_name')
                     ->label('المستخدم')
+                    ->placeholder('غير محدد')
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('users.name', 'like', "%{$search}%"))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('users.name', $direction))
                     ->weight('medium'),
@@ -95,14 +96,6 @@ class CashierRemovedItemsSummaryTableWidget extends BaseWidget
                     ->label('اسم الصنف')
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('removed_summary.item_name', 'like', "%{$search}%"))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('removed_summary.item_name', $direction)),
-
-                TextColumn::make('removals_count')
-                    ->label('عدد مرات الحذف')
-                    ->numeric()
-                    ->sortable()
-                    ->badge()
-                    ->color('warning')
-                    ->summarize(Sum::make()->label('الإجمالي')),
 
                 TextColumn::make('removed_quantity')
                     ->label('الكمية المحذوفة')
@@ -118,7 +111,11 @@ class CashierRemovedItemsSummaryTableWidget extends BaseWidget
                     ->color('danger')
                     ->weight('bold')
                     ->sortable()
-                    ->summarize(Sum::make()->label('الإجمالي')->money('EGP')),
+                    ->summarize(
+                        Sum::make()
+                            ->label('الإجمالي')
+                            ->formatStateUsing(fn ($state) => '-'.number_format((float) $state, 2).' ج.م')
+                    ),
             ])
             ->filters([
                 SelectFilter::make('user_id')

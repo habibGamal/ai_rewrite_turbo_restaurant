@@ -42,11 +42,11 @@
                 </button>
                 <button
                     type="button"
-                    @click="activeTab = 'removed_items'"
-                    :class="activeTab === 'removed_items' ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400 font-bold' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 font-medium'"
+                    @click="activeTab = 'items_summary'"
+                    :class="activeTab === 'items_summary' ? 'border-primary-500 text-primary-600 dark:border-primary-400 dark:text-primary-400 font-bold' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 font-medium'"
                     class="flex whitespace-nowrap border-b-2 px-3 py-2 text-sm transition cursor-pointer"
                 >
-                    ملخص الأصناف المحذوفة
+                    ملخص الأصناف المباعة والمحذوفة
                 </button>
             </nav>
         </div>
@@ -75,8 +75,8 @@
             ], key('cashier-items-table-'.$cashier->id.'-'.$filter['terminal']))
         </div>
 
-        <div x-show="activeTab === 'removed_items'">
-            @livewire(\App\Filament\Widgets\CashierDetailRemovedItemsTableWidget::class, [
+        <div x-show="activeTab === 'items_summary'">
+            @livewire(\App\Filament\Widgets\CashierItemsSummaryTableWidget::class, [
                 'userId' => $cashier->id,
                 'shiftIds' => $filter['shiftIds'],
                 'startDate' => $filter['startDate'],
@@ -84,7 +84,7 @@
                 'filterType' => $filter['filterType'],
                 'terminal' => $filter['terminal'],
                 'hasFilter' => true,
-            ], key('cashier-removed-items-table-'.$cashier->id.'-'.$filter['terminal']))
+            ], key('cashier-items-summary-table-'.$cashier->id.'-'.$filter['terminal']))
         </div>
     </div>
 </x-filament-panels::page>

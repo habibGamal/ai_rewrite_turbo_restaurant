@@ -22,10 +22,6 @@ class CashierRemovedItemsSummaryExporter extends Exporter
                 ->label('اسم الصنف')
                 ->state(fn (OrderItemChange $record): string => (string) ($record->getAttribute('item_name') ?? '—')),
 
-            ExportColumn::make('removals_count')
-                ->label('عدد مرات الحذف')
-                ->state(fn (OrderItemChange $record): int => (int) ($record->getAttribute('removals_count') ?? 0)),
-
             ExportColumn::make('removed_quantity')
                 ->label('الكمية المحذوفة')
                 ->state(fn (OrderItemChange $record): float => (float) ($record->getAttribute('removed_quantity') ?? 0)),
