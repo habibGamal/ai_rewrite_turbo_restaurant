@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\OrderItemChange;
 use App\Models\User;
 use App\Services\Reports\ReportTerminalScope;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 class CashierCommissionReportService
@@ -52,21 +54,7 @@ class CashierCommissionReportService
             ])
             ->whereNotNull('order_item_changes.user_id');
 
-        $joinedOrders = false;
-        if (! empty($shiftIds)) {
-            $changesSub->join('orders', 'orders.id', '=', 'order_item_changes.order_id')
-                ->whereIn('orders.shift_id', $shiftIds);
-            $joinedOrders = true;
-        } elseif ($startDate && $endDate) {
-            $changesSub->whereBetween('order_item_changes.created_at', [$startDate, $endDate]);
-        }
-
-        if ($terminalScope->active()) {
-            if (! $joinedOrders) {
-                $changesSub->join('orders', 'orders.id', '=', 'order_item_changes.order_id');
-            }
-            $terminalScope->orders($changesSub, 'orders.terminal_id');
-        }
+        $this->applyChangesScope($changesSub, $shiftIds, $startDate, $endDate);
         $changesSub->groupBy('order_item_changes.user_id');
 
         // Main users query
@@ -168,5 +156,92 @@ class CashierCommissionReportService
             'net_items_count' => (float) $record->getAttribute('net_items_count'),
             'net_items_value' => (float) $record->getAttribute('net_items_value'),
         ];
+    }
+
+    /**
+     * Get removed items summary aggregated by user and item name (optionally scoped to one user).
+     *
+     * Joined back onto OrderItemChange by representative MIN(id) so Filament tables,
+     * summarizers, and queued exports have a unique primary key per group without
+     * losing rows when ExportCsv runs find() on the outer query.
+     *
+     * @return Builder<OrderItemChange>
+     */
+    public function getRemovedItemsSummaryQuery(
+        array $shiftIds = [],
+        ?Carbon $startDate = null,
+        ?Carbon $endDate = null,
+        bool $empty = false,
+        ?int $userId = null
+    ): Builder {
+        $removedQtyExpr = "CASE WHEN order_item_changes.change_type = 'removed' THEN order_item_changes.old_quantity ELSE ABS(order_item_changes.delta) END";
+
+        $removedSub = DB::table('order_item_changes')
+            ->select([
+                DB::raw('MIN(order_item_changes.id) as rep_id'),
+                'order_item_changes.user_id',
+                'order_item_changes.product_name as item_name',
+                DB::raw('COUNT(*) as removals_count'),
+                DB::raw("COALESCE(SUM({$removedQtyExpr}), 0) as removed_quantity"),
+                DB::raw("COALESCE(SUM(({$removedQtyExpr}) * order_item_changes.unit_price), 0) as removed_value"),
+            ])
+            ->where(function (QueryBuilder $query): void {
+                $query->where('order_item_changes.change_type', 'removed')
+                    ->orWhere('order_item_changes.delta', '<', 0);
+            });
+
+        if ($userId !== null) {
+            $removedSub->where('order_item_changes.user_id', $userId);
+        } else {
+            $removedSub->whereNotNull('order_item_changes.user_id');
+        }
+
+        $this->applyChangesScope($removedSub, $shiftIds, $startDate, $endDate, $empty);
+        $removedSub->groupBy('order_item_changes.user_id', 'order_item_changes.product_name');
+
+        return OrderItemChange::query()
+            ->joinSub($removedSub, 'removed_summary', 'order_item_changes.id', '=', 'removed_summary.rep_id')
+            ->leftJoin('users', 'users.id', '=', 'removed_summary.user_id')
+            ->select([
+                'order_item_changes.id',
+                'removed_summary.user_id',
+                'users.name as user_name',
+                'removed_summary.item_name',
+                'removed_summary.removals_count',
+                'removed_summary.removed_quantity',
+                'removed_summary.removed_value',
+            ]);
+    }
+
+    private function applyChangesScope(
+        QueryBuilder $query,
+        array $shiftIds = [],
+        ?Carbon $startDate = null,
+        ?Carbon $endDate = null,
+        bool $empty = false
+    ): void {
+        if ($empty) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $terminalScope = app(ReportTerminalScope::class);
+        $joinedOrders = false;
+
+        if (! empty($shiftIds)) {
+            $query->join('orders', 'orders.id', '=', 'order_item_changes.order_id')
+                ->whereIn('orders.shift_id', $shiftIds);
+            $joinedOrders = true;
+        } elseif ($startDate && $endDate) {
+            $query->whereBetween('order_item_changes.created_at', [$startDate, $endDate]);
+        }
+
+        if ($terminalScope->active()) {
+            if (! $joinedOrders) {
+                $query->join('orders', 'orders.id', '=', 'order_item_changes.order_id');
+            }
+            $terminalScope->orders($query, 'orders.terminal_id');
+        }
     }
 }

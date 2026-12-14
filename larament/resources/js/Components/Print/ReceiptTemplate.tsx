@@ -18,7 +18,12 @@ export default function ReceiptTemplate({
     const terms = useTerms();
     const orderTitle = useReceiptOrderTitle(order.order_number);
     // The scannable reference only serves the returns screen.
-    const returnsEnabled = Boolean((usePage().props as { features?: FeatureFlags }).features?.returns);
+    const pageProps = usePage().props as {
+        features?: FeatureFlags;
+        auth?: { user?: { email?: string } };
+    };
+    const returnsEnabled = Boolean(pageProps.features?.returns);
+    const printedBy = pageProps.auth?.user?.email ?? order.user?.email;
     const hasExternalOrders = (order.receiptView?.external_orders?.length ?? 0) > 0;
     return (
         <div id="receipt" className="w-[500px] font-bold text-xl space-y-4">
@@ -29,7 +34,8 @@ export default function ReceiptTemplate({
             />
             <p className="text-5xl text-center">{orderTitle}</p>
 
-            <p>الكاشير : {order.user?.email}</p>
+            <p>الكابتن : {order.user?.email}</p>
+            <p>الكاشير : {printedBy}</p>
             <p>
                 تاريخ الطلب :{" "}
                 {new Date(order.created_at).toLocaleString("ar-EG", { hour12: true })}
