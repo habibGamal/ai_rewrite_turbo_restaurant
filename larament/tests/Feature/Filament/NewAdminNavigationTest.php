@@ -5,6 +5,7 @@ use App\Filament\Navigation\NewAdminNavigation;
 use App\Filament\Navigation\ReportCatalog;
 use App\Filament\Pages\AllProducts;
 use App\Filament\Pages\HomePage;
+use App\Filament\Pages\Reports\StockReport;
 use App\Filament\Pages\ReportsHub;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\User;
@@ -272,4 +273,43 @@ it('names only real screens in the map', function () {
     foreach (array_keys(NewAdminNavigation::map()) as $class) {
         expect(class_exists($class))->toBeTrue("{$class} does not exist");
     }
+});
+
+it('lets a report behind the hub be pinned from its page and shows it in the pinned group', function () {
+    setNavAudience('everyone');
+    actingAs($this->admin);
+    $panel = filament()->getPanel('admin');
+    $resolver = app(NavigationKeyResolver::class);
+    $builder = app(PanelNavigationBuilder::class);
+    $key = $resolver->forPage(StockReport::class);
+
+    // The page-header pin button finds the report even though the sidebar hides it.
+    $item = $builder->findItemByKey($panel, $this->admin, $key);
+    expect($item)->not->toBeNull()
+        ->and($item->getExtraAttributeBag()->get('data-pinnable'))->toBe('1');
+
+    $keysIn = function (array $groups, bool $pinned): array {
+        $keys = [];
+        foreach ($groups as $group) {
+            foreach ($group->getItems() as $navItem) {
+                $attributes = $navItem->getExtraAttributes();
+                if (($attributes['data-pinned-clone'] ?? '0') === ($pinned ? '1' : '0')) {
+                    $keys[] = $attributes['data-navigation-key'] ?? null;
+                }
+            }
+        }
+
+        return $keys;
+    };
+
+    // Not pinned: not in the sidebar at all.
+    expect($keysIn($builder->build($panel, $this->admin), false))->not->toContain($key)
+        ->and($keysIn($builder->build($panel, $this->admin), true))->not->toContain($key);
+
+    livewire(PinnableSidebar::class)->call('togglePin', $key);
+
+    // Pinned: shown in the pinned group only, still not back in «التقارير».
+    $groups = $builder->build($panel, $this->admin);
+    expect($keysIn($groups, true))->toContain($key)
+        ->and($keysIn($groups, false))->not->toContain($key);
 });

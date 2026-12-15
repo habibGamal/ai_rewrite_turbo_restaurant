@@ -26,6 +26,12 @@ class AdminNavigationBuilder extends PanelNavigationBuilder
 
     private bool $newUi = false;
 
+    /** While true, items the new UI hides stay in the result (see findItemByKey). */
+    private bool $keepHidden = false;
+
+    /** Marks an item the new UI keeps out of its group but still lets the user pin. */
+    public const HIDDEN_ATTRIBUTE = 'data-new-ui-hidden';
+
     /**
      * @return array<NavigationGroup>
      */
@@ -34,7 +40,47 @@ class AdminNavigationBuilder extends PanelNavigationBuilder
         $this->viewer = $user instanceof User ? $user : null;
         $this->newUi = $this->viewer !== null && AdminUi::usesNewUi($this->viewer);
 
-        return parent::build($panel, $user);
+        $groups = parent::build($panel, $user);
+
+        if (! $this->newUi || $this->keepHidden) {
+            return $groups;
+        }
+
+        // Hidden screens (reports behind the hub, per-type product lists) were kept
+        // until now so their pins still show in the pinned group. Drop them from
+        // every other group.
+        $visible = [];
+
+        foreach ($groups as $group) {
+            $items = array_values(array_filter(
+                $group->getItems(),
+                fn (NavigationItem $item): bool => Arr::get($item->getExtraAttributes(), 'data-pinned-clone') === '1'
+                    || Arr::get($item->getExtraAttributes(), self::HIDDEN_ATTRIBUTE) !== '1',
+            ));
+
+            if ($items === []) {
+                continue;
+            }
+
+            $visible[] = $group->items($items);
+        }
+
+        return $visible;
+    }
+
+    /**
+     * The page-header pin button looks the current page up here. Hidden screens
+     * must be found too, so a report opened from the hub can still be pinned.
+     */
+    public function findItemByKey(Panel $panel, Authenticatable $user, string $navigationKey): ?NavigationItem
+    {
+        $this->keepHidden = true;
+
+        try {
+            return parent::findItemByKey($panel, $user, $navigationKey);
+        } finally {
+            $this->keepHidden = false;
+        }
     }
 
     /**
@@ -63,11 +109,15 @@ class AdminNavigationBuilder extends PanelNavigationBuilder
                 continue;
             }
 
-            if ($entry['hidden'] || (! $isVendor && in_array($entry['group'], $vendorOnly, true))) {
+            if (! $isVendor && in_array($entry['group'], $vendorOnly, true)) {
                 continue;
             }
 
             $item->group($entry['group'])->sort($entry['sort']);
+
+            if ($entry['hidden']) {
+                $item->extraAttributes([...$item->getExtraAttributes(), self::HIDDEN_ATTRIBUTE => '1']);
+            }
 
             if ($entry['label'] !== null) {
                 $item->label($entry['label']);
