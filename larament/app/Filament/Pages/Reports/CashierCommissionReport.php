@@ -7,6 +7,7 @@ use App\Filament\Components\ReportTerminalTabs;
 use App\Filament\Traits\ViewerAccess;
 use App\Filament\Widgets\CashierCommissionStatsWidget;
 use App\Filament\Widgets\CashierCommissionTableWidget;
+use App\Filament\Widgets\CashierRemovedItemsSummaryTableWidget;
 use App\Filament\Widgets\NoShiftsInPeriodWidget;
 use App\Services\ShiftsReportService;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -73,6 +74,7 @@ class CashierCommissionReport extends BaseDashboard
         return [
             CashierCommissionStatsWidget::class,
             CashierCommissionTableWidget::class,
+            CashierRemovedItemsSummaryTableWidget::class,
         ];
     }
 }

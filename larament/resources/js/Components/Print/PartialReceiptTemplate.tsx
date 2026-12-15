@@ -26,6 +26,10 @@ export default function PartialReceiptTemplate({
 }) {
     const terms = useTerms();
     const orderTitle = useReceiptOrderTitle(order.order_number);
+    const pageProps = usePage().props as {
+        auth?: { user?: { email?: string } };
+    };
+    const printedBy = pageProps.auth?.user?.email ?? order.user?.email;
     const hasExternalOrders = (order.receiptView?.external_orders?.length ?? 0) > 0;
     return (
         <div
@@ -42,7 +46,8 @@ export default function PartialReceiptTemplate({
                     <p className="text-5xl text-center">
                         {orderTitle}
                     </p>
-                    <p>الكاشير : {order.user?.email}</p>
+                    <p>الكابتن : {order.user?.email}</p>
+                    <p>الكاشير : {printedBy}</p>
                     <p>
                         تاريخ الطلب :{" "}
                         {new Date(order.created_at).toLocaleString("ar-EG", {

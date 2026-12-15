@@ -9,7 +9,7 @@ A working recipe, proven end to end on Laravel 13 + laravel/mcp 1.x + Passport 1
 
 Code templates live in `references/code.md`; per-client facts (redirect URIs, user agents, where to click) in `references/clients.md`. Read them when you reach the step that needs them.
 
-**In this repo, read `references/this-project.md` first** (Laravel 11 pins, Breeze login, guards, gating).
+**In this repo, read `references/this-project.md` first** (Laravel 11 pins, sign-in, guards, gating).
 
 ## 0. Look before building
 

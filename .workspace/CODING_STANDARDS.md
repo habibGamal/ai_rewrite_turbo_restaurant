@@ -18,7 +18,7 @@ Authoritative implementation and review standards for `larament/` (used by devel
 ## FilamentPHP v5
 
 - Core admin resources live in `app/Filament/Resources/` (pages, widgets, and actions in sibling directories); module resources live in `app/Modules/<Module>/Filament/Resources/`.
-- `larament/` runs Filament `~5.0`. When consulting `.claude/skills/filamentphp-planning/` or `.claude/skills/filamentphp-testing/` (written for 4.x), verify v5 signatures against `larament/vendor/filament/`.
+- `larament/` runs Filament `~5.0`. Follow `.claude/skills/filament-development/` (the official skill, plus repo conventions in `references/this-project.md`); if an example disagrees with `larament/vendor/filament/`, vendor wins.
 
 ## Localization & Retail Wording
 

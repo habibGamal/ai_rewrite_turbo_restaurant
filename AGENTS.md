@@ -21,7 +21,7 @@ Check the handbook before grepping `larament/` to avoid wasted exploration:
 - **Order types, `OrderBehaviorRegistry`, domain events (`Core/Events`)** → `docs/dev/orders-and-events.md`
 - **Shifts, expected cash formula, returns, deferred payment** → `docs/dev/money.md`
 - **Printing, Reverb/queues, settings, permissions, MCP, branches/sync, ops** → `docs/dev/index.md`
-- **FilamentPHP admin resources & Livewire/Pest tests** → `.claude/skills/filamentphp-planning/` and `.claude/skills/filamentphp-testing/` *(metadata targets 4.x; `larament/` uses `~5.0`, verify v5 differences against `larament/vendor/filament/`)*
+- **FilamentPHP admin resources & Livewire/Pest tests** → `.claude/skills/filament-development/SKILL.md` *(official Filament skill; read `references/this-project.md` first)*
 - **Remote MCP server / Passport OAuth** → `.claude/skills/laravel-mcp-server/SKILL.md` *(read `references/this-project.md` first)*
 
 ## Architecture (`larament/`)

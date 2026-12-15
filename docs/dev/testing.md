@@ -26,7 +26,7 @@ Tests use in-memory SQLite (`phpunit.xml`). The base branch has about 80–86 kn
 - Money changes that touch shifts: write audit rows with `AuditLogger`.
 - Reports: use net sales (orders total minus refunds) and include returns.
 - Domain side effects go in listeners on `App\Core\Events`, not in services.
-- Filament 5: see `.claude/skills/filamentphp-planning/` and `.claude/skills/filamentphp-testing/` for patterns.
+- Filament 5: see `.claude/skills/filament-development/` for patterns (official skill plus `references/this-project.md`).
 
 ## E2E
 
