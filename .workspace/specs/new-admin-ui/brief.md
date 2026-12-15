@@ -1,5 +1,7 @@
 # New admin panel UI behind a vendor switch (A/B test)
 
+> Status 2026-12-15: all phases merged (PRs #137, #138). Next steps: `.workspace/handoffs/2026-12-15-new-admin-ui.md`.
+
 Source: Habib, 2026-12-13. Audit page: https://claude.ai/artifact/9Y26vKacp7gPmNeRKYNQsT
 Goal: the Filament admin panel (`/admin`) is hard to navigate. Build a simpler navigation, search,
 home page and reports page, shown ONLY to users the vendor enables. Everyone else keeps today's
