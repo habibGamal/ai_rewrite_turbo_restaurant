@@ -5,7 +5,6 @@ namespace App\Filament\Navigation;
 use App\Filament\Pages\AiAssistant\AiConnections;
 use App\Filament\Pages\AiAssistant\AiToolCallLog;
 use App\Filament\Pages\AllProducts;
-use App\Filament\Pages\BranchManagement;
 use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\ExcelImport;
 use App\Filament\Pages\HistoryImport;
@@ -294,12 +293,11 @@ final class NewAdminNavigation
             UserResource::class => ['group' => $system, 'label' => 'المستخدمون', 'sort' => 1],
             RoleResource::class => ['group' => $system, 'label' => 'الأدوار والصلاحيات', 'sort' => 2],
             Settings::class => ['group' => $system, 'label' => 'الإعدادات', 'sort' => 3],
-            BranchManagement::class => ['group' => $system, 'label' => 'إدارة الفروع', 'sort' => 4],
-            PlatformConnectionPage::class => ['group' => $system, 'label' => 'ربط المنصة', 'sort' => 5],
-            AiConnections::class => ['group' => $system, 'label' => 'المساعد الذكي', 'sort' => 6],
-            AiToolCallLog::class => ['group' => $system, 'label' => 'سجل المساعد الذكي', 'sort' => 7],
-            AuditLogResource::class => ['group' => $system, 'label' => 'سجل التعديلات', 'sort' => 8],
-            ExcelImport::class => ['group' => $system, 'label' => 'رفع ملف Excel / JSON', 'sort' => 9],
+            PlatformConnectionPage::class => ['group' => $system, 'label' => 'ربط المنصة', 'sort' => 4],
+            AiConnections::class => ['group' => $system, 'label' => 'المساعد الذكي', 'sort' => 5],
+            AiToolCallLog::class => ['group' => $system, 'label' => 'سجل المساعد الذكي', 'sort' => 6],
+            AuditLogResource::class => ['group' => $system, 'label' => 'سجل التعديلات', 'sort' => 7],
+            ExcelImport::class => ['group' => $system, 'label' => 'رفع ملف Excel / JSON', 'sort' => 8],
 
             // الدعم الفني (vendor only)
             VendorConsole::class => ['group' => $support, 'label' => 'لوحة الدعم الفني', 'sort' => 1],

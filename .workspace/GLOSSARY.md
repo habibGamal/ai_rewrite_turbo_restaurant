@@ -10,7 +10,7 @@ Canonical mapping between English code names, Arabic UI terms (from `larament/la
 | captain station (`captain device`) | جهاز كابتن | A device marked by a manager so that, while **captain mode** is on, it rests on the logged-out cashier screen. _Avoid_: kiosk, shared device. | جهاز يحدده المدير ليعرض شاشة الكاشير دون تسجيل دخول عند تفعيل وضع الكابتن. |
 | captain | كابتن | Any staff member who logs in briefly on a **captain station** with their **badge** to open or create one order, and is logged out on returning to the cashier screen. _Avoid_: waiter (the role may be a cashier too). | أي موظف يدخل برمز الدخول على جهاز كابتن لفتح طلب أو إنشائه، ويُسجَّل خروجه تلقائياً عند العودة إلى شاشة الكاشير. |
 | `shift` (`Shift`) | وردية | Cashier session from open to close, tracking cash float, sales, and expenses. | فترة العمل من فتح الوردية إلى إغلاقها، وتُسجّل فيها النقدية والمبيعات والمصروفات. |
-| `branch` (`slave` node) | فرع | Branch POS install synced with a master node or central platform. | نسخة نقطة بيع لفرع تتزامن مع النقطة الرئيسية أو مع المنصة المركزية. |
+| `branch` | فرع | Branch POS install; every POS is standalone and syncs with the central platform (the master/slave node type was removed). | نسخة نقطة بيع لفرع تتزامن مع المنصة المركزية. |
 | `web_order` (`WebOrders`) | طلب الموقع | Online order received from the linked `turbo_tenant` website. | طلب وارد عبر الإنترنت من موقع الطلبات المرتبط بالمتجر. |
 | `tenant` (`turbo_tenant`) | مستأجر | Brand/store instance on the online ordering website. | حساب المتجر أو العلامة التجارية على موقع الطلبات الإلكتروني. |
 | `order` (`Order`) | طلب | Customer order (`pending`, `processing`, `out_for_delivery`, `completed`, `cancelled`). | طلب عميل بمراحله من الانتظار والتحضير حتى الإنهاء أو الإلغاء. |

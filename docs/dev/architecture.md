@@ -10,7 +10,6 @@ flowchart TB
   Reverb(("Reverb"))
   Queue["Queue worker"] --> Printers["Thermal printers"]
   Website["turbo_tenant website"]
-  Master["Master branch POS"]
   Platform["Sync platform"]
 
   Screens -- "HTTP / Inertia" --> App
@@ -20,7 +19,6 @@ flowchart TB
   App -- "print jobs" --> Queue
   Website -- "orders, X-Api-Key" --> App
   App -- "status, Bearer token" --> Website
-  App -- "catalog pull" --> Master
   App -- "outbox batches" --> Platform
 ```
 
@@ -33,7 +31,7 @@ Each shop (or each branch) runs its own install with its own database. There is 
 | `Core/` | Shared core: domain events (`Core/Events`), broadcast relays (`Core/Listeners`), audit log (`Core/Audit`), order extension points (`OrderExtensions`, `Contracts/`), equipment guards, `SalesBreakdown`, `GuestStats`. |
 | `Modules/` | Business-type modules: `Restaurant`, `Delivery`, `WebOrders`, `ExternalSellers`, `Manufacturing`. Each has its own service provider, routes, behaviours, listeners and Filament screens. Plus `Module`, `BusinessType`, `ModuleScreens`, `Wording`. |
 | `Orders/` | Order type catalogue and behaviours (`OrderBehaviorRegistry`, `OrderTypeCatalog`, `Behaviors/`), cashier tab layout and tab permissions, receipts and tenders. |
-| `Services/` | Domain services: orders, payments, shifts, stock, returns, fees, equipment, reports, settings, features, branches, printing. |
+| `Services/` | Domain services: orders, payments, shifts, stock, returns, fees, equipment, reports, settings, features, printing. |
 | `Costing/` | Cost strategies (off, immediate, weighted average) and cost history. |
 | `Sync/` | Outbox, batch sender, pairing and heartbeat for the sync platform. |
 | `Filament/` | Admin resources, pages (settings, vendor console, setup wizard, reports, shift money) and widgets. |

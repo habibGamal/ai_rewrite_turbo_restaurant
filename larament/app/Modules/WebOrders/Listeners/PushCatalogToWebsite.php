@@ -9,13 +9,12 @@ use App\Modules\ModuleServiceProvider;
 use App\Modules\WebOrders\Services\WebsiteSyncQueue;
 
 /**
- * Catalog push (ADR 0003): when a product's price or on/off changes on the
- * products-source POS, the website updates every product linked to it.
+ * Catalog push (ADR 0003): when a product's price or on/off changes, the
+ * website updates every product linked to it.
  *
- * Products-source POS = node type "master" or "independent" (a branch, "slave",
- * takes its catalog from the master and never pushes). Nothing is queued while
- * the website link has no integration token, so a POS without a website never
- * fills the queue.
+ * Every POS with the web-orders module, a website URL and an integration token
+ * pushes catalog changes. Nothing is queued while the website link has no
+ * integration token, so a POS without a website never fills the queue.
  */
 class PushCatalogToWebsite
 {
@@ -42,7 +41,6 @@ class PushCatalogToWebsite
     public static function isProductsSource(): bool
     {
         return ModuleServiceProvider::enabledNow(Module::WEB_ORDERS)
-            && (string) setting(SettingKey::NODE_TYPE) !== 'slave'
             && trim((string) setting(SettingKey::WEBSITE_INTEGRATION_TOKEN)) !== ''
             && trim((string) setting(SettingKey::WEBSITE_URL)) !== '';
     }

@@ -269,11 +269,4 @@ it('adds parent_id to api category payloads', function () {
     expect($priceRows->firstWhere('id', $main->id))->toHaveKeys(['id', 'name', 'parentId'])
         ->and($priceRows->firstWhere('id', $main->id)['parentId'])->toBeNull()
         ->and($priceRows->firstWhere('id', $sub->id)['parentId'])->toBe($main->id);
-
-    $recipes = $this->withHeaders($headers)->getJson('/api/all-products-recipes-master');
-    $recipes->assertOk();
-    $recipeRows = collect($recipes->json());
-
-    expect($recipeRows->firstWhere('id', $sub->id))->toHaveKeys(['id', 'name', 'products', 'parentId'])
-        ->and($recipeRows->firstWhere('id', $sub->id)['parentId'])->toBe($main->id);
 });

@@ -118,9 +118,7 @@ it('sends nothing for a web order that is not accepted yet', function () {
     expect(WebsiteSyncItem::query()->where('kind', WebsiteSyncItem::KIND_UPDATE)->count())->toBe(0);
 });
 
-it('pushes a price or on/off change of a product to /api/pos-catalog from the products-source POS', function () {
-    app(SettingsService::class)->set(SettingKey::NODE_TYPE->value, 'master');
-
+it('pushes a price or on/off change of a product to /api/pos-catalog ', function () {
     $this->burger->update(['price' => 95]);
     $this->burger->update(['is_active' => false]);
     app(WebsiteSyncQueue::class)->sendDue();
@@ -132,11 +130,7 @@ it('pushes a price or on/off change of a product to /api/pos-catalog from the pr
     Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/pos-catalog'));
 });
 
-it('never pushes the catalog from a branch POS or without a website token', function () {
-    app(SettingsService::class)->set(SettingKey::NODE_TYPE->value, 'slave');
-    $this->burger->update(['price' => 95]);
-
-    app(SettingsService::class)->set(SettingKey::NODE_TYPE->value, 'independent');
+it('never pushes the catalog without a website token', function () {
     app(SettingsService::class)->set(SettingKey::WEBSITE_INTEGRATION_TOKEN->value, '');
     $this->burger->update(['price' => 96]);
 

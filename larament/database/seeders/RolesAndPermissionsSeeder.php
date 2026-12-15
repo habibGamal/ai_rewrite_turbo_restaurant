@@ -25,7 +25,6 @@ class RolesAndPermissionsSeeder extends Seeder
                 'access_admin_panel' => 'الدخول للوحة تحكم المدير (Admin Panel)',
                 'manage_settings' => 'إدارة إعدادات النظام',
                 'manage_tax_rules' => 'إدارة قواعد الضرائب',
-                'manage_branch' => 'إدارة الفرع',
                 'manage_excel_import' => 'استيراد البيانات من إكسل',
                 'manage_users' => 'إدارة المستخدمين',
                 'manage_roles' => 'إدارة الأدوار والصلاحيات',

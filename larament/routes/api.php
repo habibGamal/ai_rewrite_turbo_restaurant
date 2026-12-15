@@ -46,7 +46,6 @@ Route::middleware(VerifyApiKey::class)->group(function () {
     Route::get('/all-products', [ApiController::class, 'allProducts']);
     Route::get('/all-products-refs-master', [ApiController::class, 'allProductsRefsMaster']);
     Route::get('/all-products-prices-master', [ApiController::class, 'allProductsPricesMaster']);
-    Route::get('/all-products-recipes-master', [ApiController::class, 'allProductsRecipesMaster']);
     Route::get('/get-products-master', [ApiController::class, 'getProductsMaster']);
     Route::get('/get-products-master-by-refs', [ApiController::class, 'getProductsMasterByRefs']);
     Route::get('/get-products-prices-master', [ApiController::class, 'getProductsPricesMaster']);

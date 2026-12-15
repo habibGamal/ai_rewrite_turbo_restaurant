@@ -75,7 +75,7 @@ it('renders all settings tabs', function () {
         ->assertSeeInOrder([
             'الإعدادات العامة',
             'إعدادات المطعم',
-            'إدارة الفروع',
+            'الربط مع الموقع',
             'إدارة الورديات',
             'تبويبات الكاشير',
             'إدارة المشتريات',
@@ -184,10 +184,12 @@ it('has all restaurant settings fields', function () {
         ->assertSchemaComponentExists(SettingKey::RESTAURANT_QR_LOGO->value);
 });
 
-it('has all branch management fields', function () {
+it('no longer has the legacy node type fields', function () {
     livewire(Settings::class)
-        ->assertSchemaComponentExists(SettingKey::NODE_TYPE->value)
-        ->assertSchemaComponentExists(SettingKey::MASTER_NODE_LINK->value);
+        ->assertSchemaComponentDoesNotExist('node_type')
+        ->assertSchemaComponentDoesNotExist('master_node_link')
+        ->assertSee('الربط مع الموقع')
+        ->assertDontSee('إدارة الفروع');
 });
 
 it('no longer has the legacy cashier permission toggles', function () {
@@ -217,7 +219,6 @@ it('loads default settings correctly', function () {
             SettingKey::CASHIER_PRINTER_IP->value => SettingKey::CASHIER_PRINTER_IP->defaultValue(),
             SettingKey::DINE_IN_SERVICE_CHARGE->value => SettingKey::DINE_IN_SERVICE_CHARGE->defaultValue(),
             SettingKey::RESTAURANT_NAME->value => SettingKey::RESTAURANT_NAME->defaultValue(),
-            SettingKey::NODE_TYPE->value => SettingKey::NODE_TYPE->defaultValue(),
             SettingKey::SCALE_BARCODE_PREFIX->value => SettingKey::SCALE_BARCODE_PREFIX->defaultValue(),
         ]);
 });
@@ -299,33 +300,6 @@ it('can save boolean settings', function () {
         ->toBe('false');
     expect(Setting::where('key', SettingKey::COSTING_METHOD->value)->first()->value)
         ->toBe('off');
-});
-
-it('can save node type settings', function () {
-    livewire(Settings::class)
-        ->fillForm([
-            SettingKey::NODE_TYPE->value => 'master',
-        ])
-        ->call('save')
-        ->assertNotified();
-
-    expect(Setting::where('key', SettingKey::NODE_TYPE->value)->first()->value)
-        ->toBe('master');
-});
-
-it('can save slave node with master link', function () {
-    livewire(Settings::class)
-        ->fillForm([
-            SettingKey::NODE_TYPE->value => 'slave',
-            SettingKey::MASTER_NODE_LINK->value => 'https://master.example.com',
-        ])
-        ->call('save')
-        ->assertNotified();
-
-    expect(Setting::where('key', SettingKey::NODE_TYPE->value)->first()->value)
-        ->toBe('slave');
-    expect(Setting::where('key', SettingKey::MASTER_NODE_LINK->value)->first()->value)
-        ->toBe('https://master.example.com');
 });
 
 // ===== Validation Tests =====
@@ -419,18 +393,6 @@ it('shows success notification after save', function () {
         ->assertNotified();
 });
 
-// ===== Conditional Field Visibility Tests =====
-it('shows master node link field only when node type is slave', function () {
-    // When node type is slave, master node link should be visible
-    livewire(Settings::class)
-        ->fillForm([
-            SettingKey::NODE_TYPE->value => 'slave',
-        ])
-        ->assertSchemaComponentExists(SettingKey::MASTER_NODE_LINK->value);
-
-    // Test is simplified due to Filament's conditional visibility complexity in tests
-})->skip('Conditional field visibility testing requires advanced Filament test configuration');
-
 // ===== Integration Tests =====
 it('persists all settings after save', function () {
     $formData = [
@@ -439,7 +401,6 @@ it('persists all settings after save', function () {
         SettingKey::RECEIPT_FOOTER->value => 'شكراً',
         SettingKey::DINE_IN_SERVICE_CHARGE->value => '0.15',
         SettingKey::RESTAURANT_NAME->value => 'مطعم جديد',
-        SettingKey::NODE_TYPE->value => 'master',
         SettingKey::SCALE_BARCODE_PREFIX->value => '25',
         SettingKey::ALLOW_WEB_ORDERS_SHIFT_TRANSFER->value => false,
     ];
