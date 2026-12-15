@@ -124,7 +124,8 @@
 
         <p class="order-number">{{ \App\Orders\ReceiptView::orderHeading($order) }}</p>
 
-        <p>الكاشير : {{ $order->user?->email }}</p>
+        <p>الكابتن : {{ $order->user?->email }}</p>
+        <p>الكاشير : {{ auth()->user()?->email ?? $order->user?->email }}</p>
         <p>تاريخ الطلب : {{ $orderDate }}</p>
         <p>تاريخ الطباعة : {{ $printDate }}</p>
         <p>نوع الطلب : {{ $display->label }} </p>

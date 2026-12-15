@@ -19,6 +19,8 @@ use App\Services\FeatureService;
 use App\Services\PrintService;
 use App\Services\Products\RecipeCycleDetectionService;
 use App\Services\SettingsService;
+use App\Support\AdminUi;
+use Closure;
 use Exception;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -45,6 +47,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -67,6 +70,27 @@ class Settings extends Page implements HasForms
         return app(FeatureService::class)->moduleEnabled(Module::RESTAURANT);
     }
 
+    /**
+     * The tabs a link can open with `?tab=`, by stable name. In the new admin UI
+     * each tab answers to its name; the old UI keeps the keys Filament derives
+     * from the labels, so its page is exactly what it was.
+     */
+    public const TAB_GENERAL = 'general';
+
+    public const TAB_RESTAURANT = 'restaurant';
+
+    public const TAB_BRANCHES = 'branches';
+
+    public const TAB_SHIFTS = 'shifts';
+
+    public const TAB_CASHIER = 'cashier';
+
+    public const TAB_PURCHASES = 'purchases';
+
+    public const TAB_KDS = 'kds';
+
+    public const TAB_DIAGNOSTICS = 'diagnostics';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
     protected string $view = 'filament.pages.settings';
@@ -82,6 +106,37 @@ class Settings extends Page implements HasForms
     public ?array $data = [];
 
     public ?array $cycleDiagnosisResult = null;
+
+    /**
+     * Filament's own tab key (the label's slug) in the old UI, the stable name in the new one.
+     */
+    private static function tabKey(string $name): Closure
+    {
+        return function (Tabs\Tab $component) use ($name): string {
+            if (AdminUi::usesNewUi()) {
+                return $name;
+            }
+
+            $label = $component->getLabel();
+            $statePath = $component->getStatePath();
+
+            return Str::slug(Str::transliterate($label, strict: true)).'::'.(filled($statePath) ? "{$statePath}::tab" : 'tab');
+        };
+    }
+
+    /**
+     * A small header link from a related screen to one Settings tab. New admin
+     * UI only, and only for a user who can open Settings.
+     */
+    public static function tabLink(string $tab, string $label): Action
+    {
+        return Action::make('settings-'.$tab)
+            ->label($label)
+            ->icon('heroicon-o-cog-6-tooth')
+            ->color('gray')
+            ->url(fn (): string => static::getUrl(['tab' => $tab]))
+            ->visible(fn (): bool => AdminUi::usesNewUi() && static::canAccess());
+    }
 
     public function mount(): void
     {
@@ -145,6 +200,7 @@ class Settings extends Page implements HasForms
                     ->persistTabInQueryString()
                     ->tabs([
                         Tabs\Tab::make('الإعدادات العامة')
+                            ->key(self::tabKey(self::TAB_GENERAL), isInheritable: false)
                             ->icon('heroicon-m-cog-6-tooth')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -213,6 +269,11 @@ class Settings extends Page implements HasForms
                                             ->label(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->label())
                                             ->helperText(SettingKey::SHOW_PAYMENT_METHODS_ON_RECEIPT->helperText())
                                             ->inline(false),
+
+                                        Toggle::make(SettingKey::RECEIPT_SHOW_ORDER_WORD->value)
+                                            ->label(SettingKey::RECEIPT_SHOW_ORDER_WORD->label())
+                                            ->helperText(SettingKey::RECEIPT_SHOW_ORDER_WORD->helperText())
+                                            ->inline(false),
                                     ]),
 
                                 // Shown only while the vendor has switched purchase barcodes on.
@@ -263,6 +324,19 @@ class Settings extends Page implements HasForms
                                             ->options(OrderNumberMode::options())
                                             ->default(OrderNumberMode::SEQUENTIAL->value)
                                             ->rules(SettingKey::ORDER_NUMBER_MODE->validationRules())
+                                            ->live()
+                                            ->required(),
+
+                                        TextInput::make(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value)
+                                            ->label(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->label())
+                                            ->helperText(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->helperText())
+                                            ->placeholder(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->placeholder())
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(SettingKey::ORDER_NUMBER_RANDOM_MIN_DIGITS)
+                                            ->maxValue(SettingKey::ORDER_NUMBER_RANDOM_MAX_DIGITS)
+                                            ->rules(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->validationRules())
+                                            ->visible(fn (Get $get): bool => $get(SettingKey::ORDER_NUMBER_MODE->value) === OrderNumberMode::RANDOM->value)
                                             ->required(),
                                     ]),
 
@@ -294,6 +368,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make(Wording::text('إعدادات المطعم'))
+                            ->key(self::tabKey(self::TAB_RESTAURANT), isInheritable: false)
                             ->icon('heroicon-m-building-storefront')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -372,6 +447,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('الربط مع الموقع')
+                            ->key(self::tabKey(self::TAB_BRANCHES), isInheritable: false)
                             ->icon('heroicon-m-building-office')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -413,6 +489,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('إدارة الورديات')
+                            ->key(self::tabKey(self::TAB_SHIFTS), isInheritable: false)
                             ->icon('heroicon-m-clock')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -428,6 +505,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('تبويبات الكاشير')
+                            ->key(self::tabKey(self::TAB_CASHIER), isInheritable: false)
                             ->icon('heroicon-m-view-columns')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -478,6 +556,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('إدارة المشتريات')
+                            ->key(self::tabKey(self::TAB_PURCHASES), isInheritable: false)
                             ->icon('heroicon-m-shopping-cart')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')
@@ -494,6 +573,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('شاشة المطبخ (KDS)')
+                            ->key(self::tabKey(self::TAB_KDS), isInheritable: false)
                             ->visible(self::restaurantEnabled())
                             ->icon('heroicon-m-tv')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
@@ -599,6 +679,7 @@ class Settings extends Page implements HasForms
                             ]),
 
                         Tabs\Tab::make('التشخيص والصيانة')
+                            ->key(self::tabKey(self::TAB_DIAGNOSTICS), isInheritable: false)
                             ->icon('heroicon-m-wrench-screwdriver')
                             ->badge(fn (Tabs\Tab $component): ?int => $this->tabErrorCount($component))
                             ->badgeColor('danger')

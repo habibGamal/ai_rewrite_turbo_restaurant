@@ -106,8 +106,8 @@ export default function WebPaymentModal({ open, onCancel, order }: WebPaymentMod
                 message.success(print ? 'تم إنهاء الطلب وطباعة الفاتورة' : 'تم إنهاء الطلب بنجاح');
                 onCancel();
             },
-            onError: () => {
-                message.error('حدث خطأ أثناء تسجيل الدفع');
+            onError: (errors) => {
+                message.error(errors.error ?? 'حدث خطأ أثناء تسجيل الدفع');
             },
         });
     };

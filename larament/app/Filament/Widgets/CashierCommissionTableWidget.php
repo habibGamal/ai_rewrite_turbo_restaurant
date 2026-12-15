@@ -72,6 +72,29 @@ class CashierCommissionTableWidget extends BaseWidget
                 : User::query()->whereRaw('1 = 0');
         }
 
+        $detailsUrl = function (User $record) use ($filterType, $startDate, $endDate, $terminal): string {
+            $params = [
+                'record' => $record->id,
+                'filterType' => $filterType,
+            ];
+
+            if (($terminalId = $terminal->id()) !== null) {
+                $params['terminal'] = (string) $terminalId;
+            }
+
+            if ($filterType === 'shifts') {
+                $params['shifts'] = $this->pageFilters['shifts'] ?? [];
+            } else {
+                $params['startDate'] = $startDate->toDateString();
+                $params['endDate'] = $endDate->toDateString();
+                if (isset($this->pageFilters['presetPeriod'])) {
+                    $params['presetPeriod'] = $this->pageFilters['presetPeriod'];
+                }
+            }
+
+            return CashierPerformanceDetails::getUrl($params);
+        };
+
         return $table
             ->query($query)
             ->headerActions([
@@ -184,30 +207,10 @@ class CashierCommissionTableWidget extends BaseWidget
                     ->label('تفاصيل الأداء')
                     ->icon('heroicon-o-chart-bar')
                     ->color('primary')
-                    ->url(function (User $record) use ($filterType, $startDate, $endDate, $terminal): string {
-                        $params = [
-                            'record' => $record->id,
-                            'filterType' => $filterType,
-                        ];
-
-                        if (($terminalId = $terminal->id()) !== null) {
-                            $params['terminal'] = (string) $terminalId;
-                        }
-
-                        if ($filterType === 'shifts') {
-                            $params['shifts'] = $this->pageFilters['shifts'] ?? [];
-                        } else {
-                            $params['startDate'] = $startDate->toDateString();
-                            $params['endDate'] = $endDate->toDateString();
-                            if (isset($this->pageFilters['presetPeriod'])) {
-                                $params['presetPeriod'] = $this->pageFilters['presetPeriod'];
-                            }
-                        }
-
-                        return CashierPerformanceDetails::getUrl($params);
-                    })
+                    ->url($detailsUrl)
                     ->openUrlInNewTab(false),
             ])
+            ->recordUrl($detailsUrl)
             ->striped()
             ->paginated(false);
     }

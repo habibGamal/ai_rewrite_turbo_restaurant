@@ -477,6 +477,7 @@ export type PageProps<T = {}> = T & {
   captainMode?: CaptainModeProps | null;
   receiptFooter?: string;
   showPaymentMethodsOnReceipt?: boolean;
+  receiptShowOrderWord?: boolean;
   scaleBarcodePrefix?: string;
   tabsOrientation?: 'horizontal' | 'vertical';
   paymentMethods?: PaymentMethodOption[];

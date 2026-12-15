@@ -1,8 +1,12 @@
 <?php
 
+use AnourValar\EloquentSerialize\Facades\EloquentSerializeFacade;
+use App\Enums\OptionalFeature;
 use App\Filament\Exports\CashierCommissionTableExporter;
 use App\Filament\Exports\CashierItemChangesTableExporter;
+use App\Filament\Exports\CashierItemsSummaryTableExporter;
 use App\Filament\Exports\CashierOrdersTableExporter;
+use App\Filament\Exports\CashierRemovedItemsSummaryExporter;
 use App\Filament\Pages\Reports\CashierCommissionReport;
 use App\Filament\Pages\Reports\CashierPerformanceDetails;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
@@ -11,7 +15,9 @@ use App\Filament\Widgets\CashierCommissionStatsWidget;
 use App\Filament\Widgets\CashierCommissionTableWidget;
 use App\Filament\Widgets\CashierDetailStatsWidget;
 use App\Filament\Widgets\CashierItemChangesTableWidget;
+use App\Filament\Widgets\CashierItemsSummaryTableWidget;
 use App\Filament\Widgets\CashierOrdersTableWidget;
+use App\Filament\Widgets\CashierRemovedItemsSummaryTableWidget;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderHistory;
@@ -19,10 +25,13 @@ use App\Models\OrderItem;
 use App\Models\OrderItemChange;
 use App\Models\Product;
 use App\Models\Shift;
+use App\Models\Terminal;
 use App\Models\User;
 use App\Services\CashierCommissionReportService;
+use App\Services\FeatureService;
 use App\Services\OrderHistoryService;
 use App\Services\OrderItemChangeService;
+use App\Services\Reports\ReportTerminalScope;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -726,4 +735,591 @@ test('OrderTimelineRelationManager displays order history timeline', function ()
         ->assertOk()
         ->assertSee('إنشاء الطلب')
         ->assertSee('تم إنشاء الطلب رقم #202');
+});
+
+test('CashierCommissionTableWidget rows link directly to CashierPerformanceDetails with active filters', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'total' => 250,
+    ]);
+
+    $expectedShiftsUrl = CashierPerformanceDetails::getUrl([
+        'record' => $this->user1->id,
+        'filterType' => 'shifts',
+        'shifts' => [$this->shift->id],
+    ]);
+
+    $component = livewire(CashierCommissionTableWidget::class, [
+        'pageFilters' => [
+            'filterType' => 'shifts',
+            'shifts' => [$this->shift->id],
+        ],
+    ])->assertOk();
+
+    $recordUrl = $component->instance()->getTable()->getRecordUrl($this->user1);
+    expect($recordUrl)->toBe($expectedShiftsUrl);
+
+    $startDate = now()->subDays(3)->toDateString();
+    $endDate = now()->toDateString();
+    $expectedPeriodUrl = CashierPerformanceDetails::getUrl([
+        'record' => $this->user1->id,
+        'filterType' => 'period',
+        'startDate' => $startDate,
+        'endDate' => $endDate,
+        'presetPeriod' => 'custom',
+    ]);
+
+    $periodComponent = livewire(CashierCommissionTableWidget::class, [
+        'pageFilters' => [
+            'filterType' => 'period',
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'presetPeriod' => 'custom',
+        ],
+    ])->assertOk();
+
+    expect($periodComponent->instance()->getTable()->getRecordUrl($this->user1))->toBe($expectedPeriodUrl);
+});
+
+test('CashierRemovedItemsSummary aggregates removed items by user and item name and exports accurately', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $order1 = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'total' => 200,
+    ]);
+
+    $order2 = Order::factory()->create([
+        'user_id' => $this->user2->id,
+        'shift_id' => $this->shift->id,
+        'total' => 300,
+    ]);
+
+    // Added item (must NOT appear in removed items summary)
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'added',
+        'old_quantity' => 0,
+        'new_quantity' => 3,
+        'delta' => 3,
+        'unit_price' => 100,
+        'total_price' => 300,
+    ]);
+
+    // User 1 removes 2 Burgers (200 EGP) then decreases 1 Burger (100 EGP) -> 2 removals, qty 3, value 300
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'removed',
+        'old_quantity' => 2,
+        'new_quantity' => 0,
+        'delta' => -2,
+        'unit_price' => 100,
+        'total_price' => 200,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $order2->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'quantity_changed',
+        'old_quantity' => 3,
+        'new_quantity' => 2,
+        'delta' => -1,
+        'unit_price' => 100,
+        'total_price' => 100,
+    ]);
+
+    // User 2 removes 2 Fries (80 EGP)
+    OrderItemChange::create([
+        'order_id' => $order2->id,
+        'user_id' => $this->user2->id,
+        'product_id' => $this->product2->id,
+        'product_name' => 'Fries',
+        'change_type' => 'removed',
+        'old_quantity' => 2,
+        'new_quantity' => 0,
+        'delta' => -2,
+        'unit_price' => 40,
+        'total_price' => 80,
+    ]);
+
+    // Excluded shift removal
+    $otherShift = Shift::factory()->create([
+        'user_id' => $this->user1->id,
+        'start_at' => now()->subDays(20),
+        'closed' => true,
+    ]);
+    $otherOrder = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $otherShift->id,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $otherOrder->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'removed',
+        'old_quantity' => 5,
+        'new_quantity' => 0,
+        'delta' => -5,
+        'unit_price' => 100,
+        'total_price' => 500,
+    ]);
+
+    $service = app(CashierCommissionReportService::class);
+    $query = $service->getRemovedItemsSummaryQuery([$this->shift->id]);
+    $rows = $query->get();
+
+    expect($rows)->toHaveCount(2);
+
+    $user1Burger = $rows->first(fn ($row) => (int) $row->user_id === $this->user1->id && $row->item_name === 'Burger');
+    expect($user1Burger)->not->toBeNull()
+        ->and($user1Burger->user_name)->toBe('Cashier One')
+        ->and((float) $user1Burger->removed_quantity)->toBe(3.0)
+        ->and((float) $user1Burger->removed_value)->toBe(300.0);
+
+    $user2Fries = $rows->first(fn ($row) => (int) $row->user_id === $this->user2->id && $row->item_name === 'Fries');
+    expect($user2Fries)->not->toBeNull()
+        ->and($user2Fries->user_name)->toBe('Cashier Two')
+        ->and((float) $user2Fries->removed_quantity)->toBe(2.0)
+        ->and((float) $user2Fries->removed_value)->toBe(80.0);
+
+    // Ensure queued Filament export serialization + find($ids) preserves full aggregated totals
+    $serialized = EloquentSerializeFacade::serialize($service->getRemovedItemsSummaryQuery([$this->shift->id]));
+    $unserialized = EloquentSerializeFacade::unserialize($serialized);
+    $found = $unserialized->find([$user1Burger->id])->first();
+    expect($found)->not->toBeNull()
+        ->and((float) $found->removed_quantity)->toBe(3.0)
+        ->and((float) $found->removed_value)->toBe(300.0);
+
+    // Test exporter formatting
+    $columns = collect(CashierRemovedItemsSummaryExporter::getColumns())
+        ->mapWithKeys(fn ($column) => [$column->getName() => $column->getLabel()])
+        ->all();
+
+    expect($columns)->toHaveKeys([
+        'user_name',
+        'item_name',
+        'removed_quantity',
+        'removed_value',
+    ])->not->toHaveKey('removals_count');
+
+    $export = new Export(['exporter' => CashierRemovedItemsSummaryExporter::class]);
+    $export->user()->associate($this->user1);
+    $exporter = new CashierRemovedItemsSummaryExporter($export, $columns, []);
+
+    expect($exporter($user1Burger))->toBe([
+        'Cashier One',
+        'Burger',
+        '3',
+        '300.00',
+    ]);
+
+    // Test widget renders, searches, filters, and exposes export action
+    livewire(CashierRemovedItemsSummaryTableWidget::class, [
+        'pageFilters' => [
+            'filterType' => 'shifts',
+            'shifts' => [$this->shift->id],
+        ],
+    ])
+        ->assertOk()
+        ->assertSee('Cashier One')
+        ->assertSee('Burger')
+        ->assertSee('Cashier Two')
+        ->assertSee('Fries')
+        ->assertTableActionExists('export')
+        ->filterTable('user_id', $this->user1->id)
+        ->assertSee('Burger')
+        ->assertDontSee('Fries');
+
+    // Empty state should not throw SQL errors with summarizers
+    livewire(CashierRemovedItemsSummaryTableWidget::class, [
+        'pageFilters' => [
+            'filterType' => 'shifts',
+            'shifts' => [],
+        ],
+    ])->assertOk();
+});
+
+test('CashierPerformanceDetails renders items summary tab with sold, removed, and net totals', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $order1 = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'total' => 400,
+    ]);
+
+    // Burger: added 3 (+300), increased 2 (+200), decreased 1 (-100) => sold 5 (500), removed 1 (100), net 4 (400)
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'added',
+        'old_quantity' => 0,
+        'new_quantity' => 3,
+        'delta' => 3,
+        'unit_price' => 100,
+        'total_price' => 300,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'quantity_changed',
+        'old_quantity' => 3,
+        'new_quantity' => 5,
+        'delta' => 2,
+        'unit_price' => 100,
+        'total_price' => 200,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'quantity_changed',
+        'old_quantity' => 5,
+        'new_quantity' => 4,
+        'delta' => -1,
+        'unit_price' => 100,
+        'total_price' => 100,
+    ]);
+
+    // Fries: removed 2 (-80) => sold 0, removed 2 (80), net -2 (-80)
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product2->id,
+        'product_name' => 'Fries',
+        'change_type' => 'removed',
+        'old_quantity' => 2,
+        'new_quantity' => 0,
+        'delta' => -2,
+        'unit_price' => 40,
+        'total_price' => 80,
+    ]);
+
+    // Another shift (excluded)
+    $otherShift = Shift::factory()->create([
+        'user_id' => $this->user1->id,
+        'start_at' => now()->subDays(20),
+        'closed' => true,
+    ]);
+    $otherOrder = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $otherShift->id,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $otherOrder->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Pizza',
+        'change_type' => 'added',
+        'old_quantity' => 0,
+        'new_quantity' => 10,
+        'delta' => 10,
+        'unit_price' => 150,
+        'total_price' => 1500,
+    ]);
+
+    $service = app(CashierCommissionReportService::class);
+    $rows = $service->getCashierItemsSummaryQuery($this->user1->id, [$this->shift->id])->get()->keyBy('item_name');
+
+    expect($rows)->toHaveCount(2);
+
+    $burger = $rows->get('Burger');
+    expect($burger->category_name)->toBe('Food')
+        ->and((float) $burger->items_sold_count)->toBe(5.0)
+        ->and((float) $burger->items_sold_value)->toBe(500.0)
+        ->and((float) $burger->items_removed_count)->toBe(1.0)
+        ->and((float) $burger->items_removed_value)->toBe(100.0)
+        ->and((float) $burger->net_quantity)->toBe(4.0)
+        ->and((float) $burger->net_value)->toBe(400.0);
+
+    $fries = $rows->get('Fries');
+    expect($fries->category_name)->toBe('Food')
+        ->and((float) $fries->items_sold_count)->toBe(0.0)
+        ->and((float) $fries->items_sold_value)->toBe(0.0)
+        ->and((float) $fries->items_removed_count)->toBe(2.0)
+        ->and((float) $fries->items_removed_value)->toBe(80.0)
+        ->and((float) $fries->net_quantity)->toBe(-2.0)
+        ->and((float) $fries->net_value)->toBe(-80.0);
+
+    // Ensure queued Filament export serialization + find($ids) preserves full aggregated totals
+    $serialized = EloquentSerializeFacade::serialize($service->getCashierItemsSummaryQuery($this->user1->id, [$this->shift->id]));
+    $unserialized = EloquentSerializeFacade::unserialize($serialized);
+    $foundBurger = $unserialized->find([$burger->id])->first();
+    expect($foundBurger)->not->toBeNull()
+        ->and($foundBurger->category_name)->toBe('Food')
+        ->and((float) $foundBurger->items_sold_count)->toBe(5.0)
+        ->and((float) $foundBurger->items_removed_count)->toBe(1.0)
+        ->and((float) $foundBurger->net_quantity)->toBe(4.0);
+
+    // Test exporter formatting
+    $columns = collect(CashierItemsSummaryTableExporter::getColumns())
+        ->mapWithKeys(fn ($column) => [$column->getName() => $column->getLabel()])
+        ->all();
+
+    $export = new Export(['exporter' => CashierItemsSummaryTableExporter::class]);
+    $export->user()->associate($this->user1);
+    $exporter = new CashierItemsSummaryTableExporter($export, $columns, []);
+
+    expect($exporter($burger))->toBe([
+        'Burger',
+        'Food',
+        '5',
+        '500.00',
+        '1',
+        '100.00',
+        '4',
+        '400.00',
+    ]);
+
+    // Details page shows the new 3rd tab label
+    livewire(CashierPerformanceDetails::class, [
+        'record' => $this->user1->id,
+        'filterType' => 'shifts',
+        'shifts' => [$this->shift->id],
+    ])
+        ->assertOk()
+        ->assertSee('ملخص الأصناف المباعة والمحذوفة');
+
+    // Items summary table widget renders scoped items with category and supports filters/export
+    livewire(CashierItemsSummaryTableWidget::class, [
+        'userId' => $this->user1->id,
+        'shiftIds' => [$this->shift->id],
+        'hasFilter' => true,
+    ])
+        ->assertOk()
+        ->assertSee('Burger')
+        ->assertSee('Food')
+        ->assertSee('Fries')
+        ->assertDontSee('Pizza')
+        ->assertTableActionExists('export')
+        ->filterTable('category_id', $this->category->id)
+        ->assertSee('Burger')
+        ->filterTable('has_sold')
+        ->assertSee('Burger')
+        ->assertDontSee('Fries');
+
+    // Empty state should render cleanly with summarizers
+    livewire(CashierItemsSummaryTableWidget::class, [
+        'userId' => $this->user1->id,
+        'shiftIds' => [],
+        'hasFilter' => true,
+    ])->assertOk();
+});
+
+test('Cashier summary queries respect ReportTerminalScope and nullable quantity fallbacks', function () {
+    app(FeatureService::class)->updateFeatures([OptionalFeature::MULTI_TERMINAL->value => true]);
+
+    $terminal1 = Terminal::create(['name' => 'Front Desk', 'code' => 'FRONT', 'is_active' => true]);
+    $terminal2 = Terminal::create(['name' => 'Back Bar', 'code' => 'BACK', 'is_active' => true]);
+
+    $order1 = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'terminal_id' => $terminal1->id,
+        'total' => 200,
+    ]);
+    $order2 = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'terminal_id' => $terminal2->id,
+        'total' => 100,
+    ]);
+
+    // Terminal 1: removed with null old_quantity (falls back to ABS(delta)) + added with null new_quantity (falls back to delta)
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'added',
+        'old_quantity' => 0,
+        'new_quantity' => null,
+        'delta' => 3,
+        'unit_price' => 100,
+        'total_price' => 300,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $order1->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'removed',
+        'old_quantity' => null,
+        'new_quantity' => 0,
+        'delta' => -2,
+        'unit_price' => 100,
+        'total_price' => 200,
+    ]);
+
+    // Terminal 2: Fries removed
+    OrderItemChange::create([
+        'order_id' => $order2->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product2->id,
+        'product_name' => 'Fries',
+        'change_type' => 'removed',
+        'old_quantity' => 1,
+        'new_quantity' => 0,
+        'delta' => -1,
+        'unit_price' => 40,
+        'total_price' => 40,
+    ]);
+
+    $scope = app(ReportTerminalScope::class);
+    $service = app(CashierCommissionReportService::class);
+
+    $scope->set($terminal1->id);
+    $removedT1 = $service->getRemovedItemsSummaryQuery([$this->shift->id])->get();
+    expect($removedT1)->toHaveCount(1)
+        ->and($removedT1->first()->item_name)->toBe('Burger')
+        ->and((float) $removedT1->first()->removed_quantity)->toBe(2.0)
+        ->and((float) $removedT1->first()->removed_value)->toBe(200.0);
+
+    $itemsT1 = $service->getCashierItemsSummaryQuery($this->user1->id, [$this->shift->id])->get();
+    expect($itemsT1)->toHaveCount(1)
+        ->and($itemsT1->first()->item_name)->toBe('Burger')
+        ->and((float) $itemsT1->first()->items_sold_count)->toBe(3.0)
+        ->and((float) $itemsT1->first()->items_removed_count)->toBe(2.0)
+        ->and((float) $itemsT1->first()->net_quantity)->toBe(1.0);
+
+    $scope->set($terminal2->id);
+    $removedT2 = $service->getRemovedItemsSummaryQuery([$this->shift->id])->get();
+    expect($removedT2)->toHaveCount(1)
+        ->and($removedT2->first()->item_name)->toBe('Fries');
+
+    $scope->set(null);
+    expect($service->getRemovedItemsSummaryQuery([$this->shift->id])->get())->toHaveCount(2);
+});
+
+test('CashierCommissionReportService includes instant-sale order_items without order_item_changes without double counting', function () {
+    // 1. Instant sale order (has order_items, NO order_item_changes)
+    $instantOrder = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'type' => 'instant_sale',
+        'status' => 'completed',
+        'total' => 240,
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $instantOrder->id,
+        'product_id' => $this->product1->id,
+        'quantity' => 2,
+        'price' => 100,
+        'total' => 200,
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $instantOrder->id,
+        'product_id' => $this->product2->id,
+        'quantity' => 1,
+        'price' => 40,
+        'total' => 40,
+    ]);
+
+    // 2. Cancelled instant sale order (must be excluded from sold items)
+    $cancelledOrder = Order::factory()->create([
+        'user_id' => $this->user1->id,
+        'shift_id' => $this->shift->id,
+        'type' => 'instant_sale',
+        'status' => 'cancelled',
+        'total' => 100,
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $cancelledOrder->id,
+        'product_id' => $this->product1->id,
+        'quantity' => 1,
+        'price' => 100,
+        'total' => 100,
+    ]);
+
+    // 3. Regular POS order by user2 where user1 removed 1 Burger (has order_item_changes -> no double counting)
+    $posOrder = Order::factory()->create([
+        'user_id' => $this->user2->id,
+        'shift_id' => $this->shift->id,
+        'type' => 'dine_in',
+        'status' => 'completed',
+        'total' => 100,
+    ]);
+    OrderItem::factory()->create([
+        'order_id' => $posOrder->id,
+        'product_id' => $this->product1->id,
+        'quantity' => 1,
+        'price' => 100,
+        'total' => 100,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $posOrder->id,
+        'user_id' => $this->user2->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'added',
+        'old_quantity' => 0,
+        'new_quantity' => 2,
+        'delta' => 2,
+        'unit_price' => 100,
+        'total_price' => 200,
+    ]);
+    OrderItemChange::create([
+        'order_id' => $posOrder->id,
+        'user_id' => $this->user1->id,
+        'product_id' => $this->product1->id,
+        'product_name' => 'Burger',
+        'change_type' => 'removed',
+        'old_quantity' => 1,
+        'new_quantity' => 0,
+        'delta' => -1,
+        'unit_price' => 100,
+        'total_price' => 100,
+    ]);
+
+    $service = app(CashierCommissionReportService::class);
+
+    // User 1 summary merges instant-sale sold items + POS removal for Burger, plus instant-sale Fries
+    $u1Rows = $service->getCashierItemsSummaryQuery($this->user1->id, [$this->shift->id])->get()->keyBy('item_name');
+    expect($u1Rows)->toHaveCount(2);
+
+    $burger = $u1Rows->get('Burger');
+    expect((float) $burger->items_sold_count)->toBe(2.0)
+        ->and((float) $burger->items_sold_value)->toBe(200.0)
+        ->and((float) $burger->items_removed_count)->toBe(1.0)
+        ->and((float) $burger->items_removed_value)->toBe(100.0)
+        ->and((float) $burger->net_quantity)->toBe(1.0)
+        ->and((float) $burger->net_value)->toBe(100.0);
+
+    $fries = $u1Rows->get('Fries');
+    expect((float) $fries->items_sold_count)->toBe(1.0)
+        ->and((float) $fries->items_sold_value)->toBe(40.0)
+        ->and((float) $fries->items_removed_count)->toBe(0.0)
+        ->and((float) $fries->net_quantity)->toBe(1.0);
+
+    // User 1 stats reconcile with the items summary tab
+    $u1Stats = $service->getCashierStats($this->user1->id, [$this->shift->id]);
+    expect($u1Stats['items_added_count'])->toBe(3.0)
+        ->and($u1Stats['items_added_value'])->toBe(240.0)
+        ->and($u1Stats['items_removed_count'])->toBe(1.0)
+        ->and($u1Stats['items_removed_value'])->toBe(100.0)
+        ->and($u1Stats['net_items_count'])->toBe(2.0)
+        ->and($u1Stats['net_items_value'])->toBe(140.0);
+
+    // User 2 POS order is NOT double counted by order_items
+    $u2Rows = $service->getCashierItemsSummaryQuery($this->user2->id, [$this->shift->id])->get()->keyBy('item_name');
+    expect($u2Rows)->toHaveCount(1)
+        ->and((float) $u2Rows->get('Burger')->items_sold_count)->toBe(2.0)
+        ->and((float) $u2Rows->get('Burger')->items_sold_value)->toBe(200.0);
 });

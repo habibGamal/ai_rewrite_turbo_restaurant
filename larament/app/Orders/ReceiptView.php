@@ -5,15 +5,21 @@ namespace App\Orders;
 use App\Models\Order;
 use App\Modules\BusinessType;
 use App\Services\FeatureService;
+use App\Services\SettingsService;
 
 final class ReceiptView
 {
     /**
      * Format the receipt header number: restaurants keep "Order #x", while
-     * every other business type prints "فاتورة #x".
+     * every other business type prints "فاتورة #x". With the
+     * receipt_show_order_word setting off only "#x" is printed.
      */
     public static function orderHeading(Order $order): string
     {
+        if (! app(SettingsService::class)->receiptShowOrderWord()) {
+            return '#'.$order->order_number;
+        }
+
         $prefix = app(FeatureService::class)->businessType() === BusinessType::RESTAURANT
             ? 'Order #'
             : 'فاتورة #';

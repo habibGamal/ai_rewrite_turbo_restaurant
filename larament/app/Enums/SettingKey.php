@@ -16,6 +16,7 @@ enum SettingKey: string
     case CASHIER_PRINTER_IP = 'cashier_printer_ip';
     case RECEIPT_FOOTER = 'receipt_footer';
     case SHOW_PAYMENT_METHODS_ON_RECEIPT = 'show_payment_methods_on_receipt';
+    case RECEIPT_SHOW_ORDER_WORD = 'receipt_show_order_word';
     case DINE_IN_SERVICE_CHARGE = 'dine_in_service_charge';
     case RESTAURANT_NAME = 'restaurant_name';
     case RESTAURANT_PRINT_LOGO = 'restaurant_print_logo';
@@ -62,6 +63,7 @@ enum SettingKey: string
     case BADGE_CODE_LENGTH = 'badge_code_length';
     case CAPTAIN_IDLE_MINUTES = 'captain_idle_minutes';
     case ORDER_NUMBER_MODE = 'order_number_mode';
+    case ORDER_NUMBER_RANDOM_DIGITS = 'order_number_random_digits';
     case MAX_TERMINALS = 'max_terminals';
     case FEATURE_TERMINAL_SEPARATION_ENABLED = 'feature_terminal_separation_enabled';
     case WEB_ORDERS_TERMINAL_ID = 'web_orders_terminal_id';
@@ -71,11 +73,18 @@ enum SettingKey: string
     case RETURNS_MAX_DAYS = 'returns_max_days';
     case WEB_API_KEY = 'web_api_key';
     case WEBSITE_INTEGRATION_TOKEN = 'website_integration_token';
+    case ADMIN_UI_AUDIENCE = 'admin_ui_audience';
+    case ADMIN_UI_USER_IDS = 'admin_ui_user_ids';
 
     /** Allowed range for {@see self::BADGE_CODE_LENGTH}. */
     public const BADGE_CODE_MIN_LENGTH = 4;
 
     public const BADGE_CODE_MAX_LENGTH = 32;
+
+    /** Allowed range for {@see self::ORDER_NUMBER_RANDOM_DIGITS}. */
+    public const ORDER_NUMBER_RANDOM_MIN_DIGITS = 2;
+
+    public const ORDER_NUMBER_RANDOM_MAX_DIGITS = 6;
 
     /** Allowed range for {@see self::CAPTAIN_IDLE_MINUTES}. */
     public const CAPTAIN_IDLE_MIN_MINUTES = 1;
@@ -92,6 +101,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => '192.168.1.100',
             self::RECEIPT_FOOTER => 'شكراً لزيارتكم، نتطلع لخدمتكم مرة أخرى',
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'true',
+            self::RECEIPT_SHOW_ORDER_WORD => 'true',
             self::DINE_IN_SERVICE_CHARGE => '0.12',
             self::RESTAURANT_NAME => '-------',
             self::RESTAURANT_PRINT_LOGO => '',
@@ -138,6 +148,7 @@ enum SettingKey: string
             self::BADGE_CODE_LENGTH => '16',
             self::CAPTAIN_IDLE_MINUTES => '2',
             self::ORDER_NUMBER_MODE => OrderNumberMode::SEQUENTIAL->value,
+            self::ORDER_NUMBER_RANDOM_DIGITS => '3',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'false',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -147,6 +158,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => '0',
             self::WEB_API_KEY => '',
             self::WEBSITE_INTEGRATION_TOKEN => '',
+            self::ADMIN_UI_AUDIENCE => 'off',
+            self::ADMIN_UI_USER_IDS => '[]',
         };
     }
 
@@ -160,6 +173,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => ['required', 'ip', 'max:15'],
             self::RECEIPT_FOOTER => ['nullable', 'string', 'max:500'],
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => self::storedBooleanRules(),
+            self::RECEIPT_SHOW_ORDER_WORD => self::storedBooleanRules(),
             self::DINE_IN_SERVICE_CHARGE => ['required', 'numeric', 'min:0', 'max:1'],
             self::RESTAURANT_NAME => ['required', 'string', 'max:255'],
             self::RESTAURANT_PRINT_LOGO => ['nullable', 'string', 'max:255'],
@@ -208,6 +222,7 @@ enum SettingKey: string
             self::BADGE_CODE_LENGTH => ['required', 'integer', 'min:'.self::BADGE_CODE_MIN_LENGTH, 'max:'.self::BADGE_CODE_MAX_LENGTH],
             self::CAPTAIN_IDLE_MINUTES => ['required', 'integer', 'min:'.self::CAPTAIN_IDLE_MIN_MINUTES, 'max:'.self::CAPTAIN_IDLE_MAX_MINUTES],
             self::ORDER_NUMBER_MODE => ['required', 'string', 'in:sequential,random'],
+            self::ORDER_NUMBER_RANDOM_DIGITS => ['required', 'integer', 'min:'.self::ORDER_NUMBER_RANDOM_MIN_DIGITS, 'max:'.self::ORDER_NUMBER_RANDOM_MAX_DIGITS],
             self::MAX_TERMINALS => ['required', 'integer', 'min:1', 'max:50'],
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::storedBooleanRules(),
             self::WEB_ORDERS_TERMINAL_ID => ['nullable', 'integer', 'min:1'],
@@ -217,6 +232,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => ['required', 'integer', 'min:0', 'max:3650'],
             self::WEB_API_KEY => ['nullable', 'string', 'min:16', 'max:255', 'regex:/^\S*$/'],
             self::WEBSITE_INTEGRATION_TOKEN => ['nullable', 'string', 'min:16', 'max:255', 'regex:/^\S*$/'],
+            self::ADMIN_UI_AUDIENCE => ['required', 'string', 'in:off,vendor,users,everyone'],
+            self::ADMIN_UI_USER_IDS => ['nullable', 'json'],
         };
     }
 
@@ -231,6 +248,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => 'عنوان IP لطابعة الكاشير',
             self::RECEIPT_FOOTER => 'تذييل الفاتورة',
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'إظهار طرق الدفع في الفاتورة',
+            self::RECEIPT_SHOW_ORDER_WORD => 'إظهار كلمة الطلب قبل الرقم في الإيصال',
             self::DINE_IN_SERVICE_CHARGE => 'رسوم الخدمة للطعام الداخلي',
             self::RESTAURANT_NAME => 'اسم المطعم',
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة',
@@ -277,6 +295,7 @@ enum SettingKey: string
             self::BADGE_CODE_LENGTH => 'عدد أرقام كود البادج',
             self::CAPTAIN_IDLE_MINUTES => 'مدة الخمول قبل الخروج التلقائي (بالدقائق)',
             self::ORDER_NUMBER_MODE => 'ترقيم الطلبات',
+            self::ORDER_NUMBER_RANDOM_DIGITS => 'عدد أرقام الرقم العشوائي',
             self::MAX_TERMINALS => 'أقصى عدد لمنافذ البيع',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'فصل منافذ البيع',
             self::WEB_ORDERS_TERMINAL_ID => 'منفذ طلبات الموقع',
@@ -286,6 +305,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => 'أقصى عدد أيام للمرتجع',
             self::WEB_API_KEY => 'مفتاح API للموقع',
             self::WEBSITE_INTEGRATION_TOKEN => 'رمز التكامل من الموقع',
+            self::ADMIN_UI_AUDIENCE => 'من يرى الواجهة الجديدة للوحة التحكم',
+            self::ADMIN_UI_USER_IDS => 'مستخدمو الواجهة الجديدة',
         });
     }
 
@@ -300,6 +321,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => 'عنوان IP الخاص بطابعة الكاشير لطباعة الفواتير',
             self::RECEIPT_FOOTER => 'النص الذي يظهر في نهاية كل فاتورة مطبوعة',
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'عند التفعيل، تظهر طرق الدفع والمبالغ المسددة بكل طريقة في فاتورة العميل (أو «غير مدفوع» إذا لم يُسدد الطلب)',
+            self::RECEIPT_SHOW_ORDER_WORD => 'عند الإيقاف يُطبع رقم الطلب وحده (مثل ‎#125) بدلاً من ‎Order #125 أو فاتورة ‎#125. لا يؤثر على تذاكر المطبخ.',
             self::DINE_IN_SERVICE_CHARGE => 'نسبة رسوم الخدمة للطعام الداخلي (مثال: 0.12 تعني 12%)',
             self::RESTAURANT_NAME => 'اسم المطعم الذي سيظهر في الفواتير والتقارير',
             self::RESTAURANT_PRINT_LOGO => 'شعار المطعم للطباعة (يفضل ملف خفيف وبالأبيض والأسود PNG للطابعات)',
@@ -345,7 +367,8 @@ enum SettingKey: string
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
             self::BADGE_CODE_LENGTH => 'عدد أرقام الكود في البادجات الجديدة (من '.self::BADGE_CODE_MIN_LENGTH.' إلى '.self::BADGE_CODE_MAX_LENGTH.'). تظل البادجات المطبوعة سابقاً صالحة بطولها القديم. الكود هو أيضاً الرقم السري للدخول، ويمكن كتابته يدوياً؛ والكود الأقصر (٤ أرقام) أسهل في التخمين، فزد الطول إذا احتجت حماية أكبر.',
             self::CAPTAIN_IDLE_MINUTES => 'عند مرور هذه المدة دون لمس الشاشة يُنهى دخول الموظف على جهاز الكابتن تلقائياً ويعود الجهاز إلى الشاشة المقفلة (من '.self::CAPTAIN_IDLE_MIN_MINUTES.' إلى '.self::CAPTAIN_IDLE_MAX_MINUTES.' دقيقة). ينطبق على الدخول السريع بالإجراء وعلى زر «دخول» معاً.',
-            self::ORDER_NUMBER_MODE => 'متسلسل: تبدأ أرقام الطلبات من 1 في كل وردية وتزيد بالترتيب. عشوائي: يأخذ كل طلب رقماً عشوائياً من ثلاثة أرقام لا يتكرر داخل الوردية نفسها، ويزيد عدد الأرقام تلقائياً إذا نفدت. لا يتغير رقم الطلبات المفتوحة سابقاً، ولا تتأثر طلبات الموقع لأنها تحمل رقم الموقع.',
+            self::ORDER_NUMBER_RANDOM_DIGITS => 'عدد أرقام رقم الطلب في الترقيم العشوائي (من ٢ إلى ٦). مثال: ٤ أرقام تعطي أرقاماً من 1000 إلى 9999. إذا استُخدمت كل الأرقام في الوردية يزيد عدد الأرقام تلقائياً. يسري على الطلبات الجديدة فقط.',
+            self::ORDER_NUMBER_MODE => 'متسلسل: تبدأ أرقام الطلبات من 1 في كل وردية وتزيد بالترتيب. عشوائي: يأخذ كل طلب رقماً عشوائياً بعدد الأرقام المحدد لا يتكرر داخل الوردية نفسها، ويزيد عدد الأرقام تلقائياً إذا نفدت. لا يتغير رقم الطلبات المفتوحة سابقاً، ولا تتأثر طلبات الموقع لأنها تحمل رقم الموقع.',
             self::MAX_TERMINALS => 'عدد منافذ البيع المفعلة التي يستطيع المدير إضافتها في شاشة «منافذ البيع».',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'يعمل كل منفذ بيع كفرع مستقل لنفس العلامة التجارية: يُصرف مخزون طلباته من مخزن المنفذ، ولا يستطيع منفذ آخر محاسبة طلباته أو تعديلها أو إلغاءها أو إرجاعها.',
             self::WEB_ORDERS_TERMINAL_ID => 'المنفذ الذي تتبعه طلبات الموقع الإلكتروني عند فصل منافذ البيع، ويُصرف مخزونها من مخزنه.',
@@ -354,6 +377,8 @@ enum SettingKey: string
             self::SETUP_COMPLETED => 'يتم ضبطه عند إنهاء معالج الإعداد الأولي.',
             self::RETURNS_MAX_DAYS => 'لا يُقبل مرتجع لطلب أقدم من هذا العدد من الأيام إلا لمن لديه صلاحية مرتجع الطلبات القديمة. ضع 0 لإلغاء الحد.',
             self::WEB_API_KEY => 'يرسله الموقع الإلكتروني في ترويسة X-Api-Key. ضع نفس القيمة في إعدادات الموقع. إذا تُرك فارغاً تُستخدم قيمة WEB_API_KEY من ملف .env.',
+            self::ADMIN_UI_AUDIENCE => 'إيقاف: الواجهة الحالية للجميع. الدعم الفني فقط: يراها حساب الدعم الفني وحده. مستخدمون محددون: من تختارهم مع الدعم الفني. الجميع: كل مستخدمي لوحة التحكم. يستطيع كل مستخدم داخل الفئة المختارة الرجوع إلى الواجهة القديمة من قائمة حسابه.',
+            self::ADMIN_UI_USER_IDS => 'معرفات المستخدمين الذين يرون الواجهة الجديدة عند اختيار «مستخدمون محددون».',
             self::WEBSITE_INTEGRATION_TOKEN => 'ترسله نقطة البيع للموقع عند تحديث حالة طلبات الموقع (Authorization: Bearer). أنشئه من لوحة تحكم الموقع: الطلبات ← «رمز التكامل»، ثم الصقه هنا.',
         });
     }
@@ -369,6 +394,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => '192.168.1.100',
             self::RECEIPT_FOOTER => 'أدخل النص الذي تريد أن يظهر في نهاية الفاتورة...',
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => 'تفعيل',
+            self::RECEIPT_SHOW_ORDER_WORD => 'تفعيل',
             self::DINE_IN_SERVICE_CHARGE => '0.12',
             self::RESTAURANT_NAME => 'أدخل اسم المطعم...',
             self::RESTAURANT_PRINT_LOGO => 'رفع شعار للطباعة',
@@ -415,6 +441,7 @@ enum SettingKey: string
             self::BADGE_CODE_LENGTH => '16',
             self::CAPTAIN_IDLE_MINUTES => '2',
             self::ORDER_NUMBER_MODE => 'اختر طريقة الترقيم',
+            self::ORDER_NUMBER_RANDOM_DIGITS => '3',
             self::MAX_TERMINALS => '2',
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => 'تفعيل',
             self::WEB_ORDERS_TERMINAL_ID => '',
@@ -424,6 +451,8 @@ enum SettingKey: string
             self::RETURNS_MAX_DAYS => '0',
             self::WEB_API_KEY => 'اضغط توليد لإنشاء مفتاح جديد',
             self::WEBSITE_INTEGRATION_TOKEN => 'الصق رمز التكامل من الموقع',
+            self::ADMIN_UI_AUDIENCE => 'اختر الفئة',
+            self::ADMIN_UI_USER_IDS => '[]',
         });
     }
 
@@ -437,6 +466,7 @@ enum SettingKey: string
             self::CASHIER_PRINTER_IP => filter_var($value, FILTER_VALIDATE_IP) !== false,
             self::RECEIPT_FOOTER => true, // Always valid for text
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT => self::isStoredBoolean($value),
+            self::RECEIPT_SHOW_ORDER_WORD => self::isStoredBoolean($value),
             self::DINE_IN_SERVICE_CHARGE => is_numeric($value) && $value >= 0 && $value <= 1,
             self::RESTAURANT_NAME => is_string($value) && strlen($value) > 0,
             self::RESTAURANT_PRINT_LOGO => true, // Always valid for file path
@@ -474,6 +504,7 @@ enum SettingKey: string
             self::BADGE_CODE_LENGTH => self::isIntInRange($value, self::BADGE_CODE_MIN_LENGTH, self::BADGE_CODE_MAX_LENGTH),
             self::CAPTAIN_IDLE_MINUTES => self::isIntInRange($value, self::CAPTAIN_IDLE_MIN_MINUTES, self::CAPTAIN_IDLE_MAX_MINUTES),
             self::ORDER_NUMBER_MODE => is_string($value) && OrderNumberMode::tryFrom($value) !== null,
+            self::ORDER_NUMBER_RANDOM_DIGITS => self::isIntInRange($value, self::ORDER_NUMBER_RANDOM_MIN_DIGITS, self::ORDER_NUMBER_RANDOM_MAX_DIGITS),
             self::MAX_TERMINALS => self::isIntInRange($value, 1, 50),
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => self::isStoredBoolean($value),
             self::WEB_ORDERS_TERMINAL_ID => $value === null || $value === '' || self::isIntInRange($value, 1, PHP_INT_MAX),
@@ -488,6 +519,8 @@ enum SettingKey: string
             self::WEB_API_KEY, self::WEBSITE_INTEGRATION_TOKEN => $value === null || $value === '' || (is_string($value) && strlen($value) >= 16 && strlen($value) <= 255 && preg_match('/^\S+$/', $value) === 1),
             self::KDS_ORDER_TYPE_TARGETS => self::isJsonValue($value),
             self::KDS_NEW_ORDER_SOUND, self::KDS_CHANGE_SOUND, self::KDS_CANCEL_SOUND => is_string($value) && KdsSound::tryFrom($value) !== null,
+            self::ADMIN_UI_AUDIENCE => is_string($value) && in_array($value, ['off', 'vendor', 'users', 'everyone'], true),
+            self::ADMIN_UI_USER_IDS => self::isJsonValue($value),
         };
     }
 
@@ -495,6 +528,7 @@ enum SettingKey: string
     {
         return match ($this) {
             self::SHOW_PAYMENT_METHODS_ON_RECEIPT,
+            self::RECEIPT_SHOW_ORDER_WORD,
             self::ALLOW_WEB_ORDERS_SHIFT_TRANSFER,
             self::KDS_ITEM_TRACKING,
             self::KDS_AUTO_FINISH_ON_COMPLETE,
@@ -561,6 +595,8 @@ enum SettingKey: string
             self::ENABLED_MODULES,
             self::MAX_TERMINALS,
             self::WEB_ORDERS_TERMINAL_ID,
+            self::ADMIN_UI_AUDIENCE,
+            self::ADMIN_UI_USER_IDS,
             self::SETUP_COMPLETED => true,
             default => false,
         };

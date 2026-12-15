@@ -232,6 +232,55 @@ describe('OrderRepository', function () {
             expect($next)->toBeGreaterThanOrEqual(1000)->toBeLessThanOrEqual(9999);
         });
 
+        it('uses the configured digit count for random numbers', function (int $digits, int $min, int $max) {
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'random');
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value, (string) $digits);
+
+            foreach (range(1, 20) as $_) {
+                $number = $this->repository->getNextOrderNumber($shift->id, []);
+                expect($number)->toBeGreaterThanOrEqual($min)->toBeLessThanOrEqual($max);
+            }
+        })->with([
+            'two digits' => [2, 10, 99],
+            'five digits' => [5, 10000, 99999],
+        ]);
+
+        it('widens to three digits when every two-digit number is taken', function () {
+            $user = User::factory()->create();
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'random');
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value, '2');
+
+            $rows = [];
+            foreach (range(10, 99) as $number) {
+                $rows[] = [
+                    'shift_id' => $shift->id,
+                    'user_id' => $user->id,
+                    'type' => 'takeaway',
+                    'order_number' => (string) $number,
+                    'status' => OrderStatus::COMPLETED->value,
+                    'payment_status' => PaymentStatus::PENDING->value,
+                    'sub_total' => 0, 'tax' => 0, 'service' => 0, 'discount' => 0,
+                    'temp_discount_percent' => 0, 'total' => 0, 'profit' => 0,
+                    'created_at' => now(), 'updated_at' => now(),
+                ];
+            }
+            Order::insert($rows);
+
+            $number = $this->repository->getNextOrderNumber($shift->id, []);
+            expect($number)->toBeGreaterThanOrEqual(100)->toBeLessThanOrEqual(999);
+        });
+
+        it('falls back to three digits when the stored digit count is invalid', function (string $value) {
+            $shift = Shift::factory()->create();
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_MODE->value, 'random');
+            app(SettingsService::class)->set(SettingKey::ORDER_NUMBER_RANDOM_DIGITS->value, $value);
+
+            $number = $this->repository->getNextOrderNumber($shift->id, []);
+            expect($number)->toBeGreaterThanOrEqual(100)->toBeLessThanOrEqual(999);
+        })->with(['nonsense', '1', '9', '']);
+
     });
 
     describe('update', function () {

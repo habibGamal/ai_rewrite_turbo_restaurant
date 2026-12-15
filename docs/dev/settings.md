@@ -17,6 +17,7 @@ Admin page: «الإعدادات» (`/admin/settings`, `manage_settings`). CLI: 
 | `returns_max_days` | أقصى عدد أيام للمرتجع | `0` | 0 = no limit. Older returns need `order.return_any_age`. |
 | `receipt_footer` | تذييل الفاتورة | Thank-you text | Printed at the end of receipts. |
 | `show_payment_methods_on_receipt` | إظهار طرق الدفع في الفاتورة | `true` | Shows recorded payment methods (or «غير مدفوع») on customer receipts. |
+| `receipt_show_order_word` | إظهار كلمة الطلب قبل الرقم في الإيصال | `true` | When `false` the customer receipt heading is `#<n>` instead of `Order #<n>` / `فاتورة #<n>`. `SettingsService::receiptShowOrderWord()` feeds `ReceiptView::orderHeading()` (Blade) and the shared Inertia prop `receiptShowOrderWord` read by `receiptOrderTitle()` / `useReceiptOrderTitle()` in `resources/js/lib/wording.ts`. Kitchen tickets are unchanged. |
 
 ### إعدادات المطعم / المتجر
 
@@ -72,6 +73,8 @@ Not editable from the Settings page; set from the [vendor console](/dev/vendor).
 | `feature_*_enabled` | Optional features: revenues, custom fees, equipment, variants, outsourced orders, multi-terminal, terminal separation, deferred payment, returns, closed-shift edits, purchase barcodes, label printing, document barcodes, AI assistant, AI queries. See [Modules](/dev/modules#optional-features). |
 | `max_terminals` | Maximum active sales points (1–50, default 2). |
 | `web_orders_terminal_id` | Sales point that web orders belong to when sales points are separated (empty = default point). |
+| `admin_ui_audience` | Who sees the [new admin UI](/dev/vendor#new-admin-ui): `off` (default), `vendor`, `users` or `everyone`. |
+| `admin_ui_user_ids` | JSON list of user ids for the `users` audience (the vendor is always included). Per-user opt-out lives on `users.prefers_old_admin_ui`. |
 
 ## Purchase barcode series
 
@@ -89,7 +92,8 @@ Shop-editable, in «الإعدادات العامة» → «ترقيم الطل�
 
 | Key | Default | Purpose |
 |---|---|---|
-| `order_number_mode` | `sequential` | `App\Enums\OrderNumberMode`. `sequential` continues after the highest POS-numbered order of the shift. `random` picks a free number of the shift (any order type, web orders included) from 100–999, then 1000–9999 once every three-digit number is used. `OrderRepository::getNextOrderNumber()` reads it under the shift row lock taken inside `OrderOpeningService`'s transaction, so terminals sharing a shift never get the same number; the `(shift_id, order_number)` unique index stays the backstop. Unknown stored values fall back to `sequential`. Web orders keep the website's number. |
+| `order_number_mode` | `sequential` | `App\Enums\OrderNumberMode`. `sequential` continues after the highest POS-numbered order of the shift. `random` picks a free number of the shift (any order type, web orders included) starting at the width set by `order_number_random_digits` (default 3, so 100–999) and widening by one digit once every number of that width is used. `OrderRepository::getNextOrderNumber()` reads it under the shift row lock taken inside `OrderOpeningService`'s transaction, so terminals sharing a shift never get the same number; the `(shift_id, order_number)` unique index stays the backstop. Unknown stored values fall back to `sequential`. Web orders keep the website's number. |
+| `order_number_random_digits` | `3` | Integer `SettingKey::ORDER_NUMBER_RANDOM_MIN_DIGITS`..`ORDER_NUMBER_RANDOM_MAX_DIGITS` (2–6); shown in «ترقيم الطلبات» only while the mode is `random`, but stored regardless. Starting width for `OrderRepository::randomOrderNumber()`; a missing or invalid stored value falls back to 3. It first tries up to 50 random picks in the width's range against the shift's used numbers and only enumerates the free numbers of that width when they all collide, then widens by one digit when none is free (no 900,000-element array per order at 6 digits). Runs inside the same shift row lock. New orders only. |
 
 ## Badge code length
 

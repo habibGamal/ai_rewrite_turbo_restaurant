@@ -25,6 +25,7 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 | `terminal.bind_device` | ربط الأجهزة بمنافذ البيع |
 | `captain.manage_devices` | إدارة أجهزة الكابتن (feature-gated by captain mode) |
 | `view_terminals` / `create_terminals` / `update_terminals` | عرض / إضافة / تعديل منافذ البيع |
+| `order.complete` | محاسبة وإنهاء الطلب (enforced for normal orders, web orders and instant sale; see below) |
 | `order.cancel` | إلغاء الطلبات |
 | `order.apply_discount` | تطبيق خصم على الطلبات والأصناف |
 | `order.change_items` | تعديل وحذف الأصناف بعد حفظ الطلب |
@@ -45,6 +46,8 @@ The seeder is **additive and re-runnable** (deploy runs it every time): it creat
 Server-side rules enforced in `OrderController::saveOrder`, instant sale, exchanges and web orders: without `order.change_items` a saved line can't be lowered or removed; without `order.apply_discount` **and** the order type's `order.discount.type.<code>` (see «Discount per order type») no line discount can be added or raised, an order-level discount is refused, and so is a web-order discount. The order-level discount is capped at the items subtotal (100% for percent) in `OrderCalculationService`, so it never eats fees or equipment.
 
 Badge login (`BadgeLoginController`): the badge code is the PIN (no second PIN, `users.badge_pin` is unused) and wrong codes are never limited, delayed or locked (ADR 0006, do not add a rate limiter without a new decision). Badge sessions can't open `/profile` or the admin panel.
+
+`order.complete` gates every way of finishing an order: `OrderController::completeOrder`, `WebOrderController::completeOrder` and `InstantSaleController::store`. Without it the server refuses with «غير مسموح لك بإنهاء الطلبات» before doing any work (instant sale: HTTP 403 JSON; the two Inertia routes: `back()->withErrors(['error' => ...])`, which the payment window shows through `onError`), and the «انهاء الطلب» button is hidden in `ManageOrder.tsx` and `ManageWebOrder.tsx`, with the payment modal also closed to such users (guests-count reopen included). `collectRemaining` (receivables) is unchanged. Captain mode needs nothing extra: the captain is the real signed-in user.
 
 ## Tab permissions
 
