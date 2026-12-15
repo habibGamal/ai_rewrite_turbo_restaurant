@@ -4,13 +4,17 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\App\Profile;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Search\AdminGlobalSearchProvider;
+use App\Http\Controllers\Admin\ToggleAdminUiController;
 use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Http\Middleware\EnsureModuleScreenEnabled;
 use App\Http\Middleware\RedirectEmptyAdminHome;
 use App\Http\Middleware\RejectBadgeSessions;
 use App\Modules\ModuleFilament;
 use App\Services\FeatureService;
+use App\Support\AdminUi;
 use Devletes\FilamentPinnableNavigation\PinnableNavigationPlugin;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
@@ -27,6 +31,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Kisame76\FilamentTreeTable\FilamentTreeTablePlugin;
@@ -56,6 +61,13 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SIDEBAR_NAV_START,
                 fn (): string => view('filament.sidebar.collapse-controls')->render(),
             )
+            // New admin UI only: seed the collapsed groups before Alpine's sidebar store reads them.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => AdminUi::usesNewUi()
+                    ? view('filament.head.new-admin-ui-seed')->render()
+                    : '',
+            )
             ->brandName(config('app.name', 'Turbo'))
             ->brandLogo('/images/turbo_logo.png')
             ->brandLogoHeight('2rem')
@@ -66,12 +78,25 @@ class AdminPanelProvider extends PanelProvider
             //            ->sidebarFullyCollapsibleOnDesktop()
             ->spa()
             ->profile(Profile::class, false)
+            ->userMenuItems([
+                Action::make('adminUiSwitch')
+                    ->label(fn (): string => AdminUi::usesNewUi() ? 'الرجوع إلى الواجهة القديمة' : 'تجربة الواجهة الجديدة')
+                    ->icon('heroicon-o-arrows-right-left')
+                    ->url(fn (): string => route('filament.admin.admin-ui.toggle'))
+                    ->postToUrl()
+                    ->visible(fn (): bool => AdminUi::inAudience()),
+            ])
+            ->authenticatedRoutes(function (): void {
+                Route::post('/admin-ui/toggle', ToggleAdminUiController::class)->name('admin-ui.toggle');
+            })
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->colors([
                 'primary' => Color::Blue,
             ])
             ->plugin(FilamentTreeTablePlugin::make())
             ->plugin(PinnableNavigationPlugin::make())
+            // Filament's own search for the old UI; the new UI searches records (see AdminGlobalSearchProvider).
+            ->globalSearch(AdminGlobalSearchProvider::class)
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldKeyBindingSuffix()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')

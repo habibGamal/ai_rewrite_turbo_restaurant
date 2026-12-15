@@ -102,6 +102,7 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_vendor' => 'boolean',
+            'prefers_old_admin_ui' => 'boolean',
             'badge_issued_at' => 'datetime',
             'badge_pin' => 'hashed',
             'terminal_id' => 'integer',

@@ -72,6 +72,9 @@ class Category extends Model
         return $this->belongsTo(Warehouse::class);
     }
 
+    /**
+     * @return BelongsTo<Category, $this>
+     */
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

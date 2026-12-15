@@ -75,6 +75,8 @@ Not editable from the Settings page; set from the [vendor console](/dev/vendor).
 | `feature_*_enabled` | Optional features: revenues, custom fees, equipment, variants, outsourced orders, multi-terminal, terminal separation, deferred payment, returns, closed-shift edits, purchase barcodes, label printing, document barcodes, AI assistant, AI queries. See [Modules](/dev/modules#optional-features). |
 | `max_terminals` | Maximum active sales points (1–50, default 2). |
 | `web_orders_terminal_id` | Sales point that web orders belong to when sales points are separated (empty = default point). |
+| `admin_ui_audience` | Who sees the [new admin UI](/dev/vendor#new-admin-ui): `off` (default), `vendor`, `users` or `everyone`. |
+| `admin_ui_user_ids` | JSON list of user ids for the `users` audience (the vendor is always included). Per-user opt-out lives on `users.prefers_old_admin_ui`. |
 
 ## Purchase barcode series
 

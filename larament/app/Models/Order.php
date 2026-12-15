@@ -120,6 +120,9 @@ class Order extends Model
         return $this->display()->label;
     }
 
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
