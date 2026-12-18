@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Updated turbo-agent to 0.3.0: weekly full copies (database and files), shadow database and restore to the shop, controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Updated turbo-agent to 0.2.0, which adds the 30-minute cloud backup of `turbo_db` (binary log pieces with receipts) controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Added turbo-agent install to `deploy.sh` (`larament/scripts/install-turbo-agent.sh`, pinned version and SHA-256, OpenRC service) so manage_operations can run POS updates live and see every step, `::step::` marker lines in `deploy.sh` for its step list, and a one-time switch from `ntpd` to `chrony` for clock sync. See `docs/dev/ops/deployment.md`.
 - Removed the legacy master/slave node type: the `node_type` and `master_node_link` settings, the «إدارة الفروع» page (`BranchManagement`, `BranchService`, permission `manage_branch`) and `GET /api/all-products-recipes-master`; a migration deletes the two settings rows and the permission. Every POS is standalone, so catalog changes are pushed to the website by any POS with the web-orders module, website URL and integration token. The other catalog endpoints keep their URLs (the `-master` suffix is a historical name). The Settings tab «إدارة الفروع» is now «الربط مع الموقع» and `web_api_key` is labelled «مفتاح API للموقع». See `docs/dev/website-integration.md`, `docs/dev/settings.md` and `docs/integrations/website.md`.
