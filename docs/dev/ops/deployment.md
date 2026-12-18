@@ -15,8 +15,23 @@ Production installs run on **Alpine Linux** with nginx + PHP-FPM 8.4 at `/var/ww
 7. Fixes ownership and permissions of `storage`, `bootstrap/cache`, `public`; `storage:link`.
 8. `migrate --force`, `passport:keys` (only when `storage/oauth-private.key` is missing), `db:seed --class=RolesAndPermissionsSeeder --force`, `permission:cache-reset`, config/route/view cache, `optimize`.
 9. Raises PHP and nginx upload limits (300 MB) and memory (1536 MB), sets larger FastCGI buffers, then `nginx -t && rc-service nginx reload`.
+10. Switches time sync from `ntpd` (found crashed on shop VMs) to `chrony` (once).
+11. Installs or updates **turbo-agent** with `scripts/install-turbo-agent.sh` (skipped when `MANAGE_OPERATIONS_URL` is not in `.env`; a failure never fails the deploy).
+
+Each part prints a marker line `::step:: <key> <label>`. When manage_operations runs the update through turbo-agent, these markers become the step list on its live update page; run by hand they are plain output.
 
 `refresh.sh` clears caches, rebuilds the frontend and restarts PHP-FPM and nginx without pulling.
+
+## turbo-agent
+
+turbo-agent is a small Go service (source in the `manage_operations` repository, `agent/`) that lets manage_operations update the POS live instead of calling `/api/management/deploy` through the Cloudflare tunnel, which timed out after about 100 seconds while `deploy.sh` kept running.
+
+- `scripts/install-turbo-agent.sh` downloads the pinned version, checks its pinned SHA-256, installs `/usr/local/bin/turbo-agent` and the OpenRC service `turbo-agent` (runlevel `default`) and starts it. To ship a new agent version, change `AGENT_VERSION` and `AGENT_SHA256` there.
+- On first start it reads `MANAGE_OPERATIONS_URL`, `APP_ID` and `MANAGEMENT_SECRET_KEY` from `.env` and enrolls itself with manage_operations; no code is typed on the VM.
+- It only makes outbound HTTPS requests to manage_operations (status every 60 s, command check every 2 s) and runs only commands signed by manage_operations.
+- Files: config `/etc/turbo-agent/config.json`, state `/var/lib/turbo-agent/`, log `/var/log/turbo-agent.log`. Check with `turbo-agent status` and `rc-service turbo-agent status`.
+- When the agent runs an update it sets `TURBO_AGENT=1`; the install script then only replaces the binary, and the agent restarts itself after reporting the result.
+- The old `/api/management/deploy` endpoint still works for shops without the agent.
 
 ## Nginx FastCGI buffers
 

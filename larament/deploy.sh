@@ -7,6 +7,8 @@ git reset --hard
 
 git pull
 
+echo "::step:: system تحديث حزم النظام"
+
 if [ ! -x /usr/local/bin/wkhtmltoimage ]; then
 
     if [ -f ./wkhtmltoimage ]; then
@@ -127,10 +129,13 @@ if [ -f .env ]; then
   fi
 fi
 
+echo "::step:: composer تثبيت حزم PHP"
 echo "📦 Installing Dependencies..."
 composer install --no-dev --optimize-autoloader --no-interaction
+echo "::step:: frontend بناء الواجهة"
 npm install && npm run build
 
+echo "::step:: permissions ضبط صلاحيات الملفات"
 # --- PERMISSIONS SECTION ---
 echo "🔐 Setting Laravel Permissions for Filament..."
 
@@ -152,11 +157,13 @@ chmod -R 775 storage bootstrap/cache public
 # 4. Create the symbolic link for storage if it doesn't exist
 php artisan storage:link --force
 
+echo "::step:: migrate تحديث قاعدة البيانات"
 # --- Optimization ---
 php artisan migrate --force
 # OAuth signing keys for the AI assistant (MCP); created once, kept across deploys.
 [ -f storage/oauth-private.key ] || php artisan passport:keys --no-interaction
 php artisan db:seed --class=RolesAndPermissionsSeeder --force
+echo "::step:: cache تجهيز الذاكرة المؤقتة"
 php artisan permission:cache-reset
 php artisan config:cache
 php artisan route:cache
@@ -165,6 +172,7 @@ php artisan cache:clear
 php artisan optimize:clear
 php artisan optimize
 
+echo "::step:: server ضبط إعدادات PHP وNginx"
 echo "🔧 Configuring PHP 8.4 and Nginx Limits (Upload/Post: 300MB, Memory: 1536MB)..."
 
 PHP_INI="/etc/php84/php.ini"
@@ -200,3 +208,21 @@ if [ -f /etc/nginx/nginx.conf ]; then
 
   nginx -t && rc-service nginx reload
 fi
+
+echo "::step:: services ضبط الساعة وبرنامج الإدارة"
+# Keep the clock synced: ntpd was found crashed on shop VMs; chrony is the Alpine default.
+if ! rc-update show default | grep -q chronyd; then
+  echo "⏱ Switching time sync from ntpd to chrony..."
+  if apk add chrony; then
+    rc-service ntpd stop 2>/dev/null || true
+    rc-update del ntpd default 2>/dev/null || true
+    rc-update add chronyd default
+    rc-service chronyd start || true
+  else
+    echo "Warning: could not install chrony, time sync unchanged"
+  fi
+fi
+
+# turbo-agent: live updates from manage_operations (and cloud backup later).
+# A failure here never fails the deploy.
+sh scripts/install-turbo-agent.sh || echo "Warning: turbo-agent install failed (see above)"
