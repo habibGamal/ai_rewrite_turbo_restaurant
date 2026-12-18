@@ -32,6 +32,7 @@ turbo-agent is a small Go service (source in the `manage_operations` repository,
 - Files: config `/etc/turbo-agent/config.json`, state `/var/lib/turbo-agent/`, log `/var/log/turbo-agent.log`. Check with `turbo-agent status` and `rc-service turbo-agent status`.
 - When the agent runs an update it sets `TURBO_AGENT=1`; the install script then only replaces the binary, and the agent restarts itself after reporting the result.
 - The old `/api/management/deploy` endpoint still works for shops without the agent.
+- Since 0.2.0 the agent also runs the cloud backup when manage_operations turns it on: every 30 minutes it closes the MariaDB binary log (only `turbo_db`), sends it as a piece and keeps the server's receipt in `/var/lib/turbo-agent/backup-ledger.json`. Turning backup on writes `/etc/my.cnf.d/turbo-backup.cnf`; MariaDB is restarted to apply it during the next update (step `db_config`) or by the «إعادة تشغيل قاعدة البيانات لتفعيل النسخ» command. Local binary logs are deleted only 7 days after their receipt.
 
 ## Nginx FastCGI buffers
 
