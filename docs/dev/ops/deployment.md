@@ -33,6 +33,7 @@ turbo-agent is a small Go service (source in the `manage_operations` repository,
 - When the agent runs an update it sets `TURBO_AGENT=1`; the install script then only replaces the binary, and the agent restarts itself after reporting the result.
 - The old `/api/management/deploy` endpoint still works for shops without the agent.
 - Since 0.2.0 the agent also runs the cloud backup when manage_operations turns it on: every 30 minutes it closes the MariaDB binary log (only `turbo_db`), sends it as a piece and keeps the server's receipt in `/var/lib/turbo-agent/backup-ledger.json`. Turning backup on writes `/etc/my.cnf.d/turbo-backup.cnf`; MariaDB is restarted to apply it during the next update (step `db_config`) or by the «إعادة تشغيل قاعدة البيانات لتفعيل النسخ» command. Local binary logs are deleted only 7 days after their receipt.
+- Since 0.3.0 it also makes a full copy of `turbo_db` and of `storage/app` + `storage/logs/shifts` when backup starts and then every 7 days at 03:00, uploaded in resumable 8 MB chunks; manage_operations keeps the last 4 copies, a live shadow database and builds restore files for any moment in the last ~4 weeks. «استعادة إلى المتجر» in manage_operations replaces `turbo_db` on the shop (maintenance mode, a safety dump in `/var/lib/turbo-agent/restore-safety/` first, automatic rollback if the import fails).
 
 ## Nginx FastCGI buffers
 
