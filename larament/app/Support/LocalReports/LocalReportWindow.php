@@ -1,0 +1,269 @@
+<?php
+
+namespace App\Support\LocalReports;
+
+use App\Enums\OptionalFeature;
+use App\Models\Shift;
+use App\Services\FeatureService;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Throwable;
+
+/**
+ * God-mode «قصر التقارير على الشهر الحالي داخل الشبكة المحلية».
+ *
+ * When the feature is on, a request that did not come through the shop's
+ * public Cloudflare address (localturbo.system, a LAN IP, anything else)
+ * sees report data from the start of the current month only. Filters are
+ * clamped silently: no notice, no error, the date fields simply hold dates
+ * inside the month.
+ *
+ * Requests through the tunnel are recognised by Cloudflare's
+ * CF-Connecting-IP header, or by a Host equal to the public APP_URL /
+ * APP_EXTERNAL_URL host. Console, queue and test code without an HTTP
+ * request is never restricted.
+ */
+final class LocalReportWindow
+{
+    private const REQUEST_ATTRIBUTE = 'local_report_window.restricted';
+
+    /** Filter keys that hold the first day of a period. */
+    private const START_KEYS = ['startDate', 'from', 'created_from'];
+
+    /** Filter keys that hold the last day of a period. */
+    private const END_KEYS = ['endDate', 'to', 'created_until'];
+
+    /** Report filters whose value is one shift id. */
+    private const SHIFT_KEYS = ['shift_id'];
+
+    /** Report filters whose value is a list of shift ids. */
+    private const SHIFT_LIST_KEYS = ['shifts'];
+
+    /** Comparison selects that would reach before the window. */
+    private const COMPARE_KEYS = ['compareTo'];
+
+    public static function isRestricted(): bool
+    {
+        if (! app()->bound('request')) {
+            return false;
+        }
+
+        $request = request();
+
+        if ($request->attributes->has(self::REQUEST_ATTRIBUTE)) {
+            return (bool) $request->attributes->get(self::REQUEST_ATTRIBUTE);
+        }
+
+        $restricted = self::featureEnabled() && ! self::cameThroughPublicUrl($request);
+        $request->attributes->set(self::REQUEST_ATTRIBUTE, $restricted);
+
+        return $restricted;
+    }
+
+    /** Forget the cached decision (tests switch the feature mid-request). */
+    public static function flush(): void
+    {
+        if (app()->bound('request')) {
+            request()->attributes->remove(self::REQUEST_ATTRIBUTE);
+        }
+    }
+
+    public static function cameThroughPublicUrl(Request $request): bool
+    {
+        if (filled($request->headers->get('CF-Connecting-IP'))) {
+            return true;
+        }
+
+        $host = strtolower((string) $request->getHost());
+
+        return $host !== '' && in_array($host, self::publicHosts(), true);
+    }
+
+    /**
+     * Hosts of APP_URL / APP_EXTERNAL_URL that are real public domains.
+     *
+     * @return list<string>
+     */
+    public static function publicHosts(): array
+    {
+        $hosts = [];
+
+        foreach ([config('app.url'), config('app.external_url')] as $url) {
+            $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+
+            if ($host === '' || self::isLocalHost($host)) {
+                continue;
+            }
+
+            $hosts[] = $host;
+        }
+
+        return array_values(array_unique($hosts));
+    }
+
+    public static function isLocalHost(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        if ($host === 'localhost' || ! str_contains($host, '.') || filter_var($host, FILTER_VALIDATE_IP)) {
+            return true;
+        }
+
+        foreach (['.system', '.local', '.localhost', '.lan', '.internal', '.home', '.test'] as $suffix) {
+            if (str_ends_with($host, $suffix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** First moment the restricted viewer may see. */
+    public static function start(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->startOfMonth();
+    }
+
+    /**
+     * Clamp a report's filters to the window. Returns the array unchanged
+     * when the request is not restricted.
+     *
+     * @param  array<string, mixed>|null  $filters
+     * @return array<string, mixed>|null
+     */
+    public static function clampFilters(?array $filters): ?array
+    {
+        if ($filters === null || ! self::isRestricted()) {
+            return $filters;
+        }
+
+        $min = self::start()->toDateString();
+
+        foreach ([...self::START_KEYS, ...self::END_KEYS] as $key) {
+            if (array_key_exists($key, $filters) && filled($filters[$key])) {
+                $filters[$key] = self::clampDate($filters[$key], $min);
+            }
+        }
+
+        foreach (self::SHIFT_LIST_KEYS as $key) {
+            if (array_key_exists($key, $filters) && is_array($filters[$key])) {
+                $filters[$key] = self::allowedShiftIds($filters[$key]);
+            }
+        }
+
+        foreach (self::SHIFT_KEYS as $key) {
+            if (array_key_exists($key, $filters) && filled($filters[$key])) {
+                $filters[$key] = self::allowedShiftIds([$filters[$key]]) === [] ? null : $filters[$key];
+            }
+        }
+
+        foreach (self::COMPARE_KEYS as $key) {
+            if (array_key_exists($key, $filters)) {
+                $filters[$key] = 'none';
+            }
+        }
+
+        return $filters;
+    }
+
+    /** Clamp one date value; the original type (string) is kept. */
+    public static function clampDate(mixed $value, ?string $min = null): mixed
+    {
+        if (! self::isRestricted() || blank($value) || ! is_string($value)) {
+            return $value;
+        }
+
+        $min ??= self::start()->toDateString();
+
+        try {
+            $date = CarbonImmutable::parse($value);
+        } catch (Throwable) {
+            return $min;
+        }
+
+        return $date->toDateString() < $min ? $min : $value;
+    }
+
+    /**
+     * Keep only the shifts that started inside the window.
+     *
+     * @param  array<int|string, mixed>  $shiftIds
+     * @return list<mixed>
+     */
+    public static function allowedShiftIds(array $shiftIds): array
+    {
+        $shiftIds = array_values(array_filter($shiftIds, fn ($id): bool => filled($id)));
+
+        if ($shiftIds === [] || ! self::isRestricted()) {
+            return $shiftIds;
+        }
+
+        $allowed = Shift::query()
+            ->whereIn('id', array_map('intval', $shiftIds))
+            ->where('start_at', '>=', self::start())
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return array_values(array_filter($shiftIds, fn ($id): bool => in_array((int) $id, $allowed, true)));
+    }
+
+    /**
+     * Limit a query to rows on or after the window's start.
+     *
+     * @template TBuilder of Builder
+     *
+     * @param  TBuilder  $query
+     * @return TBuilder
+     */
+    public static function scope(Builder $query, string $column = 'created_at'): Builder
+    {
+        if (self::isRestricted()) {
+            $query->where($column, '>=', self::start());
+        }
+
+        return $query;
+    }
+
+    /** Minimum date for report date pickers (null = no limit). */
+    public static function minDate(): ?string
+    {
+        return self::isRestricted() ? self::start()->toDateString() : null;
+    }
+
+    /**
+     * Drop period presets that lie wholly before the window.
+     *
+     * @param  array<string, string>  $options
+     * @return array<string, string>
+     */
+    public static function presetOptions(array $options): array
+    {
+        if (! self::isRestricted()) {
+            return $options;
+        }
+
+        $min = self::start();
+        $hidden = ['last_month', 'last_3_months', 'this_year', 'custom_month'];
+
+        if (CarbonImmutable::now()->subDay()->lessThan($min)) {
+            $hidden[] = 'yesterday';
+        }
+
+        if (CarbonImmutable::now()->subWeek()->endOfWeek()->lessThan($min)) {
+            $hidden[] = 'last_week';
+        }
+
+        return array_diff_key($options, array_flip($hidden));
+    }
+
+    private static function featureEnabled(): bool
+    {
+        try {
+            return app(FeatureService::class)->isEnabled(OptionalFeature::LOCAL_REPORTS_CURRENT_MONTH);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+}

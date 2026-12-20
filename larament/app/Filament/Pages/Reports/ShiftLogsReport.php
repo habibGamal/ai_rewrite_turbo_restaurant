@@ -10,6 +10,7 @@ use App\Models\Shift;
 use App\Models\Terminal;
 use App\Orders\PaymentMethodCatalog;
 use App\Services\Reports\ReportTerminalScope;
+use App\Support\LocalReports\LocalReportWindow;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -65,6 +66,7 @@ class ShiftLogsReport extends Page implements HasForms
 
                                 return Shift::with('user')
                                     ->when($terminalId !== null, fn ($query) => $query->whereHas('terminalSessions', fn ($sessions) => $sessions->where('terminal_id', $terminalId)))
+                                    ->when(LocalReportWindow::isRestricted(), fn ($query) => LocalReportWindow::scope($query, 'start_at'))
                                     ->orderBy('start_at', 'desc')
                                     ->get()
                                     ->mapWithKeys(function ($shift) {

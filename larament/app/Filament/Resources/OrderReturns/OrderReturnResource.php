@@ -9,6 +9,7 @@ use App\Filament\Resources\OrderReturns\RelationManagers\ReturnedItemsRelationMa
 use App\Filament\Traits\BelongsToModule;
 use App\Models\OrderReturn;
 use App\Orders\PaymentMethodCatalog;
+use App\Support\LocalReports\LocalReportWindow;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\IconEntry;
@@ -52,6 +53,8 @@ class OrderReturnResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            // God-mode local-network window: only this month's rows over the LAN.
+            ->modifyQueryUsing(fn ($query) => LocalReportWindow::scope($query, $query->qualifyColumn('created_at')))
             ->columns([
                 TextColumn::make('id')
                     ->label('رقم المرتجع')

@@ -9,6 +9,7 @@ use App\Filament\Widgets\ShiftMoney\ShiftMoneySummaryStats;
 use App\Models\Shift;
 use App\Services\FeatureService;
 use App\Services\ShiftMoneyService;
+use App\Support\LocalReports\LocalReportWindow;
 use App\Terminals\UserTerminalLock;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -126,10 +127,10 @@ class ShiftMoneyPage extends BaseDashboard
     {
         $lockedTerminalId = UserTerminalLock::forUser();
 
-        return Shift::query()->when(
+        return LocalReportWindow::scope(Shift::query()->when(
             $lockedTerminalId !== null,
             fn (Builder $query) => $query->whereHas('terminalSessions', fn (Builder $sessions) => $sessions->where('terminal_id', $lockedTerminalId)),
-        );
+        ), 'start_at');
     }
 
     public static function shiftLabel(Shift $shift): string
