@@ -3,6 +3,7 @@
 namespace App\Modules;
 
 use App\Enums\OptionalFeature;
+use App\Filament\Pages\CloudBackupPage;
 use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\Reports\CustomFeesReport;
 use App\Filament\Pages\Reports\EquipmentReport;
@@ -51,6 +52,7 @@ final class ModuleScreens
             TaxRules::class => OptionalFeature::TAX_RULES,
             TaxReport::class => OptionalFeature::TAX_RULES,
             CaptainDeviceResource::class => OptionalFeature::CAPTAIN_MODE,
+            CloudBackupPage::class => OptionalFeature::CLOUD_BACKUP,
         ];
     }
 

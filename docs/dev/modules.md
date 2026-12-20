@@ -79,6 +79,7 @@ Disabling a module or feature can be blocked while it still has open data, throu
 | AI assistant («المساعد الذكي») | `feature_ai_assistant_enabled` | The remote MCP server at `/mcp/pos` and its admin pages, `use_ai_assistant`. See [AI assistant](/dev/ai-mcp). |
 | AI direct queries | `feature_ai_queries_enabled` | `run_readonly_query` + `describe_data_model` MCP tools on `ai_*` views, admins and vendor only. |
 | Captain mode («وضع الكابتن») | `feature_captain_mode_enabled` | Captain stations (devices marked from the cashier screen), the locked cashier screen, badge login per action, `captain.manage_devices`, the «أجهزة الكابتن» admin list and the `captain_idle_minutes` setting. See [Captain mode](/dev/captain-mode). |
+| Cloud backup («النسخ الاحتياطي السحابي») | `feature_cloud_backup_enabled` | Vendor-only page `CloudBackupPage` (`/admin/cloud-backup`, ability `vendor.console` plus the flag; answers 404 while off, 403 for non-vendors) that drives the turbo-agent local API through `App\Services\CloudBackup\TurboAgentClient`. See [Deployment](/dev/ops/deployment#turbo-agent). |
 
 Every feature is **off on a fresh install**. The upgrade migrations that introduced deferred payment, returns and closed-shift edits switched them on only for installs that already used them. While a feature is off its screens answer 404 (`ModuleScreens`), its permissions are denied for everyone and hidden on the Roles screen, and its parts disappear from the POS, reports, exports and receipts. Recorded data is never deleted and still counts in totals.
 

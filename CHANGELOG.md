@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added the vendor-only page «النسخ الاحتياطي السحابي» (`App\Filament\Pages\CloudBackupPage`, `/admin/cloud-backup`) behind the new flag `OptionalFeature::CLOUD_BACKUP` (off by default, switched in the vendor console): shows the turbo-agent backup status and sends enable / disable / back-up-now / check-now through its local API (`App\Services\CloudBackup\TurboAgentClient`, backup protocol v1.3 section 9.2; config `services.turbo_agent`). Restore stays in manage_operations. See `docs/guide/cloud-backup.md` and `docs/dev/ops/deployment.md`.
 - Updated turbo-agent to 0.3.0: weekly full copies (database and files), shadow database and restore to the shop, controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Updated turbo-agent to 0.2.0, which adds the 30-minute cloud backup of `turbo_db` (binary log pieces with receipts) controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Added turbo-agent install to `deploy.sh` (`larament/scripts/install-turbo-agent.sh`, pinned version and SHA-256, OpenRC service) so manage_operations can run POS updates live and see every step, `::step::` marker lines in `deploy.sh` for its step list, and a one-time switch from `ntpd` to `chrony` for clock sync. See `docs/dev/ops/deployment.md`.

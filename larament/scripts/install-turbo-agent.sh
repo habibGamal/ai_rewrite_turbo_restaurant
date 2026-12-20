@@ -4,8 +4,8 @@
 # Pinned version + SHA-256: a download that does not match is never installed.
 set -e
 
-AGENT_VERSION="0.3.0"
-AGENT_SHA256="b6b9d13d3a1e53d69c0237d5546d184f6d6794b88dedc12568399ea427d348d0"
+AGENT_VERSION="0.4.0"
+AGENT_SHA256="7429a52b9acdfb471311588102104aa0b615d289e446a54da1a9bcda3412b417"
 AGENT_URL="https://raw.githubusercontent.com/habibGamal/manage_operations/master/agent/dist/turbo-agent-${AGENT_VERSION}-linux-amd64"
 BIN=/usr/local/bin/turbo-agent
 INIT=/etc/init.d/turbo-agent

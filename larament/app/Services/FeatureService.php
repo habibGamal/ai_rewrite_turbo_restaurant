@@ -124,6 +124,11 @@ class FeatureService
         return $this->isEnabled(OptionalFeature::CAPTAIN_MODE);
     }
 
+    public function cloudBackupEnabled(): bool
+    {
+        return $this->isEnabled(OptionalFeature::CLOUD_BACKUP);
+    }
+
     public function deferredPaymentEnabled(): bool
     {
         return $this->isEnabled(OptionalFeature::DEFERRED_PAYMENT);
