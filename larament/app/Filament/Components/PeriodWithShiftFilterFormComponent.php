@@ -3,6 +3,7 @@
 namespace App\Filament\Components;
 
 use App\Models\Shift;
+use App\Support\LocalReports\LocalReportWindow;
 use App\Terminals\UserTerminalLock;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -42,6 +43,7 @@ class PeriodWithShiftFilterFormComponent
                                     $lockedTerminalId !== null,
                                     fn ($query) => $query->whereHas('terminalSessions', fn ($q) => $q->where('terminal_id', $lockedTerminalId))
                                 )
+                                ->when(LocalReportWindow::isRestricted(), fn ($query) => LocalReportWindow::scope($query, 'start_at'))
                                 ->orderBy('start_at', 'desc')
                                 ->get()
                                 ->mapWithKeys(function ($shift) {
@@ -67,7 +69,7 @@ class PeriodWithShiftFilterFormComponent
                 ->schema([
                     Select::make('presetPeriod')
                         ->label('فترات محددة مسبقاً')
-                        ->options([
+                        ->options(fn (): array => LocalReportWindow::presetOptions([
                             'today' => 'اليوم',
                             'yesterday' => 'أمس',
                             'last_7_days' => 'آخر 7 أيام',
@@ -78,7 +80,7 @@ class PeriodWithShiftFilterFormComponent
                             'last_month' => 'الشهر الماضي',
                             'this_year' => 'هذا العام',
                             'custom' => 'فترة مخصصة',
-                        ])
+                        ]))
                         ->default($defaultPeriod)
                         ->live()
                         ->afterStateUpdated(function (callable $set, $state) {
@@ -124,12 +126,14 @@ class PeriodWithShiftFilterFormComponent
                         }),
                     DatePicker::make('startDate')
                         ->label('تاريخ البداية')
+                        ->minDate(fn (): ?string => LocalReportWindow::minDate())
                         ->default(now()->subDays($defaultDaysBack)->startOfDay())
                         ->maxDate(now())
                         ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')
                         ->live(),
                     DatePicker::make('endDate')
                         ->label('تاريخ النهاية')
+                        ->minDate(fn (): ?string => LocalReportWindow::minDate())
                         ->default(now()->endOfDay())
                         ->maxDate(now())
                         ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')

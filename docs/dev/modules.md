@@ -80,10 +80,23 @@ Disabling a module or feature can be blocked while it still has open data, throu
 | AI direct queries | `feature_ai_queries_enabled` | `run_readonly_query` + `describe_data_model` MCP tools on `ai_*` views, admins and vendor only. |
 | Captain mode («وضع الكابتن») | `feature_captain_mode_enabled` | Captain stations (devices marked from the cashier screen), the locked cashier screen, badge login per action, `captain.manage_devices`, the «أجهزة الكابتن» admin list and the `captain_idle_minutes` setting. See [Captain mode](/dev/captain-mode). |
 | Cloud backup («النسخ الاحتياطي السحابي») | `feature_cloud_backup_enabled` | Vendor-only page `CloudBackupPage` (`/admin/cloud-backup`, ability `vendor.console` plus the flag; answers 404 while off, 403 for non-vendors) that drives the turbo-agent local API through `App\Services\CloudBackup\TurboAgentClient`. See [Deployment](/dev/ops/deployment#turbo-agent). |
+| Local reports limited to this month («قصر التقارير على الشهر الحالي داخل الشبكة المحلية») | `feature_local_reports_current_month_enabled` | Reports opened over the local network (`localturbo.system`, a LAN IP, any host that is not the public address) only reach the current month, with no notice. See [below](#local-reports-limited-to-this-month). |
 
 Every feature is **off on a fresh install**. The upgrade migrations that introduced deferred payment, returns and closed-shift edits switched them on only for installs that already used them. While a feature is off its screens answer 404 (`ModuleScreens`), its permissions are denied for everyone and hidden on the Roles screen, and its parts disappear from the POS, reports, exports and receipts. Recorded data is never deleted and still counts in totals.
 
 The cashier reads features through the Inertia shared prop `features` (for example `features.variants`, `features.multi_terminal`).
+
+### Local reports limited to this month
+
+`App\Support\LocalReports\LocalReportWindow` decides per request. A request counts as **public** when it carries Cloudflare's `CF-Connecting-IP` header (every request through the tunnel does) or its host equals the host of `APP_URL` / `APP_EXTERNAL_URL` when that host is a real domain (`localhost`, IPs and `.system`, `.local`, `.lan`, `.test`… never count). With the feature on, every other request is restricted. Console, queue jobs and code without a request are never restricted.
+
+While restricted, nothing tells the user. Instead:
+
+- `ClampReportFiltersHook` (a Livewire component hook registered in `AppServiceProvider`) clamps the `filters` of every page using Filament's `HasFilters`, plus `data`, `startDate`, `endDate` and `shifts` on components under `\Reports\` or `\ShiftMoney\`, on hydrate, before every call and before render. Dates before the 1st of the month become the 1st, shifts that started earlier are dropped, `shift_id` of an older shift becomes empty and `compareTo` becomes `none` (a comparison would reach last month). Widgets get the clamped values through `pageFilters`; exports and header actions read them too.
+- The shared period forms (`PeriodFilterFormComponent`, `PeriodWithShiftFilterFormComponent`, `DailyComparisonFilterFormComponent`) set the date pickers' minimum to the 1st and hide presets wholly before it (`last_month`, `last_3_months`, `this_year`, `custom_month`, and `yesterday` / `last_week` early in the month). Shift pickers on the period forms, shift logs and the shift money page list only this month's shifts.
+- The orders, expenses and order returns lists show only rows created this month (`LocalReportWindow::scope()`).
+
+Not covered: the AI assistant / MCP, the cashier (Inertia) screens and inventory reports with no period (stock levels). Tests: `tests/Feature/LocalReports/LocalReportWindowTest.php`.
 
 ## Wording
 

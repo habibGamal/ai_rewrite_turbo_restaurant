@@ -53,6 +53,7 @@ use App\Services\FeatureService;
 use App\Services\Reports\ReportTerminalScope;
 use App\Services\SettingsService;
 use App\Services\Tax\TaxRuleResolver;
+use App\Support\LocalReports\ClampReportFiltersHook;
 use App\Sync\SyncOutboxObserver;
 use App\Terminals\TerminalSessionResolver;
 use Devletes\FilamentPinnableNavigation\Support\Navigation\PanelNavigationBuilder;
@@ -74,6 +75,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 class AppServiceProvider extends ServiceProvider
@@ -118,6 +120,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // God-mode: report filters reached over the local network stay inside the current month.
+        Livewire::componentHook(ClampReportFiltersHook::class);
+
         Vite::prefetch(concurrency: 3);
 
         // Settings are remembered for one request or job only (SettingsService::get).

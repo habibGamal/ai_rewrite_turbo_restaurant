@@ -26,6 +26,7 @@ enum OptionalFeature: string
     case TAX_RULES = 'feature_tax_rules_enabled';
     case CAPTAIN_MODE = 'feature_captain_mode_enabled';
     case CLOUD_BACKUP = 'feature_cloud_backup_enabled';
+    case LOCAL_REPORTS_CURRENT_MONTH = 'feature_local_reports_current_month_enabled';
 
     public function settingKey(): SettingKey
     {
@@ -50,6 +51,7 @@ enum OptionalFeature: string
             self::TAX_RULES => SettingKey::FEATURE_TAX_RULES_ENABLED,
             self::CAPTAIN_MODE => SettingKey::FEATURE_CAPTAIN_MODE_ENABLED,
             self::CLOUD_BACKUP => SettingKey::FEATURE_CLOUD_BACKUP_ENABLED,
+            self::LOCAL_REPORTS_CURRENT_MONTH => SettingKey::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED,
         };
     }
 
@@ -100,6 +102,7 @@ enum OptionalFeature: string
             self::TAX_RULES => 'tax_rules',
             self::CAPTAIN_MODE => 'captain_mode',
             self::CLOUD_BACKUP => 'cloud_backup',
+            self::LOCAL_REPORTS_CURRENT_MONTH => 'local_reports_current_month',
         };
     }
 
@@ -168,6 +171,7 @@ enum OptionalFeature: string
             self::CAPTAIN_MODE => [
                 'captain.manage_devices',
             ],
+            self::LOCAL_REPORTS_CURRENT_MONTH => [],
             self::PRODUCT_BARCODES => [],
             self::CLOUD_BACKUP => [],
             self::TAX_RULES => [
@@ -225,6 +229,7 @@ enum OptionalFeature: string
             self::TAX_RULES => 'ميزة الضرائب المخصصة غير مفعلة حالياً.',
             self::CAPTAIN_MODE => 'ميزة وضع الكابتن غير مفعلة حالياً.',
             self::CLOUD_BACKUP => 'ميزة النسخ الاحتياطي السحابي غير مفعلة حالياً.',
+            self::LOCAL_REPORTS_CURRENT_MONTH => 'ميزة قصر التقارير المحلية على الشهر الحالي غير مفعلة حالياً.',
         };
     }
 
@@ -269,6 +274,7 @@ enum OptionalFeature: string
             'tax_rules' => self::TAX_RULES,
             'captain_mode' => self::CAPTAIN_MODE,
             'cloud_backup' => self::CLOUD_BACKUP,
+            'local_reports_current_month' => self::LOCAL_REPORTS_CURRENT_MONTH,
             default => null,
         };
     }
