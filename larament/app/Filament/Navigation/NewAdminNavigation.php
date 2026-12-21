@@ -5,6 +5,7 @@ namespace App\Filament\Navigation;
 use App\Filament\Pages\AiAssistant\AiConnections;
 use App\Filament\Pages\AiAssistant\AiToolCallLog;
 use App\Filament\Pages\AllProducts;
+use App\Filament\Pages\CloudBackupPage;
 use App\Filament\Pages\CompaniesAccounts;
 use App\Filament\Pages\ExcelImport;
 use App\Filament\Pages\HistoryImport;
@@ -304,6 +305,7 @@ final class NewAdminNavigation
             SetupWizard::class => ['group' => $support, 'label' => 'معالج الإعداد', 'sort' => 2],
             HistoryImport::class => ['group' => $support, 'label' => 'استيراد سجل الطلبات القديم', 'sort' => 3],
             ShiftTransferTools::class => ['group' => $support, 'label' => 'تقسيم الورديات ونقل الطلبات', 'sort' => 4],
+            CloudBackupPage::class => ['group' => $support, 'label' => 'النسخ الاحتياطي السحابي', 'sort' => 5],
         ];
 
         // The reports are reached from the hub (ReportCatalog); their pages and routes stay.

@@ -761,6 +761,11 @@
                     "sort": 101
                 },
                 {
+                    "key": "page:AppFilamentPagesCloudBackupPage",
+                    "label": "النسخ الاحتياطي السحابي",
+                    "sort": 102
+                },
+                {
                     "key": "page:AppFilamentPagesHistoryImport",
                     "label": "استيراد سجل الطلبات القديم",
                     "sort": 102

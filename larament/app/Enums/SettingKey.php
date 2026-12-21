@@ -57,6 +57,7 @@ enum SettingKey: string
     case FEATURE_PRODUCT_BARCODES_ENABLED = 'feature_product_barcodes_enabled';
     case FEATURE_TAX_RULES_ENABLED = 'feature_tax_rules_enabled';
     case FEATURE_CAPTAIN_MODE_ENABLED = 'feature_captain_mode_enabled';
+    case FEATURE_CLOUD_BACKUP_ENABLED = 'feature_cloud_backup_enabled';
     case FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED = 'feature_local_reports_current_month_enabled';
     case PURCHASE_BARCODE_PREFIX = 'purchase_barcode_prefix';
     case PURCHASE_BARCODE_DIGITS = 'purchase_barcode_digits';
@@ -143,6 +144,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'false',
             self::FEATURE_TAX_RULES_ENABLED => 'false',
             self::FEATURE_CAPTAIN_MODE_ENABLED => 'false',
+            self::FEATURE_CLOUD_BACKUP_ENABLED => 'false',
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => 'false',
             self::PURCHASE_BARCODE_PREFIX => '',
             self::PURCHASE_BARCODE_DIGITS => '4',
@@ -218,6 +220,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_TAX_RULES_ENABLED => self::storedBooleanRules(),
             self::FEATURE_CAPTAIN_MODE_ENABLED => self::storedBooleanRules(),
+            self::FEATURE_CLOUD_BACKUP_ENABLED => self::storedBooleanRules(),
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => self::storedBooleanRules(),
             self::PURCHASE_BARCODE_PREFIX => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]*$/'],
             self::PURCHASE_BARCODE_DIGITS => ['required', 'integer', 'min:1', 'max:12'],
@@ -292,6 +295,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'إظهار باركود الأصناف في التقارير وشاشات الكاشير',
             self::FEATURE_TAX_RULES_ENABLED => 'ضرائب مخصصة حسب الفئة ونوع الطلب',
             self::FEATURE_CAPTAIN_MODE_ENABLED => 'وضع الكابتن',
+            self::FEATURE_CLOUD_BACKUP_ENABLED => 'النسخ الاحتياطي السحابي',
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => 'قصر التقارير على الشهر الحالي داخل الشبكة المحلية',
             self::PURCHASE_BARCODE_PREFIX => 'بادئة الباركود المولد',
             self::PURCHASE_BARCODE_DIGITS => 'عدد أرقام المسلسل',
@@ -367,6 +371,7 @@ enum SettingKey: string
             self::FEATURE_TAX_RULES_ENABLED => 'يتيح تحديد نسبة ضريبة لكل مجموعة من الفئات وأنواع الطلبات، مثل 14% على المعجنات في الصالة.',
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => 'عند التفعيل، من يفتح التقارير من الشبكة المحلية (localturbo.system أو عنوان IP داخلي) يرى بيانات الشهر الحالي فقط دون أي تنبيه، ومن يفتحها عبر الرابط العام للمحل (APP_URL عبر Cloudflare) يرى كل الفترات.',
             self::FEATURE_CAPTAIN_MODE_ENABLED => 'يتيح تحديد أجهزة (مثل تابلت الصالة) تعرض شاشة الكاشير دون تسجيل دخول، وتطلب رمز البادج قبل كل إجراء، ثم تُنهي جلسة الموظف عند العودة إلى الشاشة.',
+            self::FEATURE_CLOUD_BACKUP_ENABLED => 'يتيح صفحة في لوحة الدعم الفني لتشغيل النسخ الاحتياطي السحابي لقاعدة البيانات وإيقافه ومتابعة حالته عبر برنامج النسخ الاحتياطي المثبت على هذا الجهاز.',
             self::PURCHASE_BARCODE_PREFIX => 'حروف أو أرقام اختيارية قبل المسلسل (مثال: CL يعطي CL0001). اتركها فارغة لباركود أرقام فقط.',
             self::PURCHASE_BARCODE_DIGITS => 'يُكمل المسلسل بأصفار على اليسار لهذا العدد (4 تعني 0001).',
             self::PURCHASE_BARCODE_NEXT_NUMBER => 'رقم أول باركود سيتم توليده. يزيد تلقائياً بعد كل توليد، والأرقام المستخدمة بالفعل يتم تخطيها.',
@@ -440,6 +445,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => 'تفعيل',
             self::FEATURE_TAX_RULES_ENABLED => 'تفعيل',
             self::FEATURE_CAPTAIN_MODE_ENABLED => 'تفعيل',
+            self::FEATURE_CLOUD_BACKUP_ENABLED => 'تفعيل',
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => 'تفعيل',
             self::PURCHASE_BARCODE_PREFIX => 'بدون بادئة',
             self::PURCHASE_BARCODE_DIGITS => '4',
@@ -504,6 +510,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_TAX_RULES_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_CAPTAIN_MODE_ENABLED => self::isStoredBoolean($value),
+            self::FEATURE_CLOUD_BACKUP_ENABLED => self::isStoredBoolean($value),
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => self::isStoredBoolean($value),
             self::PURCHASE_BARCODE_PREFIX => $value === null || (is_string($value) && preg_match('/^[A-Za-z0-9]{0,10}$/', $value) === 1),
             self::PURCHASE_BARCODE_DIGITS => self::isIntInRange($value, 1, 12),
@@ -558,6 +565,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED,
             self::FEATURE_TAX_RULES_ENABLED,
             self::FEATURE_CAPTAIN_MODE_ENABLED,
+            self::FEATURE_CLOUD_BACKUP_ENABLED,
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED,
             self::SETUP_COMPLETED => true,
@@ -586,6 +594,7 @@ enum SettingKey: string
             self::FEATURE_PRODUCT_BARCODES_ENABLED => true,
             self::FEATURE_TAX_RULES_ENABLED => true,
             self::FEATURE_CAPTAIN_MODE_ENABLED => true,
+            self::FEATURE_CLOUD_BACKUP_ENABLED => true,
             self::FEATURE_LOCAL_REPORTS_CURRENT_MONTH_ENABLED => true,
             self::FEATURE_TERMINAL_SEPARATION_ENABLED => true,
             default => false,

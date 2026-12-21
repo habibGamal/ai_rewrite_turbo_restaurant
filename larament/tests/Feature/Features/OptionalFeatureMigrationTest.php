@@ -45,6 +45,7 @@ it('defaults all four optional feature flags to false on a fresh install and rol
             'feature_document_barcodes_enabled' => false,
             'feature_deferred_payment_enabled' => false,
             'feature_returns_enabled' => false,
+            'feature_direct_item_returns_enabled' => false,
             'feature_terminal_separation_enabled' => false,
             'feature_closed_shift_edits_enabled' => false,
             'feature_ai_assistant_enabled' => false,
@@ -52,6 +53,8 @@ it('defaults all four optional feature flags to false on a fresh install and rol
             'feature_product_barcodes_enabled' => false,
             'feature_tax_rules_enabled' => false,
             'feature_captain_mode_enabled' => false,
+            'feature_cloud_backup_enabled' => false,
+            'feature_local_reports_current_month_enabled' => false,
         ]);
 });
 

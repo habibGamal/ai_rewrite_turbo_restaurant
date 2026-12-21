@@ -35,6 +35,14 @@ return [
         ],
     ],
 
+    // The turbo-agent on the shop machine: local HTTP API (loopback only) used by the
+    // cloud backup page. The key file is created by the agent, readable by PHP-FPM.
+    'turbo_agent' => [
+        'base_url' => env('TURBO_AGENT_URL', 'http://127.0.0.1:47200'),
+        'key_path' => env('TURBO_AGENT_KEY_PATH', '/etc/turbo-agent/local.key'),
+        'timeout' => (int) env('TURBO_AGENT_TIMEOUT', 5),
+    ],
+
     // Draws receipts and barcode labels as images. Empty = the usual install places.
     'wkhtmltoimage' => [
         'path' => env('WKHTMLTOIMAGE_PATH', ''),
