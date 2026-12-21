@@ -183,6 +183,10 @@
             <p>طاولة رقم {{ $order->dine_table_number }}</p>
         @endif
 
+        @if ((int) $order->guests_count > 0)
+            <p>عدد الأفراد : {{ (int) $order->guests_count }}</p>
+        @endif
+
         {{-- Takeaway: show customer name and phone --}}
         @if ($display->showCustomer && $order->customer && ! $display->showAddress && ! $display->showDriver)
             <p>اسم العميل : {{ $order->customer?->name ?? '-' }}</p>

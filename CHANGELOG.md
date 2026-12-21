@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Customer receipts now print «عدد الأفراد : N» under the table number when the order has a guest count (Blade `receipt-template.blade.php` / `receipt-header.blade.php` and React `PartialReceiptTemplate.tsx`; hidden when there is no count). See `docs/guide/guests.md` and `docs/dev/printing.md`.
 - Added vendor feature `feature_local_reports_current_month_enabled` («قصر التقارير على الشهر الحالي داخل الشبكة المحلية», off by default): with it on, reports opened over the local network (`localturbo.system` or a LAN IP) silently show only the current month (dates clamped, older shifts dropped, comparisons off, date pickers start on the 1st, orders/expenses/returns lists show this month), while the public Cloudflare address (`CF-Connecting-IP` header or the `APP_URL` host) sees every period (`LocalReportWindow`, `ClampReportFiltersHook`). See `docs/dev/modules.md`.
 - Updated turbo-agent to 0.3.0: weekly full copies (database and files), shadow database and restore to the shop, controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Updated turbo-agent to 0.2.0, which adds the 30-minute cloud backup of `turbo_db` (binary log pieces with receipts) controlled from manage_operations. See `docs/dev/ops/deployment.md`.
