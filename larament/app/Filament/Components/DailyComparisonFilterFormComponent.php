@@ -2,6 +2,7 @@
 
 namespace App\Filament\Components;
 
+use App\Support\LocalReports\LocalReportWindow;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -45,7 +46,7 @@ class DailyComparisonFilterFormComponent
             ->schema([
                 Select::make('presetPeriod')
                     ->label('الفترة الزمنية')
-                    ->options([
+                    ->options(fn (): array => LocalReportWindow::presetOptions([
                         'this_month' => 'هذا الشهر',
                         'last_month' => 'الشهر الماضي',
                         'this_week' => 'هذا الأسبوع (السبت - الجمعة)',
@@ -55,7 +56,7 @@ class DailyComparisonFilterFormComponent
                         'this_year' => 'هذا العام',
                         'custom_month' => 'شهر محدد',
                         'custom' => 'فترة مخصصة',
-                    ])
+                    ]))
                     ->default('this_month')
                     ->live()
                     ->afterStateUpdated(function (callable $set, callable $get, $state) {
@@ -139,12 +140,14 @@ class DailyComparisonFilterFormComponent
 
                 DatePicker::make('startDate')
                     ->label('تاريخ البداية')
+                    ->minDate(fn (): ?string => LocalReportWindow::minDate())
                     ->default(now()->startOfMonth()->toDateString())
                     ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')
                     ->live(),
 
                 DatePicker::make('endDate')
                     ->label('تاريخ النهاية')
+                    ->minDate(fn (): ?string => LocalReportWindow::minDate())
                     ->default(now()->endOfMonth()->toDateString())
                     ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')
                     ->live(),

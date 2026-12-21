@@ -2,6 +2,7 @@
 
 namespace App\Filament\Components;
 
+use App\Support\LocalReports\LocalReportWindow;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Section;
@@ -19,7 +20,7 @@ class PeriodFilterFormComponent
             ->schema([
                 Select::make('presetPeriod')
                     ->label('فترات محددة مسبقاً')
-                    ->options([
+                    ->options(fn (): array => LocalReportWindow::presetOptions([
                         'today' => 'اليوم',
                         'yesterday' => 'أمس',
                         'last_7_days' => 'آخر 7 أيام',
@@ -32,7 +33,7 @@ class PeriodFilterFormComponent
                         'last_3_months' => 'آخر 3 شهور',
                         'this_year' => 'هذا العام',
                         'custom' => 'فترة مخصصة',
-                    ])
+                    ]))
                     ->default($defaultPeriod)
                     ->live()
                     ->afterStateUpdated(function (callable $set, $state) {
@@ -86,12 +87,14 @@ class PeriodFilterFormComponent
                     }),
                 DatePicker::make('startDate')
                     ->label('تاريخ البداية')
+                    ->minDate(fn (): ?string => LocalReportWindow::minDate())
                     ->default(now()->subDays($defaultDaysBack)->startOfDay())
                     ->maxDate(now())
                     ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')
                     ->live(),
                 DatePicker::make('endDate')
                     ->label('تاريخ النهاية')
+                    ->minDate(fn (): ?string => LocalReportWindow::minDate())
                     ->default(now()->endOfDay())
                     ->maxDate(now())
                     ->disabled(fn (callable $get) => $get('presetPeriod') !== 'custom')

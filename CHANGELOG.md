@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added vendor feature `feature_local_reports_current_month_enabled` («قصر التقارير على الشهر الحالي داخل الشبكة المحلية», off by default): with it on, reports opened over the local network (`localturbo.system` or a LAN IP) silently show only the current month (dates clamped, older shifts dropped, comparisons off, date pickers start on the 1st, orders/expenses/returns lists show this month), while the public Cloudflare address (`CF-Connecting-IP` header or the `APP_URL` host) sees every period (`LocalReportWindow`, `ClampReportFiltersHook`). See `docs/dev/modules.md`.
 - Updated turbo-agent to 0.3.0: weekly full copies (database and files), shadow database and restore to the shop, controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Updated turbo-agent to 0.2.0, which adds the 30-minute cloud backup of `turbo_db` (binary log pieces with receipts) controlled from manage_operations. See `docs/dev/ops/deployment.md`.
 - Added turbo-agent install to `deploy.sh` (`larament/scripts/install-turbo-agent.sh`, pinned version and SHA-256, OpenRC service) so manage_operations can run POS updates live and see every step, `::step::` marker lines in `deploy.sh` for its step list, and a one-time switch from `ntpd` to `chrony` for clock sync. See `docs/dev/ops/deployment.md`.

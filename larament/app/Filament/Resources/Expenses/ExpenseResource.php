@@ -7,6 +7,7 @@ use App\Filament\Resources\Expenses\Pages\ListExpenses;
 use App\Filament\Resources\Expenses\Pages\ViewExpense;
 use App\Models\ExpenceType;
 use App\Models\Expense;
+use App\Support\LocalReports\LocalReportWindow;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -91,6 +92,8 @@ class ExpenseResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            // God-mode local-network window: only this month's rows over the LAN.
+            ->modifyQueryUsing(fn ($query) => LocalReportWindow::scope($query, $query->qualifyColumn('created_at')))
             ->columns([
                 TextColumn::make('shift_id')
                     ->label('الوردية')
