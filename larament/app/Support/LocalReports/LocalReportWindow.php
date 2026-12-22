@@ -87,15 +87,49 @@ final class LocalReportWindow
         }
 
         // cloudflared on the shop server itself: Cloudflare's header arriving
-        // from the loopback peer. The same header from a LAN device is ignored.
+        // from this machine (loopback, or the server's own LAN address when
+        // the tunnel points at http://<server-ip>). The same header from
+        // another LAN device is ignored.
+        return filled($request->headers->get('CF-Connecting-IP')) && self::peerIsThisServer($request);
+    }
+
+    public static function peerIsThisServer(Request $request): bool
+    {
         $peer = (string) $request->server('REMOTE_ADDR', '');
 
-        return filled($request->headers->get('CF-Connecting-IP'))
-            && in_array($peer, ['127.0.0.1', '::1'], true);
+        if ($peer === '') {
+            return false;
+        }
+
+        if (in_array($peer, ['127.0.0.1', '::1'], true) || str_starts_with($peer, '127.')) {
+            return true;
+        }
+
+        $serverAddr = (string) $request->server('SERVER_ADDR', '');
+
+        return $serverAddr !== '' && $peer === $serverAddr;
     }
 
     /**
-     * Hosts of APP_URL / APP_EXTERNAL_URL that are real public domains.
+     * What the check saw on this request, for the vendor console.
+     *
+     * @return array{public: bool, host: string, peer: string, server: string, cloudflare: bool, public_hosts: list<string>}
+     */
+    public static function describe(Request $request): array
+    {
+        return [
+            'public' => self::cameThroughPublicUrl($request),
+            'host' => (string) $request->server('HTTP_HOST', ''),
+            'peer' => (string) $request->server('REMOTE_ADDR', ''),
+            'server' => (string) $request->server('SERVER_ADDR', ''),
+            'cloudflare' => filled($request->headers->get('CF-Connecting-IP')),
+            'public_hosts' => self::publicHosts(),
+        ];
+    }
+
+    /**
+     * Hosts of APP_URL / APP_EXTERNAL_URL / LOCAL_REPORTS_PUBLIC_HOSTS that
+     * are real public domains.
      *
      * @return list<string>
      */
@@ -103,7 +137,12 @@ final class LocalReportWindow
     {
         $hosts = [];
 
-        foreach ([config('app.url'), config('app.external_url')] as $url) {
+        $extra = array_map(
+            fn (string $host): string => str_contains($host, '://') ? $host : 'https://'.$host,
+            array_filter(array_map('trim', explode(',', (string) config('app.local_reports_public_hosts', '')))),
+        );
+
+        foreach ([config('app.url'), config('app.external_url'), ...$extra] as $url) {
             $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
 
             if ($host === '' || self::isLocalHost($host)) {
