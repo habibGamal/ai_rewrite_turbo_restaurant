@@ -88,7 +88,9 @@ The cashier reads features through the Inertia shared prop `features` (for examp
 
 ### Local reports limited to this month
 
-`App\Support\LocalReports\LocalReportWindow` decides per request. A request counts as **public** when it carries Cloudflare's `CF-Connecting-IP` header (every request through the tunnel does) or its host equals the host of `APP_URL` / `APP_EXTERNAL_URL` when that host is a real domain (`localhost`, IPs and `.system`, `.local`, `.lan`, `.test`… never count). With the feature on, every other request is restricted. Console, queue jobs and code without a request are never restricted.
+`App\Support\LocalReports\LocalReportWindow` decides per request and fails closed. A request counts as **public** only when its raw `Host` header equals the host of `APP_URL` / `APP_EXTERNAL_URL` (when that host is a real domain: `localhost`, IPs and `.system`, `.local`, `.lan`, `.test`… never count), or when Cloudflare's `CF-Connecting-IP` header arrives from the loopback peer (`cloudflared` on the shop server). `X-Forwarded-*` values are ignored (with `TRUSTED_PROXIES=*` a LAN browser could fake them), and so is a `CF-Connecting-IP` sent from a LAN device. With the feature on, every other request is restricted, and so is every request when the switch can't be read. Artisan and queue workers are never restricted (exports carry the query built during the web request).
+
+The hook **must** be registered in `AppServiceProvider::register()` (`ComponentHookRegistry::register()`): Livewire wires component hooks when its own provider boots, which is before the app's `boot()`, and silently ignores hooks added later. The first release registered it in `boot()`, so it never ran on a real request; tests passed only because Livewire keeps its hook list in a static shared between tests. `LocalReportPagesHttpTest` now boots a fresh app with that static cleared and checks every report page over real HTTP.
 
 While restricted, nothing tells the user. Instead:
 
@@ -96,7 +98,7 @@ While restricted, nothing tells the user. Instead:
 - The shared period forms (`PeriodFilterFormComponent`, `PeriodWithShiftFilterFormComponent`, `DailyComparisonFilterFormComponent`) set the date pickers' minimum to the 1st and hide presets wholly before it (`last_month`, `last_3_months`, `this_year`, `custom_month`, and `yesterday` / `last_week` early in the month). Shift pickers on the period forms, shift logs and the shift money page list only this month's shifts.
 - The orders, expenses and order returns lists show only rows created this month (`LocalReportWindow::scope()`).
 
-Not covered: the AI assistant / MCP, the cashier (Inertia) screens and inventory reports with no period (stock levels). Tests: `tests/Feature/LocalReports/LocalReportWindowTest.php`.
+Not covered: the AI assistant / MCP, the cashier (Inertia) screens and inventory reports with no period (stock levels). Tests: `tests/Feature/LocalReports/LocalReportWindowTest.php` and `LocalReportPagesHttpTest.php`.
 
 ## Wording
 

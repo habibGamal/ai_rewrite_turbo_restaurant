@@ -75,7 +75,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
-use Livewire\Livewire;
+use Livewire\ComponentHookRegistry;
 use Spatie\Permission\Models\Role;
 
 class AppServiceProvider extends ServiceProvider
@@ -85,6 +85,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // God-mode: report filters reached over the local network stay inside
+        // the current month. Must be registered here, not in boot(): Livewire
+        // wires component hooks when its own provider boots, before ours, and
+        // silently ignores hooks added later.
+        ComponentHookRegistry::register(ClampReportFiltersHook::class);
+
         // A down Reverb server must never fail an order, payment or web order:
         // network broadcasts are logged and dropped instead of throwing.
         $this->app->extend(BroadcastManager::class, fn (BroadcastManager $manager, $app): BroadcastManager => $manager instanceof ResilientBroadcastManager ? $manager : new ResilientBroadcastManager($app));
@@ -120,9 +126,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // God-mode: report filters reached over the local network stay inside the current month.
-        Livewire::componentHook(ClampReportFiltersHook::class);
-
         Vite::prefetch(concurrency: 3);
 
         // Settings are remembered for one request or job only (SettingsService::get).
