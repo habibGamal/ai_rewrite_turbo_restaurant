@@ -164,3 +164,14 @@ it('lists only this month\'s orders over the LAN', function () {
         ->assertCanSeeTableRecords([$new])
         ->assertCanNotSeeTableRecords([$old]);
 });
+
+it('selects only the latest shift when switching to specific shifts', function () {
+    Shift::factory()->create(['start_at' => '2026-12-02 09:00:00']);
+    $latest = Shift::factory()->create(['start_at' => '2026-12-19 09:00:00']);
+
+    Livewire::withHeaders(['CF-Connecting-IP' => '41.33.1.2'])
+        ->test(PeriodShiftReport::class)
+        ->set('filters.shifts', ['1', '2'])
+        ->set('filters.filterType', 'shifts')
+        ->assertSet('filters.shifts', [(string) $latest->id]);
+});

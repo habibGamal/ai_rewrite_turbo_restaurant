@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Switching a report from «فترة زمنية» to «شفتات محددة» now selects only the latest shift instead of keeping every shift picked before (`PeriodWithShiftFilterFormComponent`, `LocalReportWindow::latestShiftId()`); on the local network with the «this month only» limit on, it is the latest shift of this month. See `docs/dev/modules.md`.
 - Changed the local-network «this month only» report limit: «شفتات محددة» with no shift picked now defaults to the latest shift of this month instead of all of them (`LocalReportWindow::defaultShiftIds()`). See `docs/dev/modules.md`.
 - Fixed the shop's public Cloudflare link being limited to this month after the local-network check got stricter: the Cloudflare header now also counts when the tunnel reaches the server by its own LAN address (`REMOTE_ADDR` = `SERVER_ADDR`), new env `LOCAL_REPORTS_PUBLIC_HOSTS` lists extra public hosts, and the vendor console shows «طريقة الوصول الحالية» (how the current request was classified and why). See `docs/dev/modules.md`.
 - Fixed the local-network «this month only» report limit showing every shift ever when «شفتات محددة» is chosen with no shift picked (the reports read an empty choice as «جميع الشفتات»): an empty shift choice now means this month's shifts, and empty period dates mean the 1st to today, also on the cashier and product detail pages. See `docs/dev/modules.md`.

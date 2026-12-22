@@ -28,6 +28,14 @@ class PeriodWithShiftFilterFormComponent
                 ->default('period')
                 ->inline()
                 ->reactive()
+                // Switching to «شفتات محددة» starts from the latest shift only,
+                // not whatever was picked before.
+                ->afterStateUpdated(function (callable $set, ?string $state): void {
+                    if ($state === 'shifts') {
+                        $latest = LocalReportWindow::latestShiftId(LocalReportWindow::isRestricted());
+                        $set('shifts', $latest === null ? [] : [$latest]);
+                    }
+                })
                 ->columnSpanFull(),
 
             Section::make('اختيار الشفتات')

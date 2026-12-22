@@ -248,10 +248,20 @@ final class LocalReportWindow
      */
     public static function defaultShiftIds(): array
     {
+        return [self::latestShiftId(true) ?? '0'];
+    }
+
+    /**
+     * The latest shift the user may report on (their sales point when locked
+     * to one), as the shift select's string value. $insideWindow limits it
+     * to shifts that started this month.
+     */
+    public static function latestShiftId(bool $insideWindow): ?string
+    {
         $lockedTerminalId = UserTerminalLock::forUser();
 
         $id = Shift::query()
-            ->where('start_at', '>=', self::start())
+            ->when($insideWindow, fn ($query) => $query->where('start_at', '>=', self::start()))
             ->when(
                 $lockedTerminalId !== null,
                 fn ($query) => $query->whereHas('terminalSessions', fn ($sessions) => $sessions->where('terminal_id', $lockedTerminalId)),
@@ -260,7 +270,7 @@ final class LocalReportWindow
             ->orderByDesc('id')
             ->value('id');
 
-        return [$id === null ? '0' : (string) $id];
+        return $id === null ? null : (string) $id;
     }
 
     /** Clamp one date value; the original type (string) is kept. */
