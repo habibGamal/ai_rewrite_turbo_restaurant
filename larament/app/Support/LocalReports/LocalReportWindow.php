@@ -178,7 +178,43 @@ final class LocalReportWindow
             }
         }
 
+        // Empty choices mean "everything" to the report services: no shifts
+        // picked = every shift ever, no dates = all time. Fill them with the
+        // window instead.
+        if (($filters['filterType'] ?? null) === 'shifts') {
+            if (blank($filters['shifts'] ?? null)) {
+                $filters['shifts'] = self::windowShiftIds();
+            }
+        } elseif (array_key_exists('presetPeriod', $filters) || array_key_exists('filterType', $filters)) {
+            if (blank($filters['startDate'] ?? null)) {
+                $filters['startDate'] = $min;
+            }
+            if (blank($filters['endDate'] ?? null)) {
+                $filters['endDate'] = CarbonImmutable::now()->toDateString();
+            }
+        }
+
         return $filters;
+    }
+
+    /**
+     * Ids (as strings, like the shift select's values) of every shift that
+     * started inside the window. Never empty: an empty list means "all
+     * shifts" to the reports, so a month without shifts yields ['0'],
+     * which matches nothing.
+     *
+     * @return list<string>
+     */
+    public static function windowShiftIds(): array
+    {
+        $ids = Shift::query()
+            ->where('start_at', '>=', self::start())
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id): string => (string) $id)
+            ->all();
+
+        return $ids === [] ? ['0'] : array_values($ids);
     }
 
     /** Clamp one date value; the original type (string) is kept. */

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\OptionalFeature;
+use App\Filament\Pages\Reports\CashierPerformanceDetails;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\User;
@@ -135,4 +136,55 @@ it('wires the clamp hook on a fresh boot, as each production request does', func
     $response = $this->get('http://localturbo.system/admin/period-shift-report?'.oldPeriodQuery())->assertOk();
 
     expect($response->getContent())->not->toContain('2026-01-23');
+});
+
+it('treats "specific shifts" with none picked as this month\'s shifts, not every shift', function () {
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+
+    $html = $this->get('http://localturbo.system/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'shifts']]))
+        ->assertOk()->getContent();
+
+    expect($html)->toContain('1 شفت')->not->toContain('4 شفت')->not->toContain('جميع الشفتات');
+});
+
+it('shows nothing, not everything, in a month without shifts', function () {
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+
+    expect(LocalReportWindow::windowShiftIds())->toBe(['0']);
+
+    $html = $this->get('http://localturbo.system/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'shifts']]))
+        ->assertOk()->getContent();
+
+    expect($html)->not->toContain('3 شفت')->not->toContain('جميع الشفتات');
+});
+
+it('fills empty period dates with this month', function () {
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+
+    $html = $this->get('http://localturbo.system/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'period', 'presetPeriod' => 'custom', 'startDate' => '', 'endDate' => '']]))
+        ->assertOk()->getContent();
+
+    expect($html)->toContain('1 شفت')->not->toContain('4 شفت')->not->toContain('جميع الشفتات');
+});
+
+it('keeps "specific shifts" with none picked as every shift on the public address', function () {
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+
+    $html = $this->get('https://shop.turbosoftspace.com/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'shifts']]))
+        ->assertOk()->getContent();
+
+    expect($html)->toContain('4 شفت');
+});
+
+it('limits the detail pages\' empty shift choice to this month', function () {
+    $old = Shift::factory()->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    $new = Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+    $user = User::factory()->create();
+
+    Livewire\Livewire::withQueryParams(['filterType' => 'shifts'])
+        ->test(CashierPerformanceDetails::class, ['record' => $user->id])
+        ->assertSet('shifts', [(string) $new->id]);
 });

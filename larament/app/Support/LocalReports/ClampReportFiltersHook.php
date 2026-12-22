@@ -62,6 +62,22 @@ class ClampReportFiltersHook extends ComponentHook
 
         if (property_exists($component, 'shifts') && is_array($component->shifts)) {
             $component->shifts = LocalReportWindow::allowedShiftIds($component->shifts);
+
+            // Detail pages: no shift picked means every shift ever.
+            if ($component->shifts === [] && property_exists($component, 'filterType') && $component->filterType === 'shifts') {
+                $component->shifts = LocalReportWindow::windowShiftIds();
+            }
+        }
+
+        // Detail pages in period mode with no dates fall back to wide defaults.
+        if (property_exists($component, 'filterType') && $component->filterType !== 'shifts') {
+            foreach (self::PROPERTY_DATES as $property) {
+                if (property_exists($component, $property) && blank($component->{$property})) {
+                    $component->{$property} = $property === 'startDate'
+                        ? LocalReportWindow::start()->toDateString()
+                        : now()->toDateString();
+                }
+            }
         }
     }
 
