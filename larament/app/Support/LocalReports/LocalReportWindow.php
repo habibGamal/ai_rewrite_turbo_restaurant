@@ -5,6 +5,7 @@ namespace App\Support\LocalReports;
 use App\Enums\OptionalFeature;
 use App\Models\Shift;
 use App\Services\FeatureService;
+use App\Terminals\UserTerminalLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -218,11 +219,11 @@ final class LocalReportWindow
         }
 
         // Empty choices mean "everything" to the report services: no shifts
-        // picked = every shift ever, no dates = all time. Fill them with the
-        // window instead.
+        // picked = every shift ever, no dates = all time. Fill them instead:
+        // the latest shift of the window, or the 1st..today.
         if (($filters['filterType'] ?? null) === 'shifts') {
             if (blank($filters['shifts'] ?? null)) {
-                $filters['shifts'] = self::windowShiftIds();
+                $filters['shifts'] = self::defaultShiftIds();
             }
         } elseif (array_key_exists('presetPeriod', $filters) || array_key_exists('filterType', $filters)) {
             if (blank($filters['startDate'] ?? null)) {
@@ -237,23 +238,29 @@ final class LocalReportWindow
     }
 
     /**
-     * Ids (as strings, like the shift select's values) of every shift that
-     * started inside the window. Never empty: an empty list means "all
-     * shifts" to the reports, so a month without shifts yields ['0'],
-     * which matches nothing.
+     * The shift picked when «شفتات محددة» is chosen with no shift: the
+     * latest shift that started inside the window (on the user's sales
+     * point when they are locked to one), as the select's string value.
+     * Never empty: an empty list means "all shifts" to the reports, so a
+     * month without shifts yields ['0'], which matches nothing.
      *
      * @return list<string>
      */
-    public static function windowShiftIds(): array
+    public static function defaultShiftIds(): array
     {
-        $ids = Shift::query()
-            ->where('start_at', '>=', self::start())
-            ->orderBy('id')
-            ->pluck('id')
-            ->map(fn ($id): string => (string) $id)
-            ->all();
+        $lockedTerminalId = UserTerminalLock::forUser();
 
-        return $ids === [] ? ['0'] : array_values($ids);
+        $id = Shift::query()
+            ->where('start_at', '>=', self::start())
+            ->when(
+                $lockedTerminalId !== null,
+                fn ($query) => $query->whereHas('terminalSessions', fn ($sessions) => $sessions->where('terminal_id', $lockedTerminalId)),
+            )
+            ->orderByDesc('start_at')
+            ->orderByDesc('id')
+            ->value('id');
+
+        return [$id === null ? '0' : (string) $id];
     }
 
     /** Clamp one date value; the original type (string) is kept. */

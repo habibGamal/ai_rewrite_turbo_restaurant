@@ -65,7 +65,7 @@ class ClampReportFiltersHook extends ComponentHook
 
             // Detail pages: no shift picked means every shift ever.
             if ($component->shifts === [] && property_exists($component, 'filterType') && $component->filterType === 'shifts') {
-                $component->shifts = LocalReportWindow::windowShiftIds();
+                $component->shifts = LocalReportWindow::defaultShiftIds();
             }
         }
 

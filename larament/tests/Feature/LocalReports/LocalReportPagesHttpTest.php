@@ -138,9 +138,12 @@ it('wires the clamp hook on a fresh boot, as each production request does', func
     expect($response->getContent())->not->toContain('2026-01-23');
 });
 
-it('treats "specific shifts" with none picked as this month\'s shifts, not every shift', function () {
+it('picks only the latest shift when "specific shifts" has none picked', function () {
     Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
     Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+    $latest = Shift::factory()->create(['start_at' => '2026-12-20 09:00:00', 'end_at' => '2026-12-20 20:00:00']);
+
+    expect(LocalReportWindow::defaultShiftIds())->toBe([(string) $latest->id]);
 
     $html = $this->get('http://localturbo.system/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'shifts']]))
         ->assertOk()->getContent();
@@ -151,7 +154,7 @@ it('treats "specific shifts" with none picked as this month\'s shifts, not every
 it('shows nothing, not everything, in a month without shifts', function () {
     Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
 
-    expect(LocalReportWindow::windowShiftIds())->toBe(['0']);
+    expect(LocalReportWindow::defaultShiftIds())->toBe(['0']);
 
     $html = $this->get('http://localturbo.system/admin/period-shift-report?'.http_build_query(['filters' => ['filterType' => 'shifts']]))
         ->assertOk()->getContent();
@@ -181,6 +184,7 @@ it('keeps "specific shifts" with none picked as every shift on the public addres
 
 it('limits the detail pages\' empty shift choice to this month', function () {
     $old = Shift::factory()->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-02 09:00:00', 'end_at' => '2026-12-02 20:00:00']);
     $new = Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
     $user = User::factory()->create();
 
