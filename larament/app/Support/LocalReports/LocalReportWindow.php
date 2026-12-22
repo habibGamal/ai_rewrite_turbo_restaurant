@@ -19,10 +19,11 @@ use Throwable;
  * clamped silently: no notice, no error, the date fields simply hold dates
  * inside the month.
  *
- * Requests through the tunnel are recognised by Cloudflare's
- * CF-Connecting-IP header, or by a Host equal to the public APP_URL /
- * APP_EXTERNAL_URL host. Console, queue and test code without an HTTP
- * request is never restricted.
+ * Requests through the tunnel are recognised by a raw Host equal to the
+ * public APP_URL / APP_EXTERNAL_URL host, or by Cloudflare's
+ * CF-Connecting-IP header arriving from the loopback peer (cloudflared on
+ * the server). Anything else is restricted. Console and queue code without
+ * an HTTP request is never restricted.
  */
 final class LocalReportWindow
 {
@@ -45,7 +46,9 @@ final class LocalReportWindow
 
     public static function isRestricted(): bool
     {
-        if (! app()->bound('request')) {
+        // Artisan and queue workers have no visitor; exports already carry
+        // the query built during the web request.
+        if (! app()->bound('request') || (app()->runningInConsole() && ! app()->runningUnitTests())) {
             return false;
         }
 
@@ -69,15 +72,26 @@ final class LocalReportWindow
         }
     }
 
+    /**
+     * Fails closed: only a request that proves it came through the tunnel
+     * is public. Uses the raw Host header and the raw TCP peer, never the
+     * X-Forwarded-* values (TRUSTED_PROXIES=* would let a LAN browser fake
+     * them).
+     */
     public static function cameThroughPublicUrl(Request $request): bool
     {
-        if (filled($request->headers->get('CF-Connecting-IP'))) {
+        $rawHost = strtolower((string) preg_replace('/:\d+$/', '', (string) $request->server('HTTP_HOST', '')));
+
+        if ($rawHost !== '' && in_array($rawHost, self::publicHosts(), true)) {
             return true;
         }
 
-        $host = strtolower((string) $request->getHost());
+        // cloudflared on the shop server itself: Cloudflare's header arriving
+        // from the loopback peer. The same header from a LAN device is ignored.
+        $peer = (string) $request->server('REMOTE_ADDR', '');
 
-        return $host !== '' && in_array($host, self::publicHosts(), true);
+        return filled($request->headers->get('CF-Connecting-IP'))
+            && in_array($peer, ['127.0.0.1', '::1'], true);
     }
 
     /**
@@ -263,7 +277,8 @@ final class LocalReportWindow
         try {
             return app(FeatureService::class)->isEnabled(OptionalFeature::LOCAL_REPORTS_CURRENT_MONTH);
         } catch (Throwable) {
-            return false;
+            // Fail closed: if the switch can't be read, assume it is on.
+            return true;
         }
     }
 }
