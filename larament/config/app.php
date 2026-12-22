@@ -92,6 +92,13 @@ return [
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
     /*
+    | Extra public addresses (comma-separated hosts) for the vendor switch
+    | «قصر التقارير على الشهر الحالي داخل الشبكة المحلية», when the shop's
+    | Cloudflare address is not APP_URL / APP_EXTERNAL_URL.
+    */
+    'local_reports_public_hosts' => env('LOCAL_REPORTS_PUBLIC_HOSTS', ''),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

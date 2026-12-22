@@ -13,8 +13,10 @@ use App\Modules\Module;
 use App\Services\FeatureService;
 use App\Services\SettingsService;
 use App\Support\AdminUi;
+use App\Support\LocalReports\LocalReportWindow;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -189,6 +191,10 @@ class VendorConsole extends Page implements HasForms, HasTable
                             ->inline(false)
                             ->live()
                             ->visible(fn (Get $get): bool => (bool) $get('features.'.OptionalFeature::MULTI_TERMINAL->value)),
+                        Placeholder::make('local_reports_access')
+                            ->label('طريقة الوصول الحالية (لقصر التقارير على الشهر الحالي)')
+                            ->content(fn (): string => self::localReportsAccessText())
+                            ->visible(fn (Get $get): bool => (bool) $get('features.'.OptionalFeature::LOCAL_REPORTS_CURRENT_MONTH->value)),
                         Select::make('web_orders_terminal_id')
                             ->label(SettingKey::WEB_ORDERS_TERMINAL_ID->label())
                             ->helperText(SettingKey::WEB_ORDERS_TERMINAL_ID->helperText().' عند تركه فارغاً تتبع المنفذ الافتراضي.')
@@ -370,5 +376,21 @@ class VendorConsole extends Page implements HasForms, HasTable
         }
 
         return $value ? 'مفعل' : 'متوقف';
+    }
+
+    /** Vendor-only diagnostic: how this very request was classified. */
+    private static function localReportsAccessText(): string
+    {
+        $info = LocalReportWindow::describe(request());
+
+        return sprintf(
+            '%s — العنوان: %s — عنوان الجهاز: %s — عنوان الخادم: %s — ترويسة Cloudflare: %s — العناوين العامة المعتمدة: %s',
+            $info['public'] ? 'عام (كل الفترات)' : 'محلي (الشهر الحالي فقط)',
+            $info['host'] ?: '-',
+            $info['peer'] ?: '-',
+            $info['server'] ?: '-',
+            $info['cloudflare'] ? 'موجودة' : 'غير موجودة',
+            $info['public_hosts'] === [] ? 'لا يوجد (اضبط APP_URL)' : implode('، ', $info['public_hosts']),
+        );
     }
 }
