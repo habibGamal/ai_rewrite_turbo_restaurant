@@ -188,3 +188,38 @@ it('limits the detail pages\' empty shift choice to this month', function () {
         ->test(CashierPerformanceDetails::class, ['record' => $user->id])
         ->assertSet('shifts', [(string) $new->id]);
 });
+
+it('trusts the Cloudflare header when the tunnel reaches the server by its own LAN address', function () {
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+
+    $html = $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.5', 'SERVER_ADDR' => '192.168.1.5'])
+        ->withHeaders(['CF-Connecting-IP' => '41.33.1.2'])
+        ->get('http://localturbo.system/admin/period-shift-report?'.oldPeriodQuery())
+        ->assertOk()->getContent();
+
+    expect($html)->toContain('4 شفت');
+});
+
+it('accepts extra public hosts from LOCAL_REPORTS_PUBLIC_HOSTS', function () {
+    config(['app.url' => 'http://localturbo.system', 'app.external_url' => 'http://localturbo.system', 'app.local_reports_public_hosts' => 'royal-gate.turbospace.click, localturbo.system']);
+    Shift::factory()->count(3)->create(['start_at' => '2026-03-01 09:00:00', 'end_at' => '2026-03-01 20:00:00']);
+    Shift::factory()->create(['start_at' => '2026-12-05 09:00:00', 'end_at' => '2026-12-05 20:00:00']);
+
+    expect(LocalReportWindow::publicHosts())->toBe(['royal-gate.turbospace.click']);
+
+    $html = $this->get('https://royal-gate.turbospace.click/admin/period-shift-report?'.oldPeriodQuery())->assertOk()->getContent();
+
+    expect($html)->toContain('4 شفت');
+});
+
+it('shows the vendor how the current request is classified', function () {
+    $vendor = User::factory()->create(['is_vendor' => true]);
+    $this->actingAs($vendor);
+
+    $this->get('http://localturbo.system/admin/vendor-console')
+        ->assertOk()
+        ->assertSee('محلي (الشهر الحالي فقط)')
+        ->assertSee('localturbo.system')
+        ->assertSee('shop.turbosoftspace.com');
+});
