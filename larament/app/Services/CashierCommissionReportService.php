@@ -240,6 +240,9 @@ class CashierCommissionReportService
      * Combines `order_item_changes` recorded for the cashier with `order_items` from
      * non-cancelled orders that do not write added `order_item_changes` (such as instant sales).
      *
+     * With `$withoutDiscount`, every order whose `discount` is above zero (it holds item and
+     * order discounts alike) is left out entirely, with all its lines and item changes.
+     *
      * @return Builder<Product>
      */
     public function getCashierItemsSummaryQuery(
@@ -247,7 +250,8 @@ class CashierCommissionReportService
         array $shiftIds = [],
         ?Carbon $startDate = null,
         ?Carbon $endDate = null,
-        bool $empty = false
+        bool $empty = false,
+        bool $withoutDiscount = false
     ): Builder {
         $addedQtyExpr = "CASE WHEN order_item_changes.change_type = 'added' OR order_item_changes.delta > 0 THEN (CASE WHEN order_item_changes.change_type = 'added' THEN COALESCE(order_item_changes.new_quantity, order_item_changes.delta, 0) ELSE COALESCE(order_item_changes.delta, 0) END) ELSE 0 END";
         $removedQtyExpr = "CASE WHEN order_item_changes.change_type = 'removed' OR order_item_changes.delta < 0 THEN (CASE WHEN order_item_changes.change_type = 'removed' THEN COALESCE(order_item_changes.old_quantity, ABS(order_item_changes.delta), 0) ELSE COALESCE(ABS(order_item_changes.delta), 0) END) ELSE 0 END";
@@ -264,6 +268,17 @@ class CashierCommissionReportService
             ->whereNotNull('order_item_changes.product_id');
 
         $this->applyChangesScope($changesSub, $shiftIds, $startDate, $endDate, $empty);
+
+        if ($withoutDiscount) {
+            // Aliased: applyChangesScope may already have joined `orders`.
+            $changesSub->whereNotExists(function (QueryBuilder $exists): void {
+                $exists->select(DB::raw(1))
+                    ->from('orders as discounted_orders')
+                    ->whereColumn('discounted_orders.id', 'order_item_changes.order_id')
+                    ->where('discounted_orders.discount', '>', 0);
+            });
+        }
+
         $changesSub->groupBy('order_item_changes.product_id');
 
         $directItemsSub = DB::table('order_items')
@@ -286,6 +301,14 @@ class CashierCommissionReportService
             });
 
         $this->applyOrdersScope($directItemsSub, $shiftIds, $startDate, $endDate, $empty);
+
+        if ($withoutDiscount) {
+            $directItemsSub->where(function (QueryBuilder $query): void {
+                $query->whereNull('orders.discount')
+                    ->orWhere('orders.discount', '<=', 0);
+            });
+        }
+
         $directItemsSub->groupBy('order_items.product_id');
 
         $combinedSub = DB::table('products as summary_products')
