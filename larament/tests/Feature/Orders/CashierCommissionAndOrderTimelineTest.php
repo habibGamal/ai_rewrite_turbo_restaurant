@@ -1323,3 +1323,152 @@ test('CashierCommissionReportService includes instant-sale order_items without o
         ->and((float) $u2Rows->get('Burger')->items_sold_count)->toBe(2.0)
         ->and((float) $u2Rows->get('Burger')->items_sold_value)->toBe(200.0);
 });
+
+/*
+ * Orders for the «الأصناف بدون خصم فقط» filter. Discounted: an order-level one, an
+ * item-level one (next to a line without discount) and an instant one. Kept: a zero
+ * discount order, an instant one and a negative discount one (web orders).
+ */
+function createDiscountFilterFixtures(User $cashier, Shift $shift, Product $burger, Product $fries, Product $pizza, array $terminalIds = []): void
+{
+    $order = fn (float $discount, int $terminal = 0): Order => Order::factory()->create([
+        'user_id' => $cashier->id,
+        'shift_id' => $shift->id,
+        'status' => 'completed',
+        'discount' => $discount,
+        'terminal_id' => $terminalIds[$terminal] ?? null,
+    ]);
+
+    $change = fn (Order $order, Product $product, string $type, float $quantity) => OrderItemChange::create([
+        'order_id' => $order->id,
+        'user_id' => $cashier->id,
+        'product_id' => $product->id,
+        'product_name' => $product->name,
+        'change_type' => $type,
+        'old_quantity' => $type === 'removed' ? $quantity : 0,
+        'new_quantity' => $type === 'removed' ? 0 : $quantity,
+        'delta' => $type === 'removed' ? -$quantity : $quantity,
+        'unit_price' => $product->price,
+        'total_price' => $quantity * (float) $product->price,
+    ]);
+
+    $line = fn (Order $order, Product $product, float $quantity, float $itemDiscount = 0) => OrderItem::factory()->create([
+        'order_id' => $order->id,
+        'product_id' => $product->id,
+        'quantity' => $quantity,
+        'price' => $product->price,
+        'total' => $quantity * (float) $product->price,
+        'item_discount' => $itemDiscount,
+    ]);
+
+    $orderDiscount = $order(20);
+    $change($orderDiscount, $burger, 'added', 2);
+    $change($orderDiscount, $fries, 'removed', 1);
+
+    // orders.discount holds the sum of item discounts; the Burger line has none of its own.
+    $itemDiscount = $order(5);
+    $line($itemDiscount, $burger, 1);
+    $line($itemDiscount, $pizza, 1, 5);
+    $change($itemDiscount, $burger, 'added', 1);
+    $change($itemDiscount, $pizza, 'added', 1);
+
+    $noDiscount = $order(0);
+    $change($noDiscount, $burger, 'added', 3);
+    $change($noDiscount, $burger, 'removed', 1);
+
+    $line($order(0, 1), $burger, 4);
+    $line($order(10), $burger, 7);
+    $line($order(-5), $fries, 1);
+}
+
+/** @return array<string, array<int, float>> item name => [sold, sold value, removed, removed value] */
+function itemsSummaryFigures(iterable $rows): array
+{
+    return collect($rows)->mapWithKeys(fn ($row) => [$row->item_name => [
+        (float) $row->items_sold_count,
+        (float) $row->items_sold_value,
+        (float) $row->items_removed_count,
+        (float) $row->items_removed_value,
+    ]])->sortKeys()->all();
+}
+
+test('cashier items summary can be computed from orders without discount only', function () {
+    app(FeatureService::class)->updateFeatures([OptionalFeature::MULTI_TERMINAL->value => true]);
+    $front = Terminal::create(['name' => 'Front Desk', 'code' => 'FRONT', 'is_active' => true]);
+    $back = Terminal::create(['name' => 'Back Bar', 'code' => 'BACK', 'is_active' => true]);
+    $pizza = Product::factory()->create(['name' => 'Pizza', 'category_id' => $this->category->id, 'price' => 90]);
+    createDiscountFilterFixtures($this->user1, $this->shift, $this->product1, $this->product2, $pizza, [$front->id, $back->id]);
+
+    $service = app(CashierCommissionReportService::class);
+    $all = [
+        'Burger' => [17.0, 1700.0, 1.0, 100.0],
+        'Fries' => [1.0, 40.0, 1.0, 40.0],
+        'Pizza' => [1.0, 90.0, 0.0, 0.0],
+    ];
+    $withoutDiscount = [
+        'Burger' => [7.0, 700.0, 1.0, 100.0],
+        'Fries' => [1.0, 40.0, 0.0, 0.0],
+    ];
+
+    foreach ([[$this->shift->id], []] as $shiftIds) {
+        expect(itemsSummaryFigures($service->getCashierItemsSummaryQuery($this->user1->id, $shiftIds)->get()))->toBe($all)
+            ->and(itemsSummaryFigures($service->getCashierItemsSummaryQuery($this->user1->id, $shiftIds, withoutDiscount: true)->get()))->toBe($withoutDiscount);
+    }
+
+    expect(itemsSummaryFigures($service->getCashierItemsSummaryQuery($this->user1->id, startDate: now()->subDay(), endDate: now()->addDay(), withoutDiscount: true)->get()))
+        ->toBe($withoutDiscount);
+
+    // The back bar took only the instant sale of 4 burgers.
+    app(ReportTerminalScope::class)->set($back->id);
+    foreach ([[$this->shift->id], []] as $shiftIds) {
+        expect(itemsSummaryFigures($service->getCashierItemsSummaryQuery($this->user1->id, $shiftIds, withoutDiscount: true)->get()))
+            ->toBe(['Burger' => [4.0, 400.0, 0.0, 0.0]]);
+    }
+
+    app(ReportTerminalScope::class)->set($front->id);
+    expect(itemsSummaryFigures($service->getCashierItemsSummaryQuery($this->user1->id, [$this->shift->id], withoutDiscount: true)->get()))
+        ->toBe([
+            'Burger' => [3.0, 300.0, 1.0, 100.0],
+            'Fries' => [1.0, 40.0, 0.0, 0.0],
+        ]);
+});
+
+test('CashierItemsSummaryTableWidget «without discount» filter recomputes the rows and the export', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $pizza = Product::factory()->create(['name' => 'Pizza', 'category_id' => $this->category->id, 'price' => 90]);
+    createDiscountFilterFixtures($this->user1, $this->shift, $this->product1, $this->product2, $pizza);
+
+    $component = livewire(CashierItemsSummaryTableWidget::class, [
+        'userId' => $this->user1->id,
+        'shiftIds' => [$this->shift->id],
+        'hasFilter' => true,
+    ]);
+
+    $component
+        ->assertCanSeeTableRecords([$this->product1, $this->product2, $pizza])
+        ->assertTableColumnStateSet('items_sold_count', 17, $this->product1->id)
+        ->filterTable('without_discount')
+        ->assertCanSeeTableRecords([$this->product1, $this->product2])
+        ->assertCanNotSeeTableRecords([$pizza])
+        ->assertTableColumnStateSet('items_sold_count', 7, $this->product1->id)
+        ->assertTableColumnStateSet('net_quantity', 6, $this->product1->id);
+
+    // The footer total: 7 burgers and 1 fries.
+    $summarizers = $component->instance()->getTable()->getColumn('items_sold_count')->getSummarizers();
+    $total = reset($summarizers)->query($component->instance()->getAllTableSummaryQuery());
+    expect((float) $total->getState())->toBe(8.0);
+
+    $exportQuery = $component->instance()->getTableQueryForExport();
+    $exportQuery = EloquentSerializeFacade::unserialize(EloquentSerializeFacade::serialize($exportQuery));
+    expect(itemsSummaryFigures($exportQuery->get()))->toBe([
+        'Burger' => [7.0, 700.0, 1.0, 100.0],
+        'Fries' => [1.0, 40.0, 0.0, 0.0],
+    ]);
+
+    $component
+        ->removeTableFilter('without_discount')
+        ->assertCanSeeTableRecords([$this->product1, $this->product2, $pizza])
+        ->assertTableColumnStateSet('items_sold_count', 17, $this->product1->id);
+
+    expect($component->instance()->getTableQueryForExport()->get())->toHaveCount(3);
+});

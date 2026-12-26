@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Exports\CashierItemsSummaryTableExporter;
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 use App\Services\CashierCommissionReportService;
 use App\Services\Reports\ReportTerminalScope;
@@ -65,30 +66,10 @@ class CashierItemsSummaryTableWidget extends BaseWidget
 
     public function table(Table $table): Table
     {
-        $scope = app(ReportTerminalScope::class);
-        $scope->setFromFilters([ReportTerminalScope::FILTER => $this->terminal]);
-
-        $service = app(CashierCommissionReportService::class);
-        $userId = $this->userId ?? 0;
-
-        if ($this->hasFilter) {
-            $empty = empty($this->shiftIds);
-            $startDate = $this->startDate ? Carbon::parse($this->startDate) : null;
-            $endDate = $this->endDate ? Carbon::parse($this->endDate) : null;
-
-            $query = $service->getCashierItemsSummaryQuery(
-                $userId,
-                $this->shiftIds,
-                $startDate,
-                $endDate,
-                $empty,
-            );
-        } else {
-            $query = $service->getCashierItemsSummaryQuery($userId);
-        }
-
         return $table
-            ->query($query)
+            // Lazy: the «without discount» filter changes the subqueries before aggregation,
+            // and its state is not final yet while the table is being configured.
+            ->query(fn (): Builder => $this->getItemsSummaryQuery())
             ->columns([
                 TextColumn::make('item_name')
                     ->label('اسم الصنف')
@@ -179,6 +160,11 @@ class CashierItemsSummaryTableWidget extends BaseWidget
                 Filter::make('has_removed')
                     ->label('الأصناف المحذوفة فقط')
                     ->query(fn (Builder $query): Builder => $query->where('items_summary.items_removed_count', '>', 0)),
+
+                // No query callback: applied inside the subqueries by getItemsSummaryQuery().
+                Filter::make('without_discount')
+                    ->label('الأصناف بدون خصم فقط')
+                    ->toggle(),
             ])
             ->headerActions([
                 ExportAction::make()
@@ -196,5 +182,30 @@ class CashierItemsSummaryTableWidget extends BaseWidget
             ->emptyStateHeading('لا توجد حركات أصناف')
             ->emptyStateDescription('لم يقم هذا الكاشير ببيع أو حذف أي أصناف في الفترة المحددة.')
             ->emptyStateIcon('heroicon-o-cube');
+    }
+
+    /**
+     * @return Builder<Product>
+     */
+    private function getItemsSummaryQuery(): Builder
+    {
+        app(ReportTerminalScope::class)->setFromFilters([ReportTerminalScope::FILTER => $this->terminal]);
+
+        $service = app(CashierCommissionReportService::class);
+        $userId = $this->userId ?? 0;
+        $withoutDiscount = (bool) ($this->getTableFilterState('without_discount')['isActive'] ?? false);
+
+        if (! $this->hasFilter) {
+            return $service->getCashierItemsSummaryQuery($userId, withoutDiscount: $withoutDiscount);
+        }
+
+        return $service->getCashierItemsSummaryQuery(
+            $userId,
+            $this->shiftIds,
+            $this->startDate ? Carbon::parse($this->startDate) : null,
+            $this->endDate ? Carbon::parse($this->endDate) : null,
+            empty($this->shiftIds),
+            $withoutDiscount,
+        );
     }
 }
