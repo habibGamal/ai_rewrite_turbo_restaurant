@@ -1,4 +1,4 @@
-<div>
+<div class="global-actions">
 
     @if ($this->toCashierAction->isVisible())
         {{ $this->toCashierAction }}

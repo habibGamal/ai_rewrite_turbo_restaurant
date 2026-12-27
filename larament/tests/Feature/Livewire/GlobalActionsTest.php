@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\InventoryDailyAggregationService;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Action;
 use Spatie\Permission\Models\Role;
 
 use function Pest\Laravel\actingAs;
@@ -112,4 +113,14 @@ it('still shows global actions to admin users', function () {
         ->assertActionVisible('toCashier')
         ->assertActionHidden('openDay')
         ->assertActionVisible('closeDay');
+});
+
+it('shows the global actions as icon buttons below the md breakpoint', function () {
+    actingAs(User::factory()->admin()->create());
+
+    $component = livewire(GlobalActions::class);
+
+    foreach (['toCashier', 'openDay', 'closeDay'] as $name) {
+        $component->assertActionExists($name, fn (Action $action): bool => $action->getLabeledFromBreakpoint() === 'md');
+    }
 });

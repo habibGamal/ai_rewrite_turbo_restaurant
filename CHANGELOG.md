@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Fixed the admin top bar on phones: «الكاشير» and «فتح اليوم» / «إغلاق اليوم» are icon-only buttons below the `md` width and stay in one row, and the global search shrinks and hides its keyboard shortcut hint so the user menu stays on screen (`GlobalActions`, `resources/css/filament/admin/theme.css`).
 - Added the «الأصناف بدون خصم فقط» toggle to the cashier's «ملخص الأصناف المباعة والمحذوفة» table (off by default): the table, its totals and the export are computed only from orders with no discount, leaving out every line and item change of an order with an item or order discount (`CashierItemsSummaryTableWidget`, `CashierCommissionReportService::getCashierItemsSummaryQuery()`). See `docs/admin/reports.md`.
 - Added direct PDF export («تصدير PDF») to «ملخص الأصناف المحذوفة حسب المستخدم والصنف» (`CashierRemovedItemsSummaryTableWidget`, `RemovedItemsSummaryPdf`, `resources/views/pdf/removed-items-summary.blade.php`) using mPDF with RTL Cairo styling, matching the active page filters, sales point tab, user filter, search, and sort across all pages, and hiding the button when the table is empty. See `docs/admin/reports.md`.
 - Switching a report from «فترة زمنية» to «شفتات محددة» now selects only the latest shift instead of keeping every shift picked before (`PeriodWithShiftFilterFormComponent`, `LocalReportWindow::latestShiftId()`); on the local network with the «this month only» limit on, it is the latest shift of this month. See `docs/dev/modules.md`.

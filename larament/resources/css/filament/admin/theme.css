@@ -2,3 +2,45 @@
 
 @source '../../../../app/Filament';
 @source '../../../../resources/views/filament';
+
+/* Top bar: the cashier and day buttons stay in one row (resources/views/livewire/global-actions.blade.php). */
+.fi-topbar .global-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+
+    /* Icon buttons have a negative margin of 2, so a gap of 4 keeps their tap areas from overlapping. */
+    @variant max-md {
+        gap: calc(var(--spacing) * 4);
+    }
+
+    & .fi-btn {
+        white-space: nowrap;
+    }
+
+    /* Keep the action modals container out of the row, so it does not add an empty gap. */
+    & > [wire\:partial='action-modals'] {
+        position: absolute;
+    }
+}
+
+/* Phones: let the global search shrink so the whole top bar fits. */
+.fi-topbar .fi-topbar-end {
+    @variant max-md {
+        min-width: 0;
+
+        & .fi-global-search-ctn,
+        & .fi-global-search,
+        & .fi-global-search-field,
+        & .fi-global-search-field .fi-input {
+            min-width: 0;
+        }
+
+        /* The keyboard shortcut hint means nothing on a touch screen. */
+        & .fi-global-search-field .fi-input-wrp-suffix {
+            display: none;
+        }
+    }
+}
