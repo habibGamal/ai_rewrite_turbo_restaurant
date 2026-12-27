@@ -10,7 +10,7 @@ Production installs run on **Alpine Linux** with nginx + PHP-FPM 8.4 at `/var/ww
 2. Installs `wkhtmltoimage` and the DejaVu / Droid fonts (Arabic receipts and barcode labels) if missing.
 3. Upgrades PHP to 8.4 when needed and repoints PHP-FPM and nginx sockets. Makes sure the `sodium` extension (`php84-sodium`) is installed, which Passport needs for the AI assistant.
 4. Adds the scheduler cron line.
-5. Writes `APP_VERSION` from `git describe` into `.env`.
+5. Writes `APP_VERSION` from `git describe` and `PULSE_ENABLED=false` into `.env`. Laravel Pulse recording is paused in all shops; manual edits to `.env` are overwritten on the next update, so change `deploy.sh` to resume it.
 6. `composer install`, `npm install && npm run build`.
 7. Fixes ownership and permissions of `storage`, `bootstrap/cache`, `public`; `storage:link`.
 8. `migrate --force`, `passport:keys` (only when `storage/oauth-private.key` is missing), `db:seed --class=RolesAndPermissionsSeeder --force`, `permission:cache-reset`, config/route/view cache, `optimize`.

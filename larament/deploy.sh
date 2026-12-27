@@ -113,9 +113,14 @@ cd /var/www/turbo_restaurant/larament
 CRON_JOB="* * * * * cd /var/www/turbo_restaurant/larament && php artisan schedule:run >> /dev/null 2>&1"
 (crontab -l 2>/dev/null | grep -qF "$CRON_JOB") || (crontab -l 2>/dev/null; echo "$CRON_JOB") | crontab -
 
-# Export APP_VERSION into .env and ensure TRUSTED_PROXIES is set for HTTPS/OAuth metadata
+# Export APP_VERSION into .env, ensure TRUSTED_PROXIES is set for HTTPS/OAuth metadata, and pause Pulse
 APP_VERSION=$(git describe --tags --always)
 if [ -f .env ]; then
+  # Without a final newline the appends below would join onto the last line
+  if [ -s .env ] && [ -n "$(tail -c 1 .env)" ]; then
+    echo >> .env
+  fi
+
   if grep -q "^APP_VERSION=" .env; then
     sed -i "s|^APP_VERSION=.*|APP_VERSION=${APP_VERSION}|" .env
   else
@@ -126,6 +131,12 @@ if [ -f .env ]; then
     sed -i 's|^TRUSTED_PROXIES=.*|TRUSTED_PROXIES=*|' .env
   elif ! grep -q "^TRUSTED_PROXIES=" .env; then
     echo "TRUSTED_PROXIES=*" >> .env
+  fi
+
+  if grep -q "^PULSE_ENABLED=" .env; then
+    sed -i 's|^PULSE_ENABLED=.*|PULSE_ENABLED=false|' .env
+  else
+    echo "PULSE_ENABLED=false" >> .env
   fi
 fi
 
