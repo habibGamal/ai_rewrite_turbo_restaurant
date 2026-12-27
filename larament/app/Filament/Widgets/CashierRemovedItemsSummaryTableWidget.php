@@ -6,17 +6,21 @@ use App\Filament\Exports\CashierRemovedItemsSummaryExporter;
 use App\Filament\Widgets\Concerns\ScopesReportToTerminal;
 use App\Models\User;
 use App\Services\CashierCommissionReportService;
+use App\Services\Reports\RemovedItemsSummaryPdf;
 use App\Services\ShiftsReportService;
 use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Actions\ExportAction;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CashierRemovedItemsSummaryTableWidget extends BaseWidget
 {
@@ -83,6 +87,22 @@ class CashierRemovedItemsSummaryTableWidget extends BaseWidget
                     ->exporter(CashierRemovedItemsSummaryExporter::class)
                     ->formats([ExportFormat::Xlsx, ExportFormat::Csv])
                     ->fileName(fn () => 'cashier-removed-items-summary-'.now()->format('Y-m-d-H-i-s')),
+                Action::make('exportPdf')
+                    ->label('تصدير PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('danger')
+                    ->visible(fn (HasTable $livewire): bool => $livewire->getAllTableRecordsCount() > 0)
+                    ->action(function (HasTable $livewire): StreamedResponse {
+                        $rows = $livewire->getTableQueryForExport()->get();
+                        $pdf = app(RemovedItemsSummaryPdf::class)->render($rows);
+                        $filename = 'cashier-removed-items-summary-'.now()->format('Y-m-d-H-i-s').'.pdf';
+
+                        return response()->streamDownload(function () use ($pdf): void {
+                            echo $pdf;
+                        }, $filename, [
+                            'Content-Type' => 'application/pdf',
+                        ]);
+                    }),
             ])
             ->columns([
                 TextColumn::make('user_name')
