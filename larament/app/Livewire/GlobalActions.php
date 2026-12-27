@@ -22,6 +22,7 @@ class GlobalActions extends Component implements HasActions, HasSchemas
         return Action::make('toCashier')
             ->label('الكاشير')
             ->icon('heroicon-o-computer-desktop')
+            ->labeledFrom('md')
             ->color('primary')
             ->url(route('orders.index'))
             ->authorize('pos.access');
@@ -32,6 +33,7 @@ class GlobalActions extends Component implements HasActions, HasSchemas
         return Action::make('openDay')
             ->label('فتح اليوم')
             ->icon('heroicon-o-lock-open')
+            ->labeledFrom('md')
             ->color('success')
             ->authorize('inventory.toggle_day')
             ->visible(fn (): bool => app(InventoryDailyAggregationService::class)->dayStatus() === null)
@@ -55,6 +57,7 @@ class GlobalActions extends Component implements HasActions, HasSchemas
         return Action::make('closeDay')
             ->label('إغلاق اليوم')
             ->icon('heroicon-o-lock-closed')
+            ->labeledFrom('md')
             ->color('danger')
             ->authorize('inventory.toggle_day')
             ->visible(fn (): bool => app(InventoryDailyAggregationService::class)->dayStatus() !== null)
